@@ -46,18 +46,18 @@ class SeoMetadataTest extends TestCase
         $detail = $base.'product/'.$product->id;
         $this->getJson($detail)->assertOk()->assertJsonPath('data.defaults', [
             'title' => 'Atlas Beige — AgatCeramic', 'description' => 'Матовая плитка', 'og_title' => 'Atlas Beige',
-            'og_description' => 'Матовая плитка', 'og_image_url' => $productCover, 'canonical_path' => '/products/atlas-beige',
+            'og_description' => 'Матовая плитка', 'og_image_url' => $productCover, 'canonical_path' => '/products/atlas-beige', 'robots' => 'index,follow',
         ])->assertJsonPath('data.seo.title', null);
         $this->putJson($detail, [...self::EMPTY_METADATA, 'title' => 'Ручной заголовок'])->assertOk()
             ->assertJsonPath('data.defaults.title', 'Atlas Beige — AgatCeramic')
             ->assertJsonPath('data.seo.title', 'Ручной заголовок');
         $this->getJson($base.'brand/'.$brand->id)->assertOk()->assertJsonPath('data.defaults', [
             'title' => 'Atlas — AgatCeramic', 'description' => 'Описание Atlas', 'og_title' => 'Atlas — AgatCeramic',
-            'og_description' => 'Описание Atlas', 'og_image_url' => $publicCover, 'canonical_path' => '/brand/atlas',
+            'og_description' => 'Описание Atlas', 'og_image_url' => $publicCover, 'canonical_path' => '/brand/atlas', 'robots' => 'index,follow',
         ]);
         $this->getJson($base.'category/'.$category->id)->assertOk()->assertJsonPath('data.defaults', [
             'title' => 'Плитка — AgatCeramic', 'description' => 'Керамическая плитка', 'og_title' => 'Плитка — AgatCeramic',
-            'og_description' => 'Керамическая плитка', 'og_image_url' => $publicCover, 'canonical_path' => '/category/tile',
+            'og_description' => 'Керамическая плитка', 'og_image_url' => $publicCover, 'canonical_path' => '/category/tile', 'robots' => 'index,follow',
         ]);
         $category->update(['description' => null]);
         $this->getJson($base.'category/'.$category->id)->assertOk()
@@ -175,6 +175,55 @@ class SeoMetadataTest extends TestCase
         $this->assertDatabaseCount('seo_metadata', 0);
         $this->putJson($detail, [...self::EMPTY_METADATA, 'canonical_path' => '/'])
             ->assertOk()->assertJsonPath('data.seo.canonical_path', '/');
+    }
+
+    public function test_robots_overrides_are_published_and_can_be_reset_independently(): void
+    {
+        $category = Category::factory()->create(['slug' => 'tile']);
+        $brand = Brand::factory()->create(['slug' => 'atlas']);
+        $product = Product::factory()->create(['slug' => 'sample', 'category_id' => $category->id, 'brand_id' => $brand->id]);
+        $this->actingAs($this->actor('seo-manager'));
+
+        foreach ([
+            ['product', $product->id, '/products/sample', '/catalog', 'noindex,follow'],
+            ['category', $category->id, '/categories/tile', '/categories', 'noindex,nofollow'],
+            ['brand', $brand->id, '/brands/atlas', '/brands', 'index,nofollow'],
+        ] as [$type, $id, $profile, $listing, $robots]) {
+            $detail = '/api/v1/admin/seo-metadata/'.$type.'/'.$id;
+            $this->getJson($detail)->assertOk()->assertJsonPath('data.defaults.robots', 'index,follow')
+                ->assertJsonPath('data.seo.robots', null);
+            $this->putJson($detail, [...self::EMPTY_METADATA, 'robots' => $robots])
+                ->assertOk()->assertJsonPath('data.seo.robots', $robots);
+            $this->assertSame(['robots'], AuditLog::query()->latest('id')->firstOrFail()->metadata['fields']);
+            $this->putJson($detail, self::EMPTY_METADATA)->assertOk()->assertJsonPath('data.seo.robots', $robots);
+            $this->getJson('/api/v1'.$profile)->assertOk()->assertJsonPath('data.seo.robots', $robots);
+            $this->getJson('/api/v1'.$listing)->assertOk()->assertJsonPath('data.0.robots', $robots);
+        }
+        $this->getJson('/api/v1/catalog?category=tile')->assertOk()
+            ->assertJsonPath('meta.active_category.seo.robots', 'noindex,nofollow');
+
+        $detail = '/api/v1/admin/seo-metadata/product/'.$product->id;
+        $this->putJson($detail, [...self::EMPTY_METADATA, 'robots' => 'index,follow'])
+            ->assertOk()->assertJsonPath('data.seo.robots', 'index,follow');
+        $this->putJson($detail, [...self::EMPTY_METADATA, 'robots' => null, 'canonical_path' => '/products/other'])
+            ->assertOk()->assertJsonPath('data.seo.robots', null)->assertJsonPath('data.seo.canonical_path', '/products/other');
+        $this->putJson($detail, [...self::EMPTY_METADATA, 'robots' => 'noindex,follow', 'canonical_path' => null])
+            ->assertOk()->assertJsonPath('data.seo.robots', 'noindex,follow')->assertJsonPath('data.seo.canonical_path', null);
+        $this->putJson($detail, [...self::EMPTY_METADATA, 'robots' => null])->assertOk()->assertJsonPath('data.seo.robots', null);
+        $this->assertDatabaseMissing('seo_metadata', ['product_id' => $product->id]);
+    }
+
+    public function test_robots_rejects_unknown_directives_and_non_strings(): void
+    {
+        $brand = Brand::factory()->create();
+        $detail = '/api/v1/admin/seo-metadata/brand/'.$brand->id;
+        $this->actingAs($this->actor('seo-manager'));
+
+        foreach (['noindex', 'all', 'index,follow,noarchive', "index,follow\r\nUser-Agent: *", ['noindex', 'follow'], true] as $value) {
+            $this->putJson($detail, [...self::EMPTY_METADATA, 'robots' => $value])
+                ->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['robots']]]);
+        }
+        $this->assertDatabaseCount('seo_metadata', 0);
     }
 
     public function test_only_public_images_are_listed_for_an_actor_with_seo_permission_alone(): void

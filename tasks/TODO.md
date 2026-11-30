@@ -6,10 +6,6 @@ canonical documentation и audit reports.
 
 ## Phase 8 — SEO
 
-- [ ] TASK-103 Robots metadata/directives и robots.txt
-  - Для контентных страниц реализованы опубликованный `is_indexable`, SSR
-    `noindex,follow`, динамический robots.txt и исключение из sitemap. Остальные
-    entity-level директивы каталога остаются в этой задаче.
 - [ ] TASK-104 Redirects, включая изменения Catalog slug
 - [ ] TASK-105 Структурированные данные
 - [ ] TASK-106 Черновики SEO-контента с AI

@@ -22,6 +22,8 @@ const canonicalPaths = {
   bath: '//external.example',
 }
 
+const robotsOverrides = { tile: 'noindex,nofollow', bath: 'index,follow' }
+
 export function handleCategories(response, url, scenario) {
   const match = url.pathname.match(/^\/api\/v1\/categories(?:\/([^/]+))?$/)
   if (!match) return false
@@ -34,6 +36,10 @@ export function handleCategories(response, url, scenario) {
     if (scenario === 'standalone-category-pages-error') return send({}, 503)
     const category = categories.find(({ slug }) => slug === match[1])
     if (!category) return send({}, 404)
+    if (scenario === 'standalone-managed-robots')
+      return send({
+        data: { ...category, seo: { robots: robotsOverrides[category.slug] } },
+      })
     return send({
       data: {
         ...category,
@@ -53,6 +59,16 @@ export function handleCategories(response, url, scenario) {
     })
   }
   const page = Number(url.searchParams.get('page') || 1)
+  if (scenario === 'standalone-managed-robots')
+    return send({
+      data: categories
+        .slice(page === 1 ? 0 : 4, page === 1 ? 4 : undefined)
+        .map((category) => ({
+          ...category,
+          robots: robotsOverrides[category.slug],
+        })),
+      meta: { current_page: page, last_page: 2 },
+    })
   if (scenario === 'sitemap-categories-page-error' && page === 2)
     return send({}, 503)
   if (scenario === 'sitemap-categories-malformed' && page === 2)

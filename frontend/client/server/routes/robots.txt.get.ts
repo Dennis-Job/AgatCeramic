@@ -6,5 +6,5 @@ export default defineEventHandler((event) => {
     config.public.siteUrl || getRequestURL(event).origin,
   )
   setHeader(event, 'Content-Type', 'text/plain; charset=utf-8')
-  return `User-Agent: *\nDisallow: /preview/\nSitemap: ${origin}/sitemap.xml\n`
+  return `User-Agent: *\nDisallow: /preview$\nDisallow: /preview/\nSitemap: ${origin}/sitemap.xml\n`
 })

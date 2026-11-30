@@ -26,6 +26,11 @@ const brands = [
   },
 ]
 
+const robotsOverrides = {
+  atlas: 'index,nofollow',
+  beta: 'noindex,nofollow',
+}
+
 export function handleBrands(request, response, url, scenario) {
   if (!/^\/api\/v1\/brands(?:\/[^/]+)?$/.test(url.pathname)) return false
   const send = (body, status = 200) => {
@@ -47,6 +52,10 @@ export function handleBrands(request, response, url, scenario) {
             logo_alt: '',
           }
         : brands.find((item) => item.slug === slug)
+    if (brand && scenario === 'standalone-managed-robots')
+      return send({
+        data: { ...brand, seo: { robots: robotsOverrides[slug] } },
+      })
     if (brand && scenario === 'standalone-managed-seo')
       return send({
         data: {
@@ -99,11 +108,13 @@ export function handleBrands(request, response, url, scenario) {
   return send({
     data: empty
       ? []
-      : items.map((brand) =>
-          scenario === 'standalone-managed-seo' && brand.slug === 'atlas'
-            ? { ...brand, canonical_path: '/brand/beta' }
-            : brand,
-        ),
+      : items.map((brand) => {
+          if (scenario === 'standalone-managed-seo' && brand.slug === 'atlas')
+            return { ...brand, canonical_path: '/brand/beta' }
+          if (scenario === 'standalone-managed-robots')
+            return { ...brand, robots: robotsOverrides[brand.slug] }
+          return brand
+        }),
     links: { first: null, last: null, prev: null, next: null },
     meta: {
       current_page: page,

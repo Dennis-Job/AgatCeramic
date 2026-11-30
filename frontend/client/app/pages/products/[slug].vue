@@ -63,7 +63,9 @@ useSeoMeta({
     return image ? new URL(image, origin).toString() : undefined
   },
   robots: () =>
-    error.value || !product.value ? 'noindex,follow' : 'index,follow',
+    error.value || !product.value
+      ? 'noindex,follow'
+      : (seo.value?.robots ?? 'index,follow'),
 })
 useHead(() => ({
   link: canonical.value ? [{ rel: 'canonical', href: canonical.value }] : [],

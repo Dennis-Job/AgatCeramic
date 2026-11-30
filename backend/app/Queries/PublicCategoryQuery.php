@@ -17,6 +17,7 @@ class PublicCategoryQuery
     public function listing(int $page): LengthAwarePaginator
     {
         return $this->active()->withAggregate('seoMetadata as canonical_path', 'canonical_path')
+            ->withAggregate('seoMetadata as robots', 'robots')
             ->orderBy('name')->orderBy('id')->paginate(25, page: $page)->withQueryString();
     }
 

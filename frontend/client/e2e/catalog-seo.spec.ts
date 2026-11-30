@@ -160,3 +160,40 @@ test('an unavailable catalog listing emits no canonical', async ({
   expect(head).toContain('<meta name="robots" content="noindex,follow">')
   expect(head).not.toContain('rel="canonical"')
 })
+
+test('robots overrides apply to the primary catalog pages and exclude only noindex from sitemap', async ({
+  request,
+}) => {
+  await request.get(
+    'http://127.0.0.1:8015/__scenario?name=standalone-managed-robots',
+  )
+  for (const [path, robots, status = 200] of [
+    ['/products/product-1', 'noindex,follow'],
+    ['/products/product-2', 'index,follow'],
+    ['/products/missing', 'noindex,follow', 404],
+    ['/brand/atlas', 'index,nofollow'],
+    ['/brand/atlas?category=tile', 'noindex,follow'],
+    ['/brand/beta', 'noindex,nofollow'],
+    ['/category/tile', 'noindex,nofollow'],
+    ['/category/bath', 'index,follow'],
+    ['/category/bath?page=2', 'noindex,follow'],
+    ['/catalog?category=tile', 'noindex,follow'],
+  ] as const) {
+    const response = await request.get(path)
+    expect(response.status(), path).toBe(status)
+    expect(
+      headTags(await response.text())?.filter((tag) =>
+        tag.startsWith('<meta name="robots"'),
+      ),
+      path,
+    ).toEqual([`<meta name="robots" content="${robots}">`])
+  }
+
+  const sitemap = await request.get('/sitemap.xml')
+  expect(sitemap.status()).toBe(200)
+  const xml = await sitemap.text()
+  for (const path of ['/products/product-1', '/brand/beta', '/category/tile'])
+    expect(xml).not.toContain(`<loc>${site}${path}</loc>`)
+  for (const path of ['/products/product-2', '/brand/atlas', '/category/bath'])
+    expect(xml).toContain(`<loc>${site}${path}</loc>`)
+})

@@ -1,5 +1,8 @@
 export type SeoEntityType = 'product' | 'category' | 'brand'
 
+export type SeoRobots =
+  'index,follow' | 'index,nofollow' | 'noindex,follow' | 'noindex,nofollow'
+
 export type SeoEntity = {
   id: number
   name: string
@@ -14,6 +17,7 @@ export type SeoMetadataFields = {
   og_description: string | null
   og_image_media_id: number | null
   canonical_path: string | null
+  robots: SeoRobots | null
 }
 
 export type SeoEntityDetail = SeoEntity & {
@@ -25,5 +29,6 @@ export type SeoEntityDetail = SeoEntity & {
     og_description: string
     og_image_url: string | null
     canonical_path: string
+    robots: 'index,follow'
   }
 }

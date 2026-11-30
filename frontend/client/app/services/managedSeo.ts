@@ -1,6 +1,7 @@
 import type { ContentSeo } from '~/types/contentPage'
 import { imageUrl, safeLink } from '~/utils/siteUrls'
 import { canonicalPath } from '#shared/utils/pageUrls'
+import { catalogRobots } from '#shared/utils/robots'
 
 export interface ManagedSeoDto {
   title: string | null
@@ -9,10 +10,12 @@ export interface ManagedSeoDto {
   og_description: string | null
   og_image_url: string | null
   canonical_path?: string | null
+  robots?: string | null
 }
 
 export interface ManagedSeo extends ContentSeo {
   canonicalPath: string | null
+  robots: ReturnType<typeof catalogRobots>
 }
 
 export function mapManagedSeo(
@@ -30,5 +33,6 @@ export function mapManagedSeo(
       publicBase,
     ),
     canonicalPath: canonicalPath(seo.canonical_path),
+    robots: catalogRobots(seo.robots),
   }
 }

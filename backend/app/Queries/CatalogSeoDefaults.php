@@ -2,6 +2,7 @@
 
 namespace App\Queries;
 
+use App\Enums\SeoRobots;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
@@ -9,7 +10,7 @@ use App\Support\CatalogSeoImage;
 
 final class CatalogSeoDefaults
 {
-    /** @return array{title: string, description: string, og_title: string, og_description: string, og_image_url: ?string, canonical_path: string} */
+    /** @return array{title: string, description: string, og_title: string, og_description: string, og_image_url: ?string, canonical_path: string, robots: string} */
     public function forEntity(Product|Category|Brand $entity): array
     {
         $title = $entity->name.' — AgatCeramic';
@@ -31,6 +32,7 @@ final class CatalogSeoDefaults
             'og_description' => $description,
             'og_image_url' => CatalogSeoImage::url($entity),
             'canonical_path' => $prefix.rawurlencode($entity->slug),
+            'robots' => SeoRobots::IndexFollow->value,
         ];
     }
 }

@@ -48,14 +48,20 @@ redirects to `/`; `/preview` remains reserved. Published `is_indexable: false` p
 catalog pagination retain their stricter robots rules. Missing public pages return 404;
 upstream failures return 503 with noindex.
 
+Catalog product, category and brand pages use their managed `seo.robots` override
+in SSR, with `index,follow` as the automatic mode. Errors, filters and pagination
+retain `noindex,follow`.
+
 `/sitemap.xml` reads every page of the public `pages`, `catalog`, `categories`, `brands`
 and `collections` API lists. It includes indexable published content, with `home` mapped to `/`,
 and dedicated product, category, brand and collection URLs. CMS entries use published slugs
 and optional `published_at` dates. Service and legal routes are excluded from the CMS source.
 When a product, category or brand has a different canonical path, the sitemap omits the original
-address. The target appears if it independently qualifies. Any upstream or pagination failure
+address. The target appears if it independently qualifies. Catalog entries with
+`noindex` are omitted. Any upstream or pagination failure
 returns 503 without a partial sitemap. Successful empty lists produce valid XML. The response
-uses `Cache-Control: no-store`. `/robots.txt` advertises this sitemap and blocks only `/preview/`.
+uses `Cache-Control: no-store`. `/robots.txt` advertises this sitemap and blocks
+`/preview` and its descendants. Crawlers can read the robots meta tag on public pages.
 
 Set `NUXT_PUBLIC_SITE_URL` to the production origin for canonical, Open Graph and sitemap
 URLs. Without it, pages use the current request origin.

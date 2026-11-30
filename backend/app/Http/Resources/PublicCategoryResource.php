@@ -17,6 +17,7 @@ class PublicCategoryResource extends ApiResource
             'id' => $this->id, 'name' => $this->name, 'slug' => $this->slug, 'description' => $this->description,
             'image_url' => CatalogSeoImage::imageUrl($this->image),
             'canonical_path' => $this->whenHas('canonical_path'),
+            'robots' => $this->whenHas('robots'),
             'seo' => $this->when($this->relationLoaded('seoMetadata'), fn (): array => SeoMetadataData::forPublic($this->seoMetadata)),
         ];
     }

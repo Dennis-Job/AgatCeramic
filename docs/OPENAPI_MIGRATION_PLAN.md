@@ -1,5 +1,31 @@
 # OpenAPI migration plan — version history
 
+## v29.0 — catalog robots directives
+
+Date 2026-11-30. TASK-103.
+
+### Breaking change
+
+Closed responses for catalog, category and brand listings, managed SEO in
+public profiles and the active category, and Admin SEO detail include `robots`.
+Regenerate strict v28 response validators. The API base stays `/api/v1`.
+
+### Client migration
+
+Admin writes may omit `robots` to preserve its stored value. Send `null` to
+restore the automatic policy. Public detail and listing responses use null for
+the automatic policy. The storefront treats a missing key from older responses
+as automatic. Sitemap excludes `noindex,follow` and `noindex,nofollow`.
+
+### Rollout and rollback
+
+Apply `2026_11_30_000002_add_robots_to_seo_metadata_table` before deploying
+the API, then release Admin and Client. Keep the new database column during
+an application rollback. Client v28 ignores saved robots in SSR and sitemap.
+Pause edits in the SEO workspace while API v28 is active. Its save operation
+can delete a row whose only override is robots. The migration rollback drops
+saved robots overrides. Export those values first if they need to be recovered.
+
 ## v28.0 — public category pages
 
 Date 2026-11-30. TASK-121 and TASK-102.

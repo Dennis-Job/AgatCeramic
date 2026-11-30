@@ -15,7 +15,7 @@ class SeoMetadataManagementService
 {
     public function __construct(private readonly AuditLogService $audit) {}
 
-    /** @param array{title: ?string, description: ?string, og_title: ?string, og_description: ?string, og_image_media_id: ?int, canonical_path?: ?string} $fields */
+    /** @param array{title: ?string, description: ?string, og_title: ?string, og_description: ?string, og_image_media_id: ?int, canonical_path?: ?string, robots?: ?string} $fields */
     public function replace(User $actor, SeoEntityType $type, int $id, array $fields): Product|Category|Brand
     {
         return DB::transaction(function () use ($actor, $type, $id, $fields): Product|Category|Brand {
@@ -23,9 +23,9 @@ class SeoMetadataManagementService
             $image = $this->publicImage($fields['og_image_media_id']);
             $metadata = $entity->seoMetadata()->firstOrNew();
             $metadata->fill($fields);
-            // Older clients omit canonical_path. Include the stored value when checking whether the row is empty.
+            // Older clients can omit canonical_path and robots. Keep stored overrides when checking for an empty row.
             $overrides = array_filter(
-                [...$fields, 'canonical_path' => $metadata->canonical_path],
+                [...$fields, 'canonical_path' => $metadata->canonical_path, 'robots' => $metadata->robots],
                 static fn (string|int|null $value): bool => $value !== null,
             );
             $changed = array_keys(array_intersect_key($metadata->getDirty(), $metadata->exists ? $fields : $overrides));

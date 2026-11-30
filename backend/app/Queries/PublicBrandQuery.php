@@ -17,6 +17,7 @@ class PublicBrandQuery
     {
         return Brand::query()->where('is_active', true)->with('logo')
             ->withAggregate('seoMetadata as canonical_path', 'canonical_path')
+            ->withAggregate('seoMetadata as robots', 'robots')
             ->orderBy('name')->orderBy('id')->paginate(25)->withQueryString();
     }
 }

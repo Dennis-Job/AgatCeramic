@@ -45,6 +45,17 @@ export function handleCatalog(request, response, url, scenario) {
       ],
       meta: { current_page: 1, last_page: 1 },
     })
+  if (
+    scenario === 'standalone-managed-robots' &&
+    !url.searchParams.has('include_filters')
+  )
+    return send({
+      data: [
+        { slug: 'product-1', robots: 'noindex,follow' },
+        { slug: 'product-2', robots: null },
+      ],
+      meta: { current_page: 1, last_page: 1 },
+    })
   const collectionPagination = scenario === 'standalone-collection-pagination'
   const collectionScenario =
     scenario === 'standalone-collection-scope' || collectionPagination

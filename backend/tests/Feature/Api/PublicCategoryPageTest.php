@@ -23,7 +23,7 @@ class PublicCategoryPageTest extends TestCase
         $this->getJson('/api/v1/categories/tile')->assertOk()->assertExactJson(['data' => [
             'id' => $category->id, 'name' => 'Плитка', 'slug' => 'tile', 'description' => 'Керамическая плитка',
             'image_url' => Storage::disk('public')->url($image->path),
-            'seo' => ['title' => 'SEO плитки', 'description' => null, 'og_title' => null, 'og_description' => null, 'og_image_url' => null, 'canonical_path' => '/catalog'],
+            'seo' => ['title' => 'SEO плитки', 'description' => null, 'og_title' => null, 'og_description' => null, 'og_image_url' => null, 'canonical_path' => '/catalog', 'robots' => null],
         ]]);
     }
 

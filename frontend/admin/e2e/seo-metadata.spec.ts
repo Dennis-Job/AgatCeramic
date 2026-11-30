@@ -9,6 +9,7 @@ const emptySeo = {
   og_description: null,
   og_image_media_id: null,
   canonical_path: null,
+  robots: null,
 }
 const imageUrl = '/images/seo-image.png'
 const product = {
@@ -47,6 +48,7 @@ const automatic = {
   og_title: 'Заголовок из карточки для ссылки',
   og_description: 'Описание из карточки для ссылки',
   og_image_url: imageUrl,
+  robots: 'index,follow',
 }
 const imageFile = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAF0lEQVR4nGOYtnxtcetEhuLWidOWrwUAL+4G5+1XpeUAAAAASUVORK5CYII=',
@@ -163,6 +165,43 @@ async function setup(page: Page, permissions = ['seo.manage']) {
   })
   return writes
 }
+
+test('saves and resets the robots override through the keyboard', async ({
+  page,
+}) => {
+  const writes = await setup(page)
+  await page.goto('/seo')
+  const editor = panel(page)
+  const robots = editor.getByRole('button', { name: 'Правила индексации' })
+  const save = editor.getByRole('button', { name: 'Сохранить' })
+  await expect(robots).toHaveText('Автоматически (index,follow)')
+  await expect(save).toBeDisabled()
+  await robots.focus()
+  await robots.press('Enter')
+  const automatic = page.getByRole('button', {
+    name: 'Автоматически (index,follow)',
+  })
+  await expect(automatic).toBeFocused()
+  await automatic.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  const blocked = page.getByRole('button', {
+    name: 'Не индексировать · follow',
+  })
+  await expect(blocked).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(robots).toBeFocused()
+  await save.click()
+  await expect.poll(() => writes[0]).toMatchObject({ robots: 'noindex,follow' })
+  await expect(editor.getByRole('status')).toHaveText('Метаданные сохранены.')
+  await page.reload()
+  await expect(robots).toHaveText('Не индексировать · follow')
+  await robots.click()
+  await automatic.click()
+  await save.click()
+  await expect.poll(() => writes[1]).toMatchObject({ robots: null })
+  await expect(robots).toHaveText('Автоматически (index,follow)')
+})
 
 test('inheritance persists only after a deliberate override', async ({
   page,
@@ -324,6 +363,7 @@ test('SEO permission grants split-view navigation, media choice and individual r
     og_description: 'Для социальных сетей',
     og_image_media_id: 15,
     canonical_path: null,
+    robots: null,
   })
   await editor
     .getByRole('button', { name: 'Сбросить — Заголовок страницы' })
@@ -542,6 +582,23 @@ test('the split editor and narrow record navigation fit required widths', async 
       fullPage: true,
       animations: 'disabled',
     })
+    const robots = editor.getByRole('button', { name: 'Правила индексации' })
+    await robots.click()
+    const menu = page.getByRole('group', {
+      name: 'Правила индексации: варианты',
+    })
+    await expect(menu.getByRole('button')).toHaveCount(5)
+    const bounds = await menu.boundingBox()
+    expect(bounds).not.toBeNull()
+    expect(bounds!.x).toBeGreaterThanOrEqual(0)
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width)
+    await page.screenshot({
+      path: test.info().outputPath(`seo-robots-menu-${width}.png`),
+      animations: 'disabled',
+    })
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+    await expect(robots).toBeFocused()
     if (width < 1024) {
       await editor.getByRole('button', { name: 'К списку' }).click()
       await expect(row(page)).toBeFocused()

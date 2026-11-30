@@ -1,12 +1,17 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { ChevronDown } from '@lucide/vue'
 import UiAlert from '../../../components/ui/UiAlert.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
+import UiSelect from '../../../components/ui/UiSelect.vue'
 import MediaImagePreview from '../../media/components/MediaImagePreview.vue'
 import MediaReferenceField from '../../media/components/MediaReferenceField.vue'
 import { listSeoImages } from '../services/seoMetadata'
-import type { SeoEntityDetail, SeoMetadataFields } from '../types/seo.types'
+import type {
+  SeoEntityDetail,
+  SeoMetadataFields,
+  SeoRobots,
+} from '../types/seo.types'
 import { seoImageUrl } from '../utils/seoImageUrl'
 import SeoTextField from './SeoTextField.vue'
 
@@ -23,6 +28,20 @@ const form = defineModel<SeoMetadataFields>({ required: true })
 const socialOpen = ref(true)
 const editingImage = ref(false)
 const resetRevision = ref(0)
+const robotsHelpId = useId()
+const robotsLabel = 'Правила индексации'
+const robotsOptions = computed<{ value: SeoRobots | ''; label: string }[]>(
+  () => [
+    {
+      value: '',
+      label: `Автоматически (${props.detail.defaults.robots ?? 'index,follow'})`,
+    },
+    { value: 'index,follow', label: 'Индексировать · follow' },
+    { value: 'index,nofollow', label: 'Индексировать · nofollow' },
+    { value: 'noindex,follow', label: 'Не индексировать · follow' },
+    { value: 'noindex,nofollow', label: 'Не индексировать · nofollow' },
+  ],
+)
 const automaticOgTitle = computed(
   () => form.value.title?.trim() || props.detail.defaults.og_title,
 )
@@ -61,6 +80,11 @@ function resetImage(): void {
 
 function selectImage(value: number | null | number[]): void {
   if (!Array.isArray(value)) form.value.og_image_media_id = value
+}
+
+function selectRobots(value: string): void {
+  form.value.robots =
+    robotsOptions.value.find((option) => option.value === value)?.value || null
 }
 
 function clear(): void {
@@ -108,6 +132,24 @@ function clear(): void {
         :maxlength="1024"
         :disabled="saving"
       />
+      <div class="space-y-2">
+        <p class="text-sm font-medium text-gray-500">
+          {{ robotsLabel }}
+        </p>
+        <UiSelect
+          :model-value="form.robots ?? ''"
+          :options="robotsOptions"
+          :accessible-name="robotsLabel"
+          :description-id="robotsHelpId"
+          :disabled="saving"
+          teleport-menu
+          @update:model-value="selectRobots"
+        />
+        <p :id="robotsHelpId" class="text-xs text-gray-500">
+          Правило действует на основной странице. Follow разрешает роботам
+          переходить по ссылкам на ней, nofollow ограничивает переходы.
+        </p>
+      </div>
     </section>
 
     <section

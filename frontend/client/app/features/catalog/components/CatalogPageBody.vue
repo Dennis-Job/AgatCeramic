@@ -328,7 +328,7 @@ if (!props.preview) {
               : !!value,
       )
         ? 'noindex,follow'
-        : 'index,follow',
+        : (managedSeo.value?.robots ?? 'index,follow'),
   })
   useHead(() => ({
     link: canonical.value ? [{ rel: 'canonical', href: canonical.value }] : [],

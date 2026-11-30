@@ -5,6 +5,7 @@ import {
   contentPagePath,
   siteOrigin,
 } from '../../shared/utils/pageUrls'
+import { catalogRobots } from '../../shared/utils/robots'
 
 interface PageSummary {
   slug: string
@@ -12,6 +13,7 @@ interface PageSummary {
   is_indexable?: boolean
   published_at?: string | null
   canonical_path?: string | null
+  robots?: string | null
 }
 
 interface PageCollection {
@@ -116,6 +118,7 @@ export default defineEventHandler(async (event) => {
             resource === 'categories' ||
             resource === 'brands'
           ) {
+            if (catalogRobots(entry.robots)?.startsWith('noindex,')) continue
             const preferredPath = canonicalPath(entry.canonical_path)
             if (preferredPath && preferredPath !== path) continue
           }

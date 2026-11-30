@@ -2,7 +2,7 @@
     "openapi": "3.1.1",
     "info": {
         "title": "AgatCeramic API",
-        "version": "v28.0",
+        "version": "v29.0",
         "description": "Р С™Р С•Р Р…РЎвЂљРЎР‚Р В°Р С”РЎвЂљ Р С—РЎС“Р В±Р В»Р С‘РЎвЂЎР Р…Р С•Р С–Р С• Р С‘ Р В°Р Т‘Р СР С‘Р Р…Р С‘РЎРѓРЎвЂљРЎР‚Р В°РЎвЂљР С‘Р Р†Р Р…Р С•Р С–Р С• API AgatCeramic. Р вЂ™ РЎРѓР С—Р ВµРЎвЂ Р С‘РЎвЂћР С‘Р С”Р В°РЎвЂ Р С‘РЎР‹ Р Р†Р С”Р В»РЎР‹РЎвЂЎР В°РЎР‹РЎвЂљРЎРѓРЎРЏ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎР‚Р ВµР В°Р В»Р С‘Р В·Р С•Р Р†Р В°Р Р…Р Р…РЎвЂ№Р Вµ Р СР В°РЎР‚РЎв‚¬РЎР‚РЎС“РЎвЂљРЎвЂ№."
     },
     "servers": [
@@ -5962,7 +5962,7 @@
                 "operationId": "replaceAdminSeoMetadata",
                 "summary": "Replace SEO overrides (seo.manage)",
                 "security": [{"sanctumSession": []}],
-                "description": "Requires the five text and image keys. Omit canonical_path to preserve its stored value or send null to reset it. The SEO record is removed when all overrides are cleared.",
+                "description": "Requires the five text and image keys. Omit canonical_path or robots to preserve its stored value, or send null to reset the field. The SEO record is removed when all overrides are cleared.",
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -14857,6 +14857,11 @@
                 "pattern": "^/(?!(?:preview|cart|checkout|home)(?:/|(?![\\s\\S])))(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*)?(?![\\s\\S])",
                 "description": "Root-relative path of a public storefront page. The storefront supplies its origin. Null uses the automatic path."
             },
+            "SeoRobotsOverride": {
+                "type": ["string", "null"],
+                "enum": [null, "index,follow", "index,nofollow", "noindex,follow", "noindex,nofollow"],
+                "description": "Robots meta directive for the primary catalog page. Null uses the automatic policy. Storefront restrictions for errors, filters and pagination still apply."
+            },
             "PublicSeoMetadata": {
                 "type": "object",
                 "properties": {
@@ -14865,9 +14870,10 @@
                     "og_title": {"type": ["string", "null"], "maxLength":255},
                     "og_description": {"type": ["string", "null"], "maxLength":2000},
                     "og_image_url": {"type": ["string", "null"], "format": "uri-reference"},
-                    "canonical_path": {"$ref": "#/components/schemas/CanonicalPathOverride"}
+                    "canonical_path": {"$ref": "#/components/schemas/CanonicalPathOverride"},
+                    "robots": {"$ref": "#/components/schemas/SeoRobotsOverride"}
                 },
-                "required": ["title", "description", "og_title", "og_description", "og_image_url", "canonical_path"],
+                "required": ["title", "description", "og_title", "og_description", "og_image_url", "canonical_path", "robots"],
                 "additionalProperties": false
             },
             "ReplaceSeoMetadataRequest": {
@@ -14878,6 +14884,7 @@
                     "og_title": {"type": ["string", "null"], "maxLength":255},
                     "og_description": {"type": ["string", "null"], "maxLength":2000},
                     "canonical_path": {"$ref": "#/components/schemas/CanonicalPathOverride"},
+                    "robots": {"$ref": "#/components/schemas/SeoRobotsOverride"},
                     "og_image_media_id": {
                         "type": ["integer", "null"],
                         "minimum": 1,
@@ -14926,9 +14933,10 @@
                                     "og_title": {"type": "string"},
                                     "og_description": {"type": "string"},
                                     "og_image_url": {"type": ["string", "null"], "format": "uri-reference"},
-                                    "canonical_path": {"type": "string", "description": "Automatic storefront path before any override."}
+                                    "canonical_path": {"type": "string", "description": "Automatic storefront path before any override."},
+                                    "robots": {"type": "string", "const": "index,follow", "description": "Automatic robots policy for the primary catalog page."}
                                 },
-                                "required": ["title", "description", "og_title", "og_description", "og_image_url", "canonical_path"],
+                                "required": ["title", "description", "og_title", "og_description", "og_image_url", "canonical_path", "robots"],
                                 "additionalProperties": false
                             },
                             "seo": {
@@ -14944,7 +14952,8 @@
                                         "description": "ID of a public image from the media library."
                                     },
                                     "og_image_url": {"type": ["string", "null"], "format": "uri-reference"},
-                                    "canonical_path": {"$ref": "#/components/schemas/CanonicalPathOverride"}
+                                    "canonical_path": {"$ref": "#/components/schemas/CanonicalPathOverride"},
+                                    "robots": {"$ref": "#/components/schemas/SeoRobotsOverride"}
                                 },
                                 "required": [
                                     "title",
@@ -14953,7 +14962,8 @@
                                     "og_description",
                                     "og_image_media_id",
                                     "og_image_url",
-                                    "canonical_path"
+                                    "canonical_path",
+                                    "robots"
                                 ],
                                 "additionalProperties": false
                             }
@@ -15427,6 +15437,7 @@
                 "type": "object",
                 "properties": {
                     "canonical_path": {"$ref": "#/components/schemas/CanonicalPathOverride"},
+                    "robots": {"$ref": "#/components/schemas/SeoRobotsOverride"},
                     "in_stock": {
                         "type": "boolean"
                     },
@@ -15550,7 +15561,8 @@
                     "brand",
                     "image_url",
                     "image_alt",
-                    "canonical_path"
+                    "canonical_path",
+                    "robots"
                 ],
                 "additionalProperties": false
             },
@@ -15582,9 +15594,10 @@
                     "slug": {"type": "string", "maxLength": 255, "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"},
                     "description": {"type": ["string", "null"]},
                     "image_url": {"type": ["string", "null"], "format": "uri-reference", "description": "Existing category image on public storage with kind=image and an image MIME type."},
-                    "canonical_path": {"$ref": "#/components/schemas/CanonicalPathOverride"}
+                    "canonical_path": {"$ref": "#/components/schemas/CanonicalPathOverride"},
+                    "robots": {"$ref": "#/components/schemas/SeoRobotsOverride"}
                 },
-                "required": ["id", "name", "slug", "description", "image_url", "canonical_path"],
+                "required": ["id", "name", "slug", "description", "image_url", "canonical_path", "robots"],
                 "additionalProperties": false
             },
             "PublicCategoryDetail": {
@@ -15629,9 +15642,10 @@
                         "description": "Existing brand logo, only when stored as a public image with an image MIME type. No private storage URL is exposed."
                     },
                     "logo_alt": {"type": "string", "description": "Public image alt, falling back to the brand name. Without a public image only the brand name is returned."},
-                    "canonical_path": {"$ref": "#/components/schemas/CanonicalPathOverride"}
+                    "canonical_path": {"$ref": "#/components/schemas/CanonicalPathOverride"},
+                    "robots": {"$ref": "#/components/schemas/SeoRobotsOverride"}
                 },
-                "required": ["id", "name", "slug", "description", "logo_url", "logo_alt", "canonical_path"],
+                "required": ["id", "name", "slug", "description", "logo_url", "logo_alt", "canonical_path", "robots"],
                 "additionalProperties": false
             },
             "PublicBrandDetail": {

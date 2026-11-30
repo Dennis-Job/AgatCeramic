@@ -201,6 +201,9 @@ export function handleProducts(request, response, url, scenario) {
             },
           }
         : {}),
+      ...(scenario === 'standalone-managed-robots'
+        ? { seo: { robots: product.id === 1 ? 'noindex,follow' : null } }
+        : {}),
       images: empty
         ? []
         : ['hero-porcelain', 'category-porcelain', 'materials'].map(

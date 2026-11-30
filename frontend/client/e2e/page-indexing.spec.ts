@@ -81,9 +81,15 @@ test('sitemap paginates published content and products, excludes noindex and use
     'evil.example',
   ])
     expect(xml).not.toContain(hidden)
-  const robots = await (await request.get('/robots.txt')).text()
-  expect(robots).toContain('Sitemap: https://agatceramic.example/sitemap.xml')
-  expect(robots).not.toContain('Disallow: /hidden-page')
+  const robots = await request.get('/robots.txt')
+  expect(robots.status()).toBe(200)
+  expect(robots.headers()['content-type']).toContain('text/plain')
+  expect((await robots.text()).trim().split('\n')).toEqual([
+    'User-Agent: *',
+    'Disallow: /preview$',
+    'Disallow: /preview/',
+    'Sitemap: https://agatceramic.example/sitemap.xml',
+  ])
 })
 
 test('sitemap excludes CMS slugs shadowed by storefront service and legal routes', async ({
