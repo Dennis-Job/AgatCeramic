@@ -1,5 +1,6 @@
 import {
   canonicalPath,
+  categoryPath,
   collectionPath,
   contentPagePath,
   siteOrigin,
@@ -17,6 +18,13 @@ interface PageCollection {
   data: PageSummary[]
   meta: { current_page: number; last_page: number }
 }
+
+const pathsOutsideCms = new Set([
+  '/cart',
+  '/checkout',
+  '/personal-data',
+  '/privacy-policy',
+])
 
 function escapeXml(value: string): string {
   return value.replace(
@@ -41,13 +49,14 @@ function validSlug(value: unknown): value is string {
 }
 
 function catalogEntryPath(
-  resource: 'catalog' | 'brands' | 'collections',
+  resource: 'catalog' | 'categories' | 'brands' | 'collections',
   entry: PageSummary,
 ): string | null {
   const { slug, brand_slug: brand } = entry
   if (!validSlug(slug)) return null
   if (resource === 'collections')
     return validSlug(brand) ? collectionPath(brand, slug) : null
+  if (resource === 'categories') return categoryPath(slug)
   return `${resource === 'brands' ? '/brand/' : '/products/'}${slug}`
 }
 
@@ -64,6 +73,7 @@ export default defineEventHandler(async (event) => {
     for (const resource of [
       'pages',
       'catalog',
+      'categories',
       'brands',
       'collections',
     ] as const) {
@@ -95,9 +105,17 @@ export default defineEventHandler(async (event) => {
             resource === 'pages'
               ? contentPagePath(entry.slug)
               : catalogEntryPath(resource, entry)
-          if (!path || (resource === 'pages' && entry.is_indexable === false))
+          if (
+            !path ||
+            (resource === 'pages' &&
+              (entry.is_indexable === false || pathsOutsideCms.has(path)))
+          )
             continue
-          if (resource === 'catalog' || resource === 'brands') {
+          if (
+            resource === 'catalog' ||
+            resource === 'categories' ||
+            resource === 'brands'
+          ) {
             const preferredPath = canonicalPath(entry.canonical_path)
             if (preferredPath && preferredPath !== path) continue
           }

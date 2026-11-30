@@ -30,6 +30,10 @@ export function siteOrigin(value: string): string {
   return url.origin
 }
 
+export function categoryPath(slug: string): string {
+  return `/category/${encodeURIComponent(slug)}`
+}
+
 export function collectionPath(brandSlug: string, slug: string): string {
   return `/collection/${encodeURIComponent(brandSlug)}/${encodeURIComponent(slug)}`
 }

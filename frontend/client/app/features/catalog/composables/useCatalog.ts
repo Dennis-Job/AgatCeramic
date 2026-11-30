@@ -63,11 +63,16 @@ function draftFrom(query: CatalogQuery): CatalogDraft {
   }
 }
 
-export function useCatalog(scope: { brand?: string; collectionSlug?: string }) {
+export function useCatalog(scope: {
+  brand?: string
+  category?: string
+  collectionSlug?: string
+}) {
   const route = useRoute()
   const editableKeys = keys.filter(
     (key) =>
       !(key === 'brand' && scope.brand) &&
+      !(key === 'category' && scope.category) &&
       !(key === 'collection' && scope.collectionSlug),
   )
   const { requestBase, publicBase } = usePublicApiConfig()
@@ -79,6 +84,7 @@ export function useCatalog(scope: { brand?: string; collectionSlug?: string }) {
       }),
     ),
     ...(scope.brand ? { brand: scope.brand } : {}),
+    ...(scope.category ? { category: scope.category } : {}),
     ...(scope.collectionSlug ? { collection_slug: scope.collectionSlug } : {}),
   }))
   const draft = ref(draftFrom(query.value))

@@ -4,6 +4,7 @@ import { handleProducts } from './fixtures/product-api.mjs'
 import { handleCatalog } from './fixtures/catalog-api.mjs'
 import { handleBrands } from './fixtures/brand-api.mjs'
 import { handleCollections } from './fixtures/collection-api.mjs'
+import { handleCategories } from './fixtures/category-api.mjs'
 
 // Synthetic data, confined to the test server. No development database is used.
 const intro = {
@@ -356,6 +357,7 @@ createServer(async (request, response) => {
   if (await handleCart(request, response, url)) return
   if (handleBrands(request, response, url, scenario)) return
   if (handleCollections(response, url, scenario)) return
+  if (handleCategories(response, url, scenario)) return
   if (handleCatalog(request, response, url, scenario)) return
   if (handleProducts(request, response, url, scenario)) return
   if (url.pathname === '/__editor') {
@@ -680,6 +682,11 @@ createServer(async (request, response) => {
                 { slug: 'published-address', is_indexable: true },
                 { slug: 'preview', is_indexable: true },
                 { slug: '//evil.example', is_indexable: true },
+                ...(scenario === 'sitemap-cms-route-collisions'
+                  ? ['cart', 'checkout', 'personal-data', 'privacy-policy'].map(
+                      (slug) => ({ slug, is_indexable: true }),
+                    )
+                  : []),
               ],
       meta: {
         current_page: page,

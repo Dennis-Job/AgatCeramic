@@ -9,6 +9,13 @@ export interface CatalogAttribute {
   unit: string | null
   options: { value: string; label: string }[]
 }
+export interface PublicCategory {
+  name: string
+  slug: string
+  description: string | null
+  imageUrl: string | null
+  seo?: ManagedSeo
+}
 export interface AttributeFilter {
   values?: string[]
   min?: string

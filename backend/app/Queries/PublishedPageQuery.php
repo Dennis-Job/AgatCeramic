@@ -5,7 +5,6 @@ namespace App\Queries;
 use App\Models\Page;
 use App\Support\SiteFooter;
 use App\Support\SiteHeader;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class PublishedPageQuery
@@ -15,26 +14,8 @@ class PublishedPageQuery
     /** @return array<string, mixed> */
     public function get(string $slug): array
     {
-        return $this->project($this->publishedSlug($slug)->firstOrFail());
-    }
-
-    /** @return array{title: mixed, seo: array<string, mixed>}|null */
-    public function seo(string $slug): ?array
-    {
-        $snapshot = $this->publishedSlug($slug)->first(['published_snapshot'])?->published_snapshot;
-        if ($snapshot === null) {
-            return null;
-        }
-        /** @var array<string, mixed> $seo */
-        $seo = $snapshot['seo'] ?? [];
-
-        return ['title' => $snapshot['title'] ?? null, 'seo' => $this->blocks->seo($seo)];
-    }
-
-    /** @return Builder<Page> */
-    private function publishedSlug(string $slug): Builder
-    {
-        return Page::query()->where('published_slug', $slug)->where('is_published', true)->whereNotNull('published_snapshot');
+        return $this->project(Page::query()->where('published_slug', $slug)->where('is_published', true)
+            ->whereNotNull('published_snapshot')->firstOrFail());
     }
 
     /** @return LengthAwarePaginator<int, array<string, mixed>> */

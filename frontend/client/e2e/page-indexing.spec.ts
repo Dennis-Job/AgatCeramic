@@ -86,6 +86,21 @@ test('sitemap paginates published content and products, excludes noindex and use
   expect(robots).not.toContain('Disallow: /hidden-page')
 })
 
+test('sitemap excludes CMS slugs shadowed by storefront service and legal routes', async ({
+  request,
+}) => {
+  await request.get(`${api}/__scenario?name=sitemap-cms-route-collisions`)
+  const response = await request.get('/sitemap.xml')
+  expect(response.status()).toBe(200)
+  const xml = await response.text()
+  expect(xml).toContain(
+    '<loc>https://agatceramic.example/published-address</loc>',
+  )
+  for (const slug of ['cart', 'checkout', 'personal-data', 'privacy-policy']) {
+    expect(xml).not.toContain(`<loc>https://agatceramic.example/${slug}</loc>`)
+  }
+})
+
 test('sitemap returns 503 without partial XML on any upstream failure and permits real empty data', async ({
   request,
 }) => {

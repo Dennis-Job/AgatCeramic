@@ -29,7 +29,11 @@ tabs; they become noninteractive when their materials block is disabled. `/about
 seller details and every published store with working hours. Catalog uses the public catalog endpoint
 with real prices/units, pagination, and image fallback. Catalog product links open the SSR
 `/products/{slug}` route. Category, brand and brand-scoped collection links filter `/catalog`
-through URL query parameters; the broader configurable filter interface remains a separate task.
+through URL query parameters. Dedicated profiles use `/category/{slug}`, `/brand/{slug}`
+and `/collection/{brand}/{slug}`. A category page includes products from its descendants,
+and product breadcrumbs link to the category page. Recognized filters and pagination
+keep the dedicated category scope while adding `noindex,follow`. Legacy `/catalog?category=…`
+links still filter the catalog and canonicalize to the active category or its managed override.
 Menu search filters managed navigation links.
 
 After `npm ci`, `npm run build` and `npx playwright install chromium`, run `npm run test:e2e`.
@@ -44,17 +48,17 @@ redirects to `/`; `/preview` remains reserved. Published `is_indexable: false` p
 catalog pagination retain their stricter robots rules. Missing public pages return 404;
 upstream failures return 503 with noindex.
 
-`/sitemap.xml` collects every page of the public `GET /api/v1/pages` and `GET /api/v1/catalog`
-collections. It includes indexable published content, with `home` mapped to `/`, and
-public product URLs at `/products/{slug}`. Content entries use published slugs and optional
-`published_at` values, never drafts. Any upstream or pagination failure returns 503 without
-a partial sitemap; successful empty lists remain valid XML. The
-response is not cached. `/robots.txt` advertises this sitemap and blocks only `/preview/`;
-noindex pages remain crawlable so robots metadata can be read.
+`/sitemap.xml` reads every page of the public `pages`, `catalog`, `categories`, `brands`
+and `collections` API lists. It includes indexable published content, with `home` mapped to `/`,
+and dedicated product, category, brand and collection URLs. CMS entries use published slugs
+and optional `published_at` dates. Service and legal routes are excluded from the CMS source.
+When a product, category or brand has a different canonical path, the sitemap omits the original
+address. The target appears if it independently qualifies. Any upstream or pagination failure
+returns 503 without a partial sitemap. Successful empty lists produce valid XML. The response
+uses `Cache-Control: no-store`. `/robots.txt` advertises this sitemap and blocks only `/preview/`.
 
 Set `NUXT_PUBLIC_SITE_URL` to the production origin for canonical, Open Graph and sitemap
-URLs. Without it, pages use the current request origin. Dedicated category pages, checkout,
-order confirmation, the remaining catalog flows and the managed entity SEO layer remain separate tasks.
+URLs. Without it, pages use the current request origin.
 Set `NUXT_PUBLIC_API_BASE` to the Laravel API v1 base URL (default `http://localhost:8000/api/v1`).
 When Nuxt runs in Docker, `NUXT_API_BASE_INTERNAL` points server-side requests to
 `http://backend:8000/api/v1`; browser requests and media URLs continue to use

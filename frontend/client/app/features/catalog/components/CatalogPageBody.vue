@@ -15,8 +15,13 @@ import CatalogFilterForm from './CatalogFilterForm.vue'
 import { useCatalog } from '../composables/useCatalog'
 import { useCatalogLoadMore } from '../composables/useCatalogLoadMore'
 import { useStickyCatalogNavigation } from '../composables/useStickyCatalogNavigation'
+import type { PublicCategory } from '../types/catalog'
 import type { ContentPage } from '~/types/contentPage'
-import { collectionPath, siteOrigin } from '#shared/utils/pageUrls'
+import {
+  categoryPath,
+  collectionPath,
+  siteOrigin,
+} from '#shared/utils/pageUrls'
 import { useCatalogAppliedFilters } from '../composables/useCatalogAppliedFilters'
 import type { PublicBrand } from '~/features/brands/types/brand'
 import { brandPath } from '~/features/brands/services/brands'
@@ -25,6 +30,7 @@ const props = defineProps<{
   content?: ContentPage | null
   preview?: boolean
   brand?: PublicBrand
+  category?: PublicCategory
   collection?: PublicCollection
 }>()
 const route = useRoute()
@@ -56,6 +62,7 @@ const {
   ready,
 } = useCatalog({
   brand: props.collection?.brand_slug ?? props.brand?.slug,
+  category: props.category?.slug,
   collectionSlug: props.collection?.slug,
 })
 await ready
@@ -142,11 +149,17 @@ const scopeCategories = computed(
     [],
 )
 const scopeTotal = computed(() => catalog.value?.category_navigation?.total)
-const listingTitle = computed(
-  () =>
-    scopeCategories.value.find(
-      (category) => category.slug === query.value.category,
-    )?.name || (props.collection ? 'Все товары коллекции' : 'Все товары'),
+const listingTitle = computed(() =>
+  props.category
+    ? 'Товары категории'
+    : scopeCategories.value.find(
+        (category) => category.slug === query.value.category,
+      )?.name || (props.collection ? 'Все товары коллекции' : 'Все товары'),
+)
+const categoryIntro = computed(() =>
+  props.category?.imageUrl
+    ? { imageUrl: props.category.imageUrl, imageAlt: props.category.name }
+    : null,
 )
 const draftCategories = computed(() =>
   usesScopedCategories.value
@@ -184,9 +197,16 @@ const sortOptions = [
 ]
 const appliedChips = useCatalogAppliedFilters(catalog, query)
 const chips = computed(() =>
-  appliedChips.value.filter(
-    (chip) => !(props.brand || props.collection) || chip.key !== 'brand',
-  ),
+  appliedChips.value.filter((chip) => {
+    if (chip.key === 'brand') return !(props.brand || props.collection)
+    if (chip.key === 'category') return !props.category
+    return true
+  }),
+)
+const emptyScope = computed(
+  () =>
+    (props.collection && scopeTotal.value === 0) ||
+    (props.category && catalog.value?.meta.total === 0 && !chips.value.length),
 )
 async function commit(close?: () => void, automatic = false) {
   await apply(automatic)
@@ -209,31 +229,46 @@ if (!props.preview) {
         ? collectionPath(props.collection.brand_slug, props.collection.slug)
         : props.brand
           ? brandPath(props.brand.slug)
-          : '/catalog',
+          : props.category
+            ? categoryPath(props.category.slug)
+            : '/catalog',
       origin,
     ).toString(),
   )
   const seo = computed(() => props.content?.seo)
+  const activeCategory = computed(() => {
+    const category = responseCatalog.value?.meta.active_category
+    return status.value === 'success' && category?.slug === query.value.category
+      ? category
+      : undefined
+  })
   const managedSeo = computed(() => {
     if (props.collection) return undefined
     if (props.brand) return props.brand.seo
-    const activeCategory = responseCatalog.value?.meta.active_category
-    return status.value === 'success' &&
-      activeCategory?.slug === query.value.category
-      ? activeCategory?.seo
-      : undefined
+    if (props.category) return props.category.seo
+    return activeCategory.value?.seo
   })
   const canonical = computed(() => {
     if (error.value || !responseCatalog.value) return undefined
     const path = managedSeo.value?.canonicalPath
-    return path ? new URL(path, origin).toString() : pageUrl.value
+    if (path) return new URL(path, origin).toString()
+    if (
+      !props.brand &&
+      !props.collection &&
+      !props.category &&
+      activeCategory.value
+    )
+      return new URL(categoryPath(activeCategory.value.slug), origin).toString()
+    return pageUrl.value
   })
   const pageTitle = computed(() =>
     props.collection
       ? `${props.collection.headline?.trim() || props.collection.name} — ${props.collection.brand_name} — AgatCeramic`
       : props.brand
         ? `${props.brand.name} — AgatCeramic`
-        : seo.value?.title || 'Каталог — AgatCeramic',
+        : props.category
+          ? `${props.category.name} — AgatCeramic`
+          : seo.value?.title || 'Каталог — AgatCeramic',
   )
   const description = computed(() =>
     props.collection
@@ -242,8 +277,14 @@ if (!props.preview) {
       : props.brand
         ? props.brand.description?.slice(0, 300) ||
           `Товары ${props.brand.name} в каталоге AgatCeramic.`
-        : seo.value?.description ||
-          'Каталог плитки, керамогранита, мозаики и материалов для ремонта.',
+        : props.category
+          ? Array.from(props.category.description || '')
+              .slice(0, 300)
+              .join('')
+              .trim() ||
+            `Товары категории «${props.category.name}» в каталоге AgatCeramic.`
+          : seo.value?.description ||
+            'Каталог плитки, керамогранита, мозаики и материалов для ремонта.',
   )
   useSeoMeta({
     title: () => managedSeo.value?.title || pageTitle.value,
@@ -251,13 +292,13 @@ if (!props.preview) {
     ogTitle: () =>
       managedSeo.value?.ogTitle ||
       managedSeo.value?.title ||
-      (props.brand || props.collection
+      (props.brand || props.collection || props.category
         ? pageTitle.value
         : seo.value?.ogTitle || pageTitle.value),
     ogDescription: () =>
       managedSeo.value?.ogDescription ||
       managedSeo.value?.description ||
-      (props.brand || props.collection
+      (props.brand || props.collection || props.category
         ? description.value
         : seo.value?.ogDescription || description.value),
     ogImage: () => {
@@ -265,6 +306,7 @@ if (!props.preview) {
         managedSeo.value?.ogImage ||
         props.collection?.image_url ||
         props.brand?.logoUrl ||
+        props.category?.imageUrl ||
         seo.value?.ogImage
       return image ? new URL(image, pageUrl.value).toString() : undefined
     },
@@ -273,8 +315,10 @@ if (!props.preview) {
     robots: () =>
       error.value ||
       props.content?.isIndexable === false ||
+      (props.category && route.query.category !== undefined) ||
       Object.entries(query.value).some(([key, value]) =>
         (key === 'brand' && (props.brand || props.collection)) ||
+        (key === 'category' && props.category) ||
         key === 'collection_slug'
           ? false
           : key === 'page'
@@ -297,6 +341,7 @@ if (!props.preview) {
           name:
             props.collection?.name ||
             props.brand?.name ||
+            props.category?.name ||
             props.content?.title ||
             'Каталог',
           url: pageUrl.value,
@@ -334,10 +379,12 @@ if (!props.preview) {
   <BrandBanner v-else-if="brand" :brand="brand" />
   <PageIntro
     v-else
-    :title="content?.title || 'Каталог'"
-    slug="catalog"
-    :description="content?.seo.description"
-    :image="content?.intro"
+    :title="category?.name || content?.title || 'Каталог'"
+    :slug="category ? 'category' : 'catalog'"
+    :description="
+      category ? category.description || undefined : content?.seo.description
+    "
+    :image="category ? categoryIntro : content?.intro"
   />
   <section
     id="catalog-products"
@@ -459,15 +506,14 @@ if (!props.preview) {
               <PageState
                 title="По вашему запросу ничего не найдено"
                 :message="
-                  collection && scopeTotal === 0
-                    ? 'В этой коллекции пока нет доступных товаров.'
+                  emptyScope
+                    ? category
+                      ? 'В этой категории пока нет доступных товаров.'
+                      : 'В этой коллекции пока нет доступных товаров.'
                     : 'Измените дополнительные фильтры или вернитесь ко всему каталогу.'
                 "
               />
-              <UiButton
-                v-if="collection && scopeTotal === 0"
-                :to="catalogLink"
-                variant="outline"
+              <UiButton v-if="emptyScope" :to="catalogLink" variant="outline"
                 >Весь каталог</UiButton
               >
               <UiButton v-else variant="outline" @click="clearFilters()"

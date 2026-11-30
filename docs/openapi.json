@@ -2,7 +2,7 @@
     "openapi": "3.1.1",
     "info": {
         "title": "AgatCeramic API",
-        "version": "v27.0",
+        "version": "v28.0",
         "description": "Р С™Р С•Р Р…РЎвЂљРЎР‚Р В°Р С”РЎвЂљ Р С—РЎС“Р В±Р В»Р С‘РЎвЂЎР Р…Р С•Р С–Р С• Р С‘ Р В°Р Т‘Р СР С‘Р Р…Р С‘РЎРѓРЎвЂљРЎР‚Р В°РЎвЂљР С‘Р Р†Р Р…Р С•Р С–Р С• API AgatCeramic. Р вЂ™ РЎРѓР С—Р ВµРЎвЂ Р С‘РЎвЂћР С‘Р С”Р В°РЎвЂ Р С‘РЎР‹ Р Р†Р С”Р В»РЎР‹РЎвЂЎР В°РЎР‹РЎвЂљРЎРѓРЎРЏ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎР‚Р ВµР В°Р В»Р С‘Р В·Р С•Р Р†Р В°Р Р…Р Р…РЎвЂ№Р Вµ Р СР В°РЎР‚РЎв‚¬РЎР‚РЎС“РЎвЂљРЎвЂ№."
     },
     "servers": [
@@ -249,6 +249,57 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationFailed"
                     }
+                }
+            }
+        },
+        "/categories": {
+            "get": {
+                "operationId": "listPublicCategories",
+                "summary": "List active public categories",
+                "description": "All active categories, including categories without public products. Stable name and ID order, 25 categories per page. Each entry provides its stored canonical override or null.",
+                "parameters": [
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {"type": "integer", "minimum": 1}
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated active categories",
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/PublicCategoryCollection"}
+                            }
+                        }
+                    },
+                    "422": {"$ref": "#/components/responses/ValidationFailed"}
+                }
+            }
+        },
+        "/categories/{slug}": {
+            "parameters": [
+                {
+                    "name": "slug",
+                    "in": "path",
+                    "required": true,
+                    "schema": {"type": "string", "maxLength": 255, "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"}
+                }
+            ],
+            "get": {
+                "operationId": "getPublicCategory",
+                "summary": "Get an active category by slug",
+                "description": "Returns the category name, description, public image and SEO overrides for its storefront page. Missing and inactive categories return 404.",
+                "responses": {
+                    "200": {
+                        "description": "Public category profile",
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/PublicCategoryResponse"}
+                            }
+                        }
+                    },
+                    "404": {"$ref": "#/components/responses/NotFound"}
                 }
             }
         },
@@ -15521,6 +15572,48 @@
                     "name",
                     "slug"
                 ],
+                "additionalProperties": false
+            },
+            "PublicCategory": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "integer"},
+                    "name": {"type": "string", "maxLength": 255},
+                    "slug": {"type": "string", "maxLength": 255, "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"},
+                    "description": {"type": ["string", "null"]},
+                    "image_url": {"type": ["string", "null"], "format": "uri-reference", "description": "Existing category image on public storage with kind=image and an image MIME type."},
+                    "canonical_path": {"$ref": "#/components/schemas/CanonicalPathOverride"}
+                },
+                "required": ["id", "name", "slug", "description", "image_url", "canonical_path"],
+                "additionalProperties": false
+            },
+            "PublicCategoryDetail": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "integer"},
+                    "name": {"type": "string", "maxLength": 255},
+                    "slug": {"type": "string", "maxLength": 255, "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"},
+                    "description": {"type": ["string", "null"]},
+                    "image_url": {"type": ["string", "null"], "format": "uri-reference", "description": "Existing category image on public storage with kind=image and an image MIME type."},
+                    "seo": {"$ref": "#/components/schemas/PublicSeoMetadata"}
+                },
+                "required": ["id", "name", "slug", "description", "image_url", "seo"],
+                "additionalProperties": false
+            },
+            "PublicCategoryResponse": {
+                "type": "object",
+                "properties": {"data": {"$ref": "#/components/schemas/PublicCategoryDetail"}},
+                "required": ["data"],
+                "additionalProperties": false
+            },
+            "PublicCategoryCollection": {
+                "type": "object",
+                "properties": {
+                    "data": {"type": "array", "items": {"$ref": "#/components/schemas/PublicCategory"}},
+                    "links": {"type": "object"},
+                    "meta": {"type": "object"}
+                },
+                "required": ["data", "links", "meta"],
                 "additionalProperties": false
             },
             "PublicBrand": {

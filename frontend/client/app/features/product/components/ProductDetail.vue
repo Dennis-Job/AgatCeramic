@@ -7,6 +7,7 @@ import ProductCollectionStory from './ProductCollectionStory.vue'
 import type { ProductDetail } from '../types/product'
 import type { SellerContacts } from '~/types/contentPage'
 import { formatPhone, normalizePhoneInput } from '~/utils/phone'
+import { categoryPath } from '#shared/utils/pageUrls'
 defineProps<{ product: ProductDetail }>()
 const { data: contacts } = useNuxtData<SellerContacts>('seller-contacts')
 const phone = computed(() => formatPhone(contacts.value?.phones[0]))
@@ -21,9 +22,9 @@ const phoneHref = computed(() => {
       <nav class="product-crumbs" aria-label="Хлебные крошки">
         <NuxtLink to="/">Главная</NuxtLink
         ><span aria-hidden="true" class="product-crumbs__separator">·</span
-        ><NuxtLink
-          :to="{ path: '/catalog', query: { category: product.category.slug } }"
-          >{{ product.category.name }}</NuxtLink
+        ><NuxtLink :to="categoryPath(product.category.slug)">{{
+          product.category.name
+        }}</NuxtLink
         ><span aria-hidden="true" class="product-crumbs__separator">·</span
         ><span aria-current="page">{{ product.name }}</span>
       </nav>

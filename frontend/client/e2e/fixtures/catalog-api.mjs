@@ -26,6 +26,12 @@ export function handleCatalog(request, response, url, scenario) {
   }
   if (url.pathname !== '/api/v1/catalog') return false
   if (scenario === 'standalone-error') return send({}, 503)
+  const categoryScenario = scenario.startsWith('standalone-category-pages')
+  if (
+    scenario === 'standalone-category-pages-products-error' &&
+    url.searchParams.has('include_filters')
+  )
+    return send({}, 503)
   if (
     scenario === 'standalone-managed-seo' &&
     !url.searchParams.has('include_filters')
@@ -43,7 +49,9 @@ export function handleCatalog(request, response, url, scenario) {
   const collectionScenario =
     scenario === 'standalone-collection-scope' || collectionPagination
   const scopedCategoryScenario =
-    collectionScenario || scenario === 'standalone-brand-scope'
+    collectionScenario ||
+    scenario === 'standalone-brand-scope' ||
+    categoryScenario
   let attributes = {}
   try {
     attributes = JSON.parse(url.searchParams.get('attributes') || '{}')
@@ -253,7 +261,12 @@ export function handleCatalog(request, response, url, scenario) {
     products = navigationProducts
     if (category) {
       const selected = categories.find((item) => item.slug === category)
-      const categoryIds = selected ? descendants(selected.id) : new Set()
+      const categoryIds = !selected
+        ? new Set()
+        : categoryScenario &&
+            url.searchParams.get('category_descendants') !== '1'
+          ? new Set([selected.id])
+          : descendants(selected.id)
       products = products.filter((product) =>
         categoryIds.has(product.category.id),
       )
@@ -374,24 +387,26 @@ export function handleCatalog(request, response, url, scenario) {
       current_page: page,
       last_page: Math.max(1, Math.ceil(products.length / 24)),
       total: products.length,
-      ...(scenario === 'standalone-managed-seo'
+      ...(categoryScenario || scenario === 'standalone-managed-seo'
         ? {
             active_category: activeCategory
               ? {
                   slug: activeCategory.slug,
-                  seo: {
-                    title: category === 'tile' ? 'SEO категории' : '  ',
-                    description:
-                      category === 'tile' ? 'Метаописание категории' : null,
-                    og_title: null,
-                    og_description: null,
-                    canonical_path:
-                      category === 'tile' ? '/delivery' : '/preview/draft',
-                    og_image_url:
-                      category === 'tile'
-                        ? '/images/page-intro/about.webp'
-                        : 'https://name:secret@media.example/unsafe.webp',
-                  },
+                  seo: categoryScenario
+                    ? null
+                    : {
+                        title: category === 'tile' ? 'SEO категории' : '  ',
+                        description:
+                          category === 'tile' ? 'Метаописание категории' : null,
+                        og_title: null,
+                        og_description: null,
+                        canonical_path:
+                          category === 'tile' ? '/delivery' : '/preview/draft',
+                        og_image_url:
+                          category === 'tile'
+                            ? '/images/page-intro/about.webp'
+                            : 'https://name:secret@media.example/unsafe.webp',
+                      },
                 }
               : null,
           }

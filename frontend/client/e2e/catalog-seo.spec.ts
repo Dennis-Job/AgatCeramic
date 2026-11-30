@@ -90,7 +90,7 @@ test('keeps existing fallbacks on unrelated or unmanaged routes', async ({
       '/products/product-2',
     ],
     ['/catalog', 'Каталог материалов', '/catalog'],
-    ['/catalog?category=bath', 'Каталог материалов', '/catalog'],
+    ['/catalog?category=bath', 'Каталог материалов', '/category/bath'],
     [
       '/collection/atlas/stone?category=tile',
       'Камень Atlas — Atlas — AgatCeramic',
@@ -122,7 +122,7 @@ test('updates metadata on category navigation without retaining the previous cat
   await categories.getByRole('link', { name: 'Ванны', exact: true }).click()
   await expect(page).toHaveURL(/category=bath/)
   await expect(page).toHaveTitle('Каталог материалов')
-  await expect(canonical).toHaveAttribute('href', `${site}/catalog`)
+  await expect(canonical).toHaveAttribute('href', `${site}/category/bath`)
   await expect(page.locator('meta[property="og:image"]')).toHaveCount(0)
 })
 

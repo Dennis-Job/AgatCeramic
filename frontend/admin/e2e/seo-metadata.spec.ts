@@ -151,10 +151,7 @@ async function setup(page: Page, permissions = ['seo.manage']) {
           defaults: {
             ...automatic,
             og_image_url: entity.image_url,
-            canonical_path:
-              type === 'category'
-                ? '/catalog'
-                : `/${type === 'product' ? 'products' : 'brand'}/${entity.slug}`,
+            canonical_path: `/${type === 'product' ? 'products' : type}/${entity.slug}`,
           },
           seo: {
             ...saved,
@@ -362,6 +359,11 @@ test('SEO permission grants split-view navigation, media choice and individual r
   await expect(
     panel(page, category.name).getByText('Изображение не задано'),
   ).toBeVisible()
+  await expect(
+    panel(page, category.name).getByRole('textbox', {
+      name: 'Основной адрес (canonical)',
+    }),
+  ).toHaveValue(`/category/${category.slug}`)
   await page.getByRole('tab', { name: 'Категории' }).press('ArrowRight')
   await expect(panel(page, brand.name)).toBeVisible()
 })

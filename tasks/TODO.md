@@ -6,9 +6,6 @@ canonical documentation и audit reports.
 
 ## Phase 8 — SEO
 
-- [ ] TASK-102 Генерация sitemap
-  - Sitemap для страниц отдельных категорий остаётся в этой задаче.
-    Реализованный охват перечислен в [CURRENT_STATE.md](../docs/CURRENT_STATE.md#реализовано).
 - [ ] TASK-103 Robots metadata/directives и robots.txt
   - Для контентных страниц реализованы опубликованный `is_indexable`, SSR
     `noindex,follow`, динамический robots.txt и исключение из sitemap. Остальные
@@ -32,7 +29,6 @@ canonical documentation и audit reports.
     в «Контент → Общее оформление → Вид фильтров», без хранения товарных данных.
     В согласованную реализацию каталога эти новые настройки не входили;
     текущая панель объясняет источники данных и порядок категорий.
-- [ ] TASK-121 Category pages
 - [ ] TASK-126 SEO implementation
 - [ ] TASK-127 Структурированные данные
 - [ ] TASK-128 Оптимизация производительности

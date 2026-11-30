@@ -1,4 +1,5 @@
 import type { CatalogQuery } from '../types/catalog'
+import { categoryPath } from '#shared/utils/pageUrls'
 
 /** Switching categories clears constraints specific to the previous category. */
 export function catalogCategoryLocation(
@@ -15,12 +16,21 @@ export function catalogCategoryLocation(
   return catalogLocation(path, query)
 }
 
-/** Dedicated pages keep their fixed brand or collection out of the URL query. */
+/** Dedicated pages keep the scope from their path out of the URL query. */
 export function catalogLocation(
   path: string,
   query: CatalogQuery,
   hash = '#catalog-products',
 ) {
+  if (path.startsWith('/category/')) {
+    const { category, ...filters } = query
+    const target = category ? categoryPath(category) : '/catalog'
+    return {
+      path: target,
+      query: filters,
+      hash: target === path ? hash : '',
+    }
+  }
   if (path.startsWith('/collection/')) {
     const filters = { ...query }
     delete filters.brand

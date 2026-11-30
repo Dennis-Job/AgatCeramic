@@ -3,7 +3,7 @@ import { setResponseStatus } from 'h3'
 import ProductDetailView from '~/features/product/components/ProductDetail.vue'
 import PageState from '~/components/shared/PageState.vue'
 import { fetchProduct, productPath } from '~/features/product/services/products'
-import { siteOrigin } from '#shared/utils/pageUrls'
+import { categoryPath, siteOrigin } from '#shared/utils/pageUrls'
 const route = useRoute()
 const slug = computed(() => String(route.params.slug || ''))
 const { requestBase, publicBase } = usePublicApiConfig()
@@ -116,8 +116,7 @@ useHead(() => ({
                   position: 2,
                   name: product.value.category.name,
                   item: new URL(
-                    '/catalog?category=' +
-                      encodeURIComponent(product.value.category.slug),
+                    categoryPath(product.value.category.slug),
                     origin,
                   ).toString(),
                 },

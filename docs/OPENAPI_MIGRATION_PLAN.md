@@ -1,5 +1,20 @@
 # OpenAPI migration plan — version history
 
+## v28.0 — public category pages
+
+Date 2026-11-30. TASK-121 and TASK-102.
+
+`GET /categories` lists all active categories, 25 per page, including the
+saved `canonical_path` override. `GET /categories/{slug}` returns the active
+category profile and managed SEO overrides. Existing `/catalog` responses
+keep their shape. The Admin SEO category defaults use the dedicated path
+`/category/{slug}` and the category's own name, description and public image.
+Saved overrides retain their values.
+
+Deploy the API before the storefront that reads the new operations and adds
+category pages to the sitemap. On rollback, deploy the older storefront first.
+There is no database migration. The API base stays `/api/v1`.
+
 ## v27.0 — catalog canonical paths
 
 Date 2026-11-30. TASK-101.

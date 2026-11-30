@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\CallbackRequestController;
 use App\Http\Controllers\Api\V1\CartController;
 use App\Http\Controllers\Api\V1\CartItemController;
 use App\Http\Controllers\Api\V1\CatalogController;
+use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\CollectionController;
 use App\Http\Controllers\Api\V1\EmailRequestController;
 use App\Http\Controllers\Api\V1\HomePageController;
@@ -43,6 +44,8 @@ Route::get('site-settings', [SiteSettingController::class, 'show'])->name('site-
 Route::get('home-page', [HomePageController::class, 'show'])->name('home-page.show');
 Route::get('site-appearance', [SiteAppearanceController::class, 'show'])->name('site-appearance.show');
 Route::get('catalog', [CatalogController::class, 'index'])->name('catalog.index');
+Route::get('categories', [CategoryController::class, 'index'])->name('categories.index');
+Route::get('categories/{slug}', [CategoryController::class, 'show'])->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('categories.show');
 Route::get('brands', [BrandController::class, 'index'])->name('brands.index');
 Route::get('brands/{slug}', [BrandController::class, 'show'])->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('brands.show');
 Route::get('collections', [CollectionController::class, 'index'])->name('collections.index');

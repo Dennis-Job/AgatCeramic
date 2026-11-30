@@ -6,7 +6,6 @@ use App\Models\AuditLog;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Media;
-use App\Models\Page;
 use App\Models\Permission;
 use App\Models\Product;
 use App\Models\Role;
@@ -34,15 +33,11 @@ class SeoMetadataTest extends TestCase
         $product->images()->create([
             'disk' => 'public', 'path' => 'products/atlas.jpg', 'mime_type' => 'image/jpeg', 'size' => 1, 'is_primary' => true,
         ]);
-        $category = Category::factory()->create(['image_id' => $media->id]);
+        $category = Category::factory()->create([
+            'name' => 'Плитка', 'slug' => 'tile', 'description' => ' Керамическая плитка ', 'image_id' => $media->id,
+        ]);
         $publicCover = Storage::disk('public')->url($media->path);
         $productCover = Storage::disk('public')->url('products/atlas.jpg');
-        $page = Page::query()->where('published_slug', 'catalog')->sole();
-        $page->update(['published_snapshot' => [
-            ...$page->published_snapshot,
-            'seo' => ['title' => 'Каталог на витрине', 'description' => 'Описание каталога', 'og_title' => 'Каталог для ссылки',
-                'og_description' => '', 'og_image_media_id' => $media->id, 'og_image_url' => null],
-        ], 'seo' => ['title' => 'Черновик']]);
 
         $this->actingAs($this->actor('seo-manager'));
         $base = '/api/v1/admin/seo-metadata/';
@@ -61,9 +56,12 @@ class SeoMetadataTest extends TestCase
             'og_description' => 'Описание Atlas', 'og_image_url' => $publicCover, 'canonical_path' => '/brand/atlas',
         ]);
         $this->getJson($base.'category/'.$category->id)->assertOk()->assertJsonPath('data.defaults', [
-            'title' => 'Каталог на витрине', 'description' => 'Описание каталога', 'og_title' => 'Каталог для ссылки',
-            'og_description' => 'Описание каталога', 'og_image_url' => $publicCover, 'canonical_path' => '/catalog',
+            'title' => 'Плитка — AgatCeramic', 'description' => 'Керамическая плитка', 'og_title' => 'Плитка — AgatCeramic',
+            'og_description' => 'Керамическая плитка', 'og_image_url' => $publicCover, 'canonical_path' => '/category/tile',
         ]);
+        $category->update(['description' => null]);
+        $this->getJson($base.'category/'.$category->id)->assertOk()
+            ->assertJsonPath('data.defaults.description', 'Товары категории «Плитка» в каталоге AgatCeramic.');
     }
 
     public function test_seo_manager_can_find_and_edit_catalog_entities_without_catalog_access(): void
@@ -139,7 +137,7 @@ class SeoMetadataTest extends TestCase
         foreach ([
             ['product', $product->id, '/products/sample', '/api/v1/products/sample', 'data.seo'],
             ['brand', $brand->id, '/brand/atlas', '/api/v1/brands/atlas', 'data.seo'],
-            ['category', $category->id, '/catalog', '/api/v1/catalog?category=tile', 'meta.active_category.seo'],
+            ['category', $category->id, '/category/tile', '/api/v1/catalog?category=tile', 'meta.active_category.seo'],
         ] as [$type, $id, $automatic, $publicUrl, $jsonPath]) {
             $detail = '/api/v1/admin/seo-metadata/'.$type.'/'.$id;
             $this->getJson($detail)->assertOk()->assertJsonPath('data.defaults.canonical_path', $automatic)
