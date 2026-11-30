@@ -24,6 +24,7 @@ const blankFields = (): SeoMetadataFields => ({
   og_title: null,
   og_description: null,
   og_image_media_id: null,
+  canonical_path: null,
 })
 
 function normalize(fields: SeoMetadataFields): SeoMetadataFields {
@@ -33,6 +34,7 @@ function normalize(fields: SeoMetadataFields): SeoMetadataFields {
     og_title: fields.og_title?.trim() || null,
     og_description: fields.og_description?.trim() || null,
     og_image_media_id: fields.og_image_media_id,
+    canonical_path: fields.canonical_path?.trim() || null,
   }
 }
 

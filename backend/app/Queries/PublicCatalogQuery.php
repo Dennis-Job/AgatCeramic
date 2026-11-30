@@ -67,7 +67,7 @@ class PublicCatalogQuery
             'category', 'brand', 'primaryImage',
             'attributeValues' => fn (Relation $query) => $query->getQuery()->whereHas('attribute', fn ($attribute) => $attribute->where('slug', 'razmer')->where('is_visible_on_product_page', true)),
             'attributeValues.attribute.options',
-        ])->orderBy('id')->paginate(24)->withQueryString();
+        ])->withAggregate('seoMetadata as canonical_path', 'canonical_path')->orderBy('id')->paginate(24)->withQueryString();
     }
 
     /** @param array<string, mixed> $filters

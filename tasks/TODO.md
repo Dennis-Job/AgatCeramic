@@ -6,7 +6,6 @@ canonical documentation и audit reports.
 
 ## Phase 8 — SEO
 
-- [ ] TASK-101 Canonical для индексируемых сущностей
 - [ ] TASK-102 Генерация sitemap
   - Sitemap для страниц отдельных категорий остаётся в этой задаче.
     Реализованный охват перечислен в [CURRENT_STATE.md](../docs/CURRENT_STATE.md#реализовано).

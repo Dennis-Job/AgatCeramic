@@ -1,8 +1,5 @@
-import type {
-  CatalogCategory,
-  CatalogResult,
-  ContentSeo,
-} from '~/types/contentPage'
+import type { CatalogCategory, CatalogResult } from '~/types/contentPage'
+import type { ManagedSeo } from '~/services/managedSeo'
 
 export interface CatalogAttribute {
   id: number
@@ -25,7 +22,7 @@ export interface CatalogFilters {
   attributes: CatalogAttribute[]
 }
 export interface StandaloneCatalog<
-  Seo = ContentSeo | undefined,
+  Seo = ManagedSeo | undefined,
 > extends CatalogResult {
   categories: CatalogNavigationCategory[]
   filters: CatalogFilters

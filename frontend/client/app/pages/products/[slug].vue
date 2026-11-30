@@ -22,7 +22,7 @@ if (event && error.value) setResponseStatus(event, missing.value ? 404 : 503)
 const origin = siteOrigin(
   useRuntimeConfig().public.siteUrl || useRequestURL().origin,
 )
-const canonical = computed(() =>
+const pageUrl = computed(() =>
   new URL(productPath(product.value?.slug || slug.value), origin).toString(),
 )
 const description = computed(
@@ -35,6 +35,11 @@ const description = computed(
       : ''),
 )
 const seo = computed(() => product.value?.seo)
+const canonical = computed(() => {
+  if (error.value || !product.value) return undefined
+  const path = seo.value?.canonicalPath
+  return path ? new URL(path, origin).toString() : pageUrl.value
+})
 const metaDescription = computed(
   () => seo.value?.description || description.value,
 )
@@ -52,7 +57,7 @@ useSeoMeta({
     'Товар — AgatCeramic',
   ogDescription: () => seo.value?.ogDescription || metaDescription.value,
   ogType: 'website',
-  ogUrl: canonical,
+  ogUrl: pageUrl,
   ogImage: () => {
     const image = seo.value?.ogImage || product.value?.image_url
     return image ? new URL(image, origin).toString() : undefined
@@ -61,7 +66,7 @@ useSeoMeta({
     error.value || !product.value ? 'noindex,follow' : 'index,follow',
 })
 useHead(() => ({
-  link: [{ rel: 'canonical', href: canonical.value }],
+  link: canonical.value ? [{ rel: 'canonical', href: canonical.value }] : [],
   script: product.value
     ? [
         {
@@ -73,7 +78,7 @@ useHead(() => ({
               name: product.value.name,
               sku: product.value.sku,
               description: description.value,
-              url: canonical.value,
+              url: pageUrl.value,
               image: product.value.images.map((image) =>
                 new URL(image.url, origin).toString(),
               ),
@@ -88,7 +93,7 @@ useHead(() => ({
                       '@type': 'Offer',
                       priceCurrency: 'RUB',
                       price: product.value.price,
-                      url: canonical.value,
+                      url: pageUrl.value,
                       availability:
                         'https://schema.org/' +
                         (product.value.in_stock ? 'InStock' : 'OutOfStock'),
@@ -120,7 +125,7 @@ useHead(() => ({
                   '@type': 'ListItem',
                   position: 3,
                   name: product.value.name,
-                  item: canonical.value,
+                  item: pageUrl.value,
                 },
               ],
             },

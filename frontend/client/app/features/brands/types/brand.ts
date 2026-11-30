@@ -1,4 +1,4 @@
-import type { ContentSeo } from '~/types/contentPage'
+import type { ManagedSeo } from '~/services/managedSeo'
 
 export interface PublicBrand {
   id: number
@@ -7,5 +7,5 @@ export interface PublicBrand {
   description: string | null
   logoUrl: string | null
   logoAlt: string
-  seo?: ContentSeo
+  seo?: ManagedSeo
 }

@@ -2,7 +2,7 @@
     "openapi": "3.1.1",
     "info": {
         "title": "AgatCeramic API",
-        "version": "v26.0",
+        "version": "v27.0",
         "description": "Р С™Р С•Р Р…РЎвЂљРЎР‚Р В°Р С”РЎвЂљ Р С—РЎС“Р В±Р В»Р С‘РЎвЂЎР Р…Р С•Р С–Р С• Р С‘ Р В°Р Т‘Р СР С‘Р Р…Р С‘РЎРѓРЎвЂљРЎР‚Р В°РЎвЂљР С‘Р Р†Р Р…Р С•Р С–Р С• API AgatCeramic. Р вЂ™ РЎРѓР С—Р ВµРЎвЂ Р С‘РЎвЂћР С‘Р С”Р В°РЎвЂ Р С‘РЎР‹ Р Р†Р С”Р В»РЎР‹РЎвЂЎР В°РЎР‹РЎвЂљРЎРѓРЎРЏ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎР‚Р ВµР В°Р В»Р С‘Р В·Р С•Р Р†Р В°Р Р…Р Р…РЎвЂ№Р Вµ Р СР В°РЎР‚РЎв‚¬РЎР‚РЎС“РЎвЂљРЎвЂ№."
     },
     "servers": [
@@ -5911,7 +5911,7 @@
                 "operationId": "replaceAdminSeoMetadata",
                 "summary": "Replace SEO overrides (seo.manage)",
                 "security": [{"sanctumSession": []}],
-                "description": "Requires all five keys. Null resets a field. Sending null for all fields clears the SEO record.",
+                "description": "Requires the five text and image keys. Omit canonical_path to preserve its stored value or send null to reset it. The SEO record is removed when all overrides are cleared.",
                 "requestBody": {
                     "required": true,
                     "content": {
@@ -14800,6 +14800,12 @@
                 ],
                 "additionalProperties": false
             },
+            "CanonicalPathOverride": {
+                "type": ["string", "null"],
+                "maxLength": 1024,
+                "pattern": "^/(?!(?:preview|cart|checkout|home)(?:/|(?![\\s\\S])))(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:/[a-z0-9]+(?:-[a-z0-9]+)*)*)?(?![\\s\\S])",
+                "description": "Root-relative path of a public storefront page. The storefront supplies its origin. Null uses the automatic path."
+            },
             "PublicSeoMetadata": {
                 "type": "object",
                 "properties": {
@@ -14807,9 +14813,10 @@
                     "description": {"type": ["string", "null"], "maxLength":2000},
                     "og_title": {"type": ["string", "null"], "maxLength":255},
                     "og_description": {"type": ["string", "null"], "maxLength":2000},
-                    "og_image_url": {"type": ["string", "null"], "format": "uri-reference"}
+                    "og_image_url": {"type": ["string", "null"], "format": "uri-reference"},
+                    "canonical_path": {"$ref": "#/components/schemas/CanonicalPathOverride"}
                 },
-                "required": ["title", "description", "og_title", "og_description", "og_image_url"],
+                "required": ["title", "description", "og_title", "og_description", "og_image_url", "canonical_path"],
                 "additionalProperties": false
             },
             "ReplaceSeoMetadataRequest": {
@@ -14819,6 +14826,7 @@
                     "description": {"type": ["string", "null"], "maxLength":2000},
                     "og_title": {"type": ["string", "null"], "maxLength":255},
                     "og_description": {"type": ["string", "null"], "maxLength":2000},
+                    "canonical_path": {"$ref": "#/components/schemas/CanonicalPathOverride"},
                     "og_image_media_id": {
                         "type": ["integer", "null"],
                         "minimum": 1,
@@ -14866,9 +14874,10 @@
                                     "description": {"type": "string"},
                                     "og_title": {"type": "string"},
                                     "og_description": {"type": "string"},
-                                    "og_image_url": {"type": ["string", "null"], "format": "uri-reference"}
+                                    "og_image_url": {"type": ["string", "null"], "format": "uri-reference"},
+                                    "canonical_path": {"type": "string", "description": "Automatic storefront path before any override."}
                                 },
-                                "required": ["title", "description", "og_title", "og_description", "og_image_url"],
+                                "required": ["title", "description", "og_title", "og_description", "og_image_url", "canonical_path"],
                                 "additionalProperties": false
                             },
                             "seo": {
@@ -14883,7 +14892,8 @@
                                         "minimum": 1,
                                         "description": "ID of a public image from the media library."
                                     },
-                                    "og_image_url": {"type": ["string", "null"], "format": "uri-reference"}
+                                    "og_image_url": {"type": ["string", "null"], "format": "uri-reference"},
+                                    "canonical_path": {"$ref": "#/components/schemas/CanonicalPathOverride"}
                                 },
                                 "required": [
                                     "title",
@@ -14891,7 +14901,8 @@
                                     "og_title",
                                     "og_description",
                                     "og_image_media_id",
-                                    "og_image_url"
+                                    "og_image_url",
+                                    "canonical_path"
                                 ],
                                 "additionalProperties": false
                             }
@@ -15364,6 +15375,7 @@
             "PublicCatalogProduct": {
                 "type": "object",
                 "properties": {
+                    "canonical_path": {"$ref": "#/components/schemas/CanonicalPathOverride"},
                     "in_stock": {
                         "type": "boolean"
                     },
@@ -15486,7 +15498,8 @@
                     "category",
                     "brand",
                     "image_url",
-                    "image_alt"
+                    "image_alt",
+                    "canonical_path"
                 ],
                 "additionalProperties": false
             },
@@ -15522,9 +15535,10 @@
                         "format": "uri-reference",
                         "description": "Existing brand logo, only when stored as a public image with an image MIME type. No private storage URL is exposed."
                     },
-                    "logo_alt": {"type": "string", "description": "Public image alt, falling back to the brand name. Without a public image only the brand name is returned."}
+                    "logo_alt": {"type": "string", "description": "Public image alt, falling back to the brand name. Without a public image only the brand name is returned."},
+                    "canonical_path": {"$ref": "#/components/schemas/CanonicalPathOverride"}
                 },
-                "required": ["id", "name", "slug", "description", "logo_url", "logo_alt"],
+                "required": ["id", "name", "slug", "description", "logo_url", "logo_alt", "canonical_path"],
                 "additionalProperties": false
             },
             "PublicBrandDetail": {

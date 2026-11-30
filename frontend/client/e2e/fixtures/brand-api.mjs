@@ -57,6 +57,7 @@ export function handleBrands(request, response, url, scenario) {
             og_title: 'Бренд для соцсетей',
             og_description: 'Описание бренда для соцсетей',
             og_image_url: 'https://media.example/seo-brand.webp',
+            canonical_path: slug === 'atlas' ? '/brand/beta' : null,
           },
         },
       })
@@ -94,8 +95,15 @@ export function handleBrands(request, response, url, scenario) {
       meta: { current_page: 1, last_page: 1 },
     })
   const empty = scenario === 'sitemap-empty' || scenario === 'empty'
+  const items = page === 1 ? brands.slice(0, 2) : brands.slice(2)
   return send({
-    data: empty ? [] : page === 1 ? brands.slice(0, 2) : brands.slice(2),
+    data: empty
+      ? []
+      : items.map((brand) =>
+          scenario === 'standalone-managed-seo' && brand.slug === 'atlas'
+            ? { ...brand, canonical_path: '/brand/beta' }
+            : brand,
+        ),
     links: { first: null, last: null, prev: null, next: null },
     meta: {
       current_page: page,

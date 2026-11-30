@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 
 final class AdminSeoEntityDetailResource extends AdminSeoEntityResource
 {
-    /** @param array{title: string, description: string, og_title: string, og_description: string, og_image_url: ?string} $defaults */
+    /** @param array{title: string, description: string, og_title: string, og_description: string, og_image_url: ?string, canonical_path: string} $defaults */
     public function __construct(Product|Category|Brand $entity, private readonly array $defaults)
     {
         parent::__construct($entity);

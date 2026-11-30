@@ -203,7 +203,7 @@ if (!props.preview) {
   const origin = siteOrigin(
     useRuntimeConfig().public.siteUrl || useRequestURL().origin,
   )
-  const canonical = computed(() =>
+  const pageUrl = computed(() =>
     new URL(
       props.collection
         ? collectionPath(props.collection.brand_slug, props.collection.slug)
@@ -222,6 +222,11 @@ if (!props.preview) {
       activeCategory?.slug === query.value.category
       ? activeCategory?.seo
       : undefined
+  })
+  const canonical = computed(() => {
+    if (error.value || !responseCatalog.value) return undefined
+    const path = managedSeo.value?.canonicalPath
+    return path ? new URL(path, origin).toString() : pageUrl.value
   })
   const pageTitle = computed(() =>
     props.collection
@@ -261,9 +266,9 @@ if (!props.preview) {
         props.collection?.image_url ||
         props.brand?.logoUrl ||
         seo.value?.ogImage
-      return image ? new URL(image, canonical.value).toString() : undefined
+      return image ? new URL(image, pageUrl.value).toString() : undefined
     },
-    ogUrl: canonical,
+    ogUrl: pageUrl,
     ogType: 'website',
     robots: () =>
       error.value ||
@@ -282,7 +287,7 @@ if (!props.preview) {
         : 'index,follow',
   })
   useHead(() => ({
-    link: [{ rel: 'canonical', href: canonical.value }],
+    link: canonical.value ? [{ rel: 'canonical', href: canonical.value }] : [],
     script: [
       {
         type: 'application/ld+json',
@@ -294,7 +299,7 @@ if (!props.preview) {
             props.brand?.name ||
             props.content?.title ||
             'Каталог',
-          url: canonical.value,
+          url: pageUrl.value,
           inLanguage: 'ru-RU',
           description: description.value,
           ...(props.brand
@@ -302,7 +307,7 @@ if (!props.preview) {
                 about: {
                   '@type': 'Brand',
                   name: props.brand.name,
-                  url: canonical.value,
+                  url: pageUrl.value,
                   ...(props.brand.description
                     ? { description: props.brand.description }
                     : {}),

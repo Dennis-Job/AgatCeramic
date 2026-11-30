@@ -26,6 +26,19 @@ export function handleCatalog(request, response, url, scenario) {
   }
   if (url.pathname !== '/api/v1/catalog') return false
   if (scenario === 'standalone-error') return send({}, 503)
+  if (
+    scenario === 'standalone-managed-seo' &&
+    !url.searchParams.has('include_filters')
+  )
+    return send({
+      data: [
+        { slug: 'product-1', canonical_path: '/products/product-2' },
+        { slug: 'product-2', canonical_path: '/products/product-2' },
+        { slug: 'invalid-target', canonical_path: '//external.example' },
+        { slug: 'unlisted-target', canonical_path: '/unlisted-target' },
+      ],
+      meta: { current_page: 1, last_page: 1 },
+    })
   const collectionPagination = scenario === 'standalone-collection-pagination'
   const collectionScenario =
     scenario === 'standalone-collection-scope' || collectionPagination
@@ -372,6 +385,8 @@ export function handleCatalog(request, response, url, scenario) {
                       category === 'tile' ? 'Метаописание категории' : null,
                     og_title: null,
                     og_description: null,
+                    canonical_path:
+                      category === 'tile' ? '/delivery' : '/preview/draft',
                     og_image_url:
                       category === 'tile'
                         ? '/images/page-intro/about.webp'

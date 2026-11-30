@@ -7,6 +7,7 @@ import UiTextarea from '../../../components/ui/UiTextarea.vue'
 
 const props = defineProps<{
   label: string
+  help?: string
   automatic: string
   maxlength: number
   multiline?: boolean
@@ -65,7 +66,7 @@ function reset(): void {
 
 <template>
   <div class="min-w-0">
-    <UiField :label="label">
+    <UiField :label="label" :help="help">
       <UiTextarea
         v-if="multiline"
         :id="fieldId"

@@ -8,6 +8,7 @@ const emptySeo = {
   og_title: null,
   og_description: null,
   og_image_media_id: null,
+  canonical_path: null,
 }
 const imageUrl = '/images/seo-image.png'
 const product = {
@@ -147,7 +148,14 @@ async function setup(page: Page, permissions = ['seo.manage']) {
       json: {
         data: {
           ...entity,
-          defaults: { ...automatic, og_image_url: entity.image_url },
+          defaults: {
+            ...automatic,
+            og_image_url: entity.image_url,
+            canonical_path:
+              type === 'category'
+                ? '/catalog'
+                : `/${type === 'product' ? 'products' : 'brand'}/${entity.slug}`,
+          },
           seo: {
             ...saved,
             og_image_url: saved.og_image_media_id === 15 ? imageUrl : null,
@@ -318,6 +326,7 @@ test('SEO permission grants split-view navigation, media choice and individual r
     og_title: null,
     og_description: 'Для социальных сетей',
     og_image_media_id: 15,
+    canonical_path: null,
   })
   await editor
     .getByRole('button', { name: 'Сбросить — Заголовок страницы' })
@@ -355,6 +364,57 @@ test('SEO permission grants split-view navigation, media choice and individual r
   ).toBeVisible()
   await page.getByRole('tab', { name: 'Категории' }).press('ArrowRight')
   await expect(panel(page, brand.name)).toBeVisible()
+})
+
+test('canonical can inherit, save a target and return to automatic', async ({
+  page,
+  browserIssueGuard,
+}) => {
+  const writes = await setup(page)
+  const path = '/api/v1/admin/seo-metadata/product/1'
+  const formatError = 'Укажите путь публичной страницы витрины.'
+  browserIssueGuard.allowApiError(422, path)
+  await page.route(`**${path}`, (route) => {
+    if (
+      route.request().method() !== 'PUT' ||
+      route.request().postDataJSON().canonical_path !== 'https://elsewhere.test'
+    )
+      return route.fallback()
+    return route.fulfill({
+      status: 422,
+      json: { error: { details: { canonical_path: [formatError] } } },
+    })
+  })
+  await page.goto('/seo')
+  const editor = panel(page)
+  const canonical = editor.getByRole('textbox', {
+    name: 'Основной адрес (canonical)',
+  })
+  const customize = editor.getByRole('button', {
+    name: 'Настроить — Основной адрес (canonical)',
+  })
+  const save = editor.getByRole('button', { name: 'Сохранить' })
+  await expect(canonical).toHaveValue(`/products/${product.slug}`)
+  await expect(canonical).toHaveAccessibleDescription('Автоматически')
+  await customize.press('Enter')
+  await expect(canonical).toBeFocused()
+  await canonical.fill('https://elsewhere.test')
+  await save.click()
+  await expect(editor.getByRole('alert')).toHaveText(formatError)
+  await expect(canonical).toHaveValue('https://elsewhere.test')
+  await canonical.fill('/products/glazed-tiles')
+  await save.click()
+  await expect
+    .poll(() => writes[0])
+    .toMatchObject({ canonical_path: '/products/glazed-tiles' })
+  await expect(canonical).toHaveAttribute('readonly', '')
+  await editor
+    .getByRole('button', { name: 'Сбросить — Основной адрес (canonical)' })
+    .press('Enter')
+  await expect(customize).toBeFocused()
+  await expect(canonical).toHaveValue(`/products/${product.slug}`)
+  await save.click()
+  await expect.poll(() => writes[1]).toMatchObject({ canonical_path: null })
 })
 
 test('catalog access alone cannot open or navigate to SEO', async ({
@@ -465,6 +525,9 @@ test('the split editor and narrow record navigation fit required widths', async 
     await expect(
       editor.getByRole('textbox', { name: 'Описание страницы' }),
     ).toHaveValue(automatic.description)
+    await expect(
+      editor.getByRole('textbox', { name: 'Основной адрес (canonical)' }),
+    ).toHaveValue(`/products/${product.slug}`)
     await expect(
       editor.getByRole('heading', { name: product.name }),
     ).toBeFocused()

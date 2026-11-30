@@ -1,5 +1,6 @@
 import type { ContentSeo } from '~/types/contentPage'
 import { imageUrl, safeLink } from '~/utils/siteUrls'
+import { canonicalPath } from '#shared/utils/pageUrls'
 
 export interface ManagedSeoDto {
   title: string | null
@@ -7,12 +8,17 @@ export interface ManagedSeoDto {
   og_title: string | null
   og_description: string | null
   og_image_url: string | null
+  canonical_path?: string | null
+}
+
+export interface ManagedSeo extends ContentSeo {
+  canonicalPath: string | null
 }
 
 export function mapManagedSeo(
   seo: ManagedSeoDto | null | undefined,
   publicBase: string,
-): ContentSeo | undefined {
+): ManagedSeo | undefined {
   if (!seo) return undefined
   return {
     title: seo.title?.trim() || '',
@@ -23,5 +29,6 @@ export function mapManagedSeo(
       safeLink(seo.og_image_url, { allowHttp: true }),
       publicBase,
     ),
+    canonicalPath: canonicalPath(seo.canonical_path),
   }
 }

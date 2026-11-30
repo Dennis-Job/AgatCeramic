@@ -29,8 +29,8 @@ class SeoMetadataTest extends TestCase
     public function test_editor_distinguishes_storefront_defaults_from_saved_overrides(): void
     {
         $media = $this->media('brand-cover');
-        $brand = Brand::factory()->create(['name' => 'Atlas', 'description' => 'Описание Atlas', 'logo_id' => $media->id]);
-        $product = Product::factory()->create(['brand_id' => $brand->id, 'name' => 'Atlas Beige', 'description' => 'Матовая плитка']);
+        $brand = Brand::factory()->create(['slug' => 'atlas', 'name' => 'Atlas', 'description' => 'Описание Atlas', 'logo_id' => $media->id]);
+        $product = Product::factory()->create(['slug' => 'atlas-beige', 'brand_id' => $brand->id, 'name' => 'Atlas Beige', 'description' => 'Матовая плитка']);
         $product->images()->create([
             'disk' => 'public', 'path' => 'products/atlas.jpg', 'mime_type' => 'image/jpeg', 'size' => 1, 'is_primary' => true,
         ]);
@@ -51,18 +51,18 @@ class SeoMetadataTest extends TestCase
         $detail = $base.'product/'.$product->id;
         $this->getJson($detail)->assertOk()->assertJsonPath('data.defaults', [
             'title' => 'Atlas Beige — AgatCeramic', 'description' => 'Матовая плитка', 'og_title' => 'Atlas Beige',
-            'og_description' => 'Матовая плитка', 'og_image_url' => $productCover,
+            'og_description' => 'Матовая плитка', 'og_image_url' => $productCover, 'canonical_path' => '/products/atlas-beige',
         ])->assertJsonPath('data.seo.title', null);
         $this->putJson($detail, [...self::EMPTY_METADATA, 'title' => 'Ручной заголовок'])->assertOk()
             ->assertJsonPath('data.defaults.title', 'Atlas Beige — AgatCeramic')
             ->assertJsonPath('data.seo.title', 'Ручной заголовок');
         $this->getJson($base.'brand/'.$brand->id)->assertOk()->assertJsonPath('data.defaults', [
             'title' => 'Atlas — AgatCeramic', 'description' => 'Описание Atlas', 'og_title' => 'Atlas — AgatCeramic',
-            'og_description' => 'Описание Atlas', 'og_image_url' => $publicCover,
+            'og_description' => 'Описание Atlas', 'og_image_url' => $publicCover, 'canonical_path' => '/brand/atlas',
         ]);
         $this->getJson($base.'category/'.$category->id)->assertOk()->assertJsonPath('data.defaults', [
             'title' => 'Каталог на витрине', 'description' => 'Описание каталога', 'og_title' => 'Каталог для ссылки',
-            'og_description' => 'Описание каталога', 'og_image_url' => $publicCover,
+            'og_description' => 'Описание каталога', 'og_image_url' => $publicCover, 'canonical_path' => '/catalog',
         ]);
     }
 
@@ -127,6 +127,56 @@ class SeoMetadataTest extends TestCase
                 ->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['og_image_media_id']]]);
         }
         $this->assertDatabaseCount('seo_metadata', 0);
+    }
+
+    public function test_canonical_paths_are_published_and_reset_without_losing_legacy_write_compatibility(): void
+    {
+        $category = Category::factory()->create(['slug' => 'tile']);
+        $brand = Brand::factory()->create(['slug' => 'atlas']);
+        $product = Product::factory()->create(['slug' => 'sample', 'category_id' => $category->id, 'brand_id' => $brand->id]);
+        $this->actingAs($this->actor('seo-manager'));
+
+        foreach ([
+            ['product', $product->id, '/products/sample', '/api/v1/products/sample', 'data.seo'],
+            ['brand', $brand->id, '/brand/atlas', '/api/v1/brands/atlas', 'data.seo'],
+            ['category', $category->id, '/catalog', '/api/v1/catalog?category=tile', 'meta.active_category.seo'],
+        ] as [$type, $id, $automatic, $publicUrl, $jsonPath]) {
+            $detail = '/api/v1/admin/seo-metadata/'.$type.'/'.$id;
+            $this->getJson($detail)->assertOk()->assertJsonPath('data.defaults.canonical_path', $automatic)
+                ->assertJsonPath('data.seo.canonical_path', null);
+            $this->putJson($detail, [...self::EMPTY_METADATA, 'canonical_path' => '/collection/atlas/stone'])
+                ->assertOk()->assertJsonPath('data.seo.canonical_path', '/collection/atlas/stone');
+            $this->assertSame(['canonical_path'], AuditLog::query()->latest('id')->firstOrFail()->metadata['fields']);
+            $this->putJson($detail, self::EMPTY_METADATA)->assertOk()
+                ->assertJsonPath('data.seo.canonical_path', '/collection/atlas/stone');
+            $this->getJson($publicUrl)->assertOk()->assertJsonPath($jsonPath.'.canonical_path', '/collection/atlas/stone');
+        }
+
+        $this->getJson('/api/v1/catalog')->assertOk()->assertJsonPath('data.0.canonical_path', '/collection/atlas/stone');
+        $this->getJson('/api/v1/brands')->assertOk()->assertJsonPath('data.0.canonical_path', '/collection/atlas/stone');
+
+        $this->putJson('/api/v1/admin/seo-metadata/product/'.$product->id, [...self::EMPTY_METADATA, 'canonical_path' => null])
+            ->assertOk()->assertJsonPath('data.seo.canonical_path', null);
+        $this->assertDatabaseMissing('seo_metadata', ['product_id' => $product->id]);
+        $this->getJson('/api/v1/products/sample')->assertOk()->assertJsonPath('data.seo.canonical_path', null);
+    }
+
+    public function test_canonical_path_rejects_external_urls_and_ambiguous_or_private_paths(): void
+    {
+        $brand = Brand::factory()->create();
+        $this->actingAs($this->actor('seo-manager'));
+        $detail = '/api/v1/admin/seo-metadata/brand/'.$brand->id;
+
+        foreach (['https://external.example/atlas', '//external.example', '/\\external.example', '/products/../atlas',
+            '/%2fatlas', '/catalog?brand=atlas', '/catalog#products', '/brand//atlas', '/brand/atlas/', '/preview/atlas',
+            '/checkout', '/cart', '/home', "/brand/at\nlas", '/'.str_repeat('a', 1024),
+        ] as $path) {
+            $this->putJson($detail, [...self::EMPTY_METADATA, 'canonical_path' => $path])
+                ->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['canonical_path']]]);
+        }
+        $this->assertDatabaseCount('seo_metadata', 0);
+        $this->putJson($detail, [...self::EMPTY_METADATA, 'canonical_path' => '/'])
+            ->assertOk()->assertJsonPath('data.seo.canonical_path', '/');
     }
 
     public function test_only_public_images_are_listed_for_an_actor_with_seo_permission_alone(): void

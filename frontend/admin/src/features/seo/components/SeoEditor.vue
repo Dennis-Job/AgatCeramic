@@ -100,6 +100,14 @@ function clear(): void {
         :disabled="saving"
         multiline
       />
+      <SeoTextField
+        v-model="form.canonical_path"
+        label="Основной адрес (canonical)"
+        help="Укажите путь опубликованной страницы витрины, доступной для индексации. Например, /products/atlas. Домен подставится автоматически."
+        :automatic="detail.defaults.canonical_path"
+        :maxlength="1024"
+        :disabled="saving"
+      />
     </section>
 
     <section

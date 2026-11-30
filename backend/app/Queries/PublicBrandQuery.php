@@ -15,6 +15,8 @@ class PublicBrandQuery
     /** @return LengthAwarePaginator<int, Brand> */
     public function listing(): LengthAwarePaginator
     {
-        return Brand::query()->where('is_active', true)->with('logo')->orderBy('name')->orderBy('id')->paginate(25)->withQueryString();
+        return Brand::query()->where('is_active', true)->with('logo')
+            ->withAggregate('seoMetadata as canonical_path', 'canonical_path')
+            ->orderBy('name')->orderBy('id')->paginate(25)->withQueryString();
     }
 }

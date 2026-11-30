@@ -39,7 +39,7 @@ class PublicBrandPageTest extends TestCase
         $this->getJson('/api/v1/brands/kerama-marazzi')->assertOk()->assertExactJson(['data' => [
             'id' => $brand->id, 'name' => 'Kerama Marazzi', 'slug' => 'kerama-marazzi',
             'description' => 'Описание бренда', 'logo_url' => Storage::disk('public')->url($image->path), 'logo_alt' => 'Логотип бренда',
-            'seo' => ['title' => null, 'description' => null, 'og_title' => null, 'og_description' => null, 'og_image_url' => null],
+            'seo' => ['title' => null, 'description' => null, 'og_title' => null, 'og_description' => null, 'og_image_url' => null, 'canonical_path' => null],
         ]]);
     }
 

@@ -457,11 +457,15 @@ test('missing and failed product requests return correct SSR status and noindex'
 }) => {
   const missing = await request.get('/products/not-published')
   expect(missing.status()).toBe(404)
-  expect(await missing.text()).toContain('noindex')
+  const missingHtml = await missing.text()
+  expect(missingHtml).toContain('noindex')
+  expect(missingHtml).not.toContain('rel="canonical"')
   await request.get('http://127.0.0.1:8015/__scenario?name=product-error')
   const failed = await request.get(productPath)
   expect(failed.status()).toBe(503)
-  expect(await failed.text()).toContain('noindex')
+  const failedHtml = await failed.text()
+  expect(failedHtml).toContain('noindex')
+  expect(failedHtml).not.toContain('rel="canonical"')
 })
 
 test('real product composition is responsive and accessible at five widths', async ({

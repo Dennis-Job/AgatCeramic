@@ -1,4 +1,5 @@
 import {
+  canonicalPath,
   collectionPath,
   contentPagePath,
   siteOrigin,
@@ -9,6 +10,7 @@ interface PageSummary {
   brand_slug?: string
   is_indexable?: boolean
   published_at?: string | null
+  canonical_path?: string | null
 }
 
 interface PageCollection {
@@ -95,6 +97,10 @@ export default defineEventHandler(async (event) => {
               : catalogEntryPath(resource, entry)
           if (!path || (resource === 'pages' && entry.is_indexable === false))
             continue
+          if (resource === 'catalog' || resource === 'brands') {
+            const preferredPath = canonicalPath(entry.canonical_path)
+            if (preferredPath && preferredPath !== path) continue
+          }
           const url = new URL(path, origin).toString()
           const lastmod =
             resource === 'pages' &&

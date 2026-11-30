@@ -197,6 +197,7 @@ export function handleProducts(request, response, url, scenario) {
               og_title: 'Товар для соцсетей',
               og_description: 'Описание товара для соцсетей',
               og_image_url: '/storage/seo-product.webp',
+              canonical_path: '/products/product-2',
             },
           }
         : {}),

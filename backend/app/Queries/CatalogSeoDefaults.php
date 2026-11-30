@@ -11,7 +11,7 @@ final class CatalogSeoDefaults
 {
     public function __construct(private readonly PublishedPageQuery $pages) {}
 
-    /** @return array{title: string, description: string, og_title: string, og_description: string, og_image_url: ?string} */
+    /** @return array{title: string, description: string, og_title: string, og_description: string, og_image_url: ?string, canonical_path: string} */
     public function forEntity(Product|Category|Brand $entity): array
     {
         if ($entity instanceof Category) {
@@ -30,10 +30,11 @@ final class CatalogSeoDefaults
             'og_title' => $entity instanceof Product ? $entity->name : $title,
             'og_description' => $description,
             'og_image_url' => CatalogSeoImage::url($entity),
+            'canonical_path' => ($entity instanceof Product ? '/products/' : '/brand/').rawurlencode($entity->slug),
         ];
     }
 
-    /** @return array{title: string, description: string, og_title: string, og_description: string, og_image_url: ?string} */
+    /** @return array{title: string, description: string, og_title: string, og_description: string, og_image_url: ?string, canonical_path: string} */
     private function forCatalog(): array
     {
         $page = $this->pages->seo('catalog');
@@ -48,6 +49,7 @@ final class CatalogSeoDefaults
             'og_title' => $this->text($seo['og_title'] ?? null, $title),
             'og_description' => $this->text($seo['og_description'] ?? null, $description),
             'og_image_url' => is_string($image) && preg_match('#^(https?://|/(?!/))#i', $image) ? $image : null,
+            'canonical_path' => '/catalog',
         ];
     }
 

@@ -19,6 +19,7 @@ class PublicCatalogProductResource extends PublicProductCardResource
         return [...$data,
             'description' => $this->description,
             'image_alt' => $image === null ? $this->name : ($image->alt ?? $this->name),
+            'canonical_path' => $this->whenHas('canonical_path'),
         ];
     }
 }

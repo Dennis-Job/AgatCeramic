@@ -1,5 +1,31 @@
 # OpenAPI migration plan — version history
 
+## v27.0 — catalog canonical paths
+
+Date 2026-11-30. TASK-101.
+
+### Breaking change
+
+The closed responses for public product detail, brand detail, brand listing,
+catalog items, active category SEO and Admin SEO include `canonical_path`.
+Admin detail returns the automatic path in `defaults`. SEO overrides and
+listings return a path or `null`. Strict v26 validators must be regenerated.
+The API base stays `/api/v1`.
+
+### Client migration
+
+Admin `PUT /admin/seo-metadata/{type}/{id}` keeps its five required keys.
+Omitting `canonical_path` preserves the stored value. Send `null` to reset it.
+The storefront resolves the path against its configured public origin. Sitemap
+consumers exclude listing entries whose canonical differs from their own path.
+
+### Rollout and rollback
+
+Apply `2026_11_30_000001_add_canonical_path_to_seo_metadata_table` before
+deploying the API and then release Admin and Client. During application rollback,
+retain the added database column. Rolling back the migration drops saved
+canonical overrides. Export the values first if they need to be recovered.
+
 ## v26.0 — managed catalog SEO metadata
 
 Date 2026-11-27. TASK-100.

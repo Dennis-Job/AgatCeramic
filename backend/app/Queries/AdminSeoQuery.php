@@ -43,7 +43,7 @@ class AdminSeoQuery
         return $type->model()::query()->with('seoMetadata.ogImage')->findOrFail($id);
     }
 
-    /** @return array{title: string, description: string, og_title: string, og_description: string, og_image_url: ?string} */
+    /** @return array{title: string, description: string, og_title: string, og_description: string, og_image_url: ?string, canonical_path: string} */
     public function defaults(SeoEntityType $type, Product|Category|Brand $entity): array
     {
         $entity->loadMissing($type->imageRelation());

@@ -10,7 +10,8 @@ const site = 'https://agatceramic.example'
 const pages = [
   {
     path: '/products/product-1',
-    canonical: '/products/product-1',
+    canonical: '/products/product-2',
+    socialUrl: '/products/product-1',
     title: 'SEO товара',
     description: 'Метаописание товара',
     ogTitle: 'Товар для соцсетей',
@@ -20,7 +21,8 @@ const pages = [
   },
   {
     path: '/brand/atlas?category=tile',
-    canonical: '/brand/atlas',
+    canonical: '/brand/beta',
+    socialUrl: '/brand/atlas',
     title: 'SEO бренда',
     description: 'Метаописание бренда',
     ogTitle: 'Бренд для соцсетей',
@@ -30,7 +32,8 @@ const pages = [
   },
   {
     path: '/catalog?category=tile',
-    canonical: '/catalog',
+    canonical: '/delivery',
+    socialUrl: '/catalog',
     title: 'SEO категории',
     description: 'Метаописание категории',
     ogTitle: 'SEO категории',
@@ -67,8 +70,11 @@ for (const page of pages) {
     expect(head).toContain(
       `<meta property="og:image" content="${page.ogImage}">`,
     )
+    expect(
+      head?.filter((tag) => tag.startsWith('<link rel="canonical"')),
+    ).toEqual([`<link rel="canonical" href="${site}${page.canonical}">`])
     expect(head).toContain(
-      `<link rel="canonical" href="${site}${page.canonical}">`,
+      `<meta property="og:url" content="${site}${page.socialUrl}">`,
     )
     expect(head).toContain(`<meta name="robots" content="${page.robots}">`)
   })
@@ -77,19 +83,25 @@ for (const page of pages) {
 test('keeps existing fallbacks on unrelated or unmanaged routes', async ({
   request,
 }) => {
-  for (const [path, title] of [
-    ['/products/product-2', 'Керамогранит Светлый — AgatCeramic'],
-    ['/catalog', 'Каталог материалов'],
-    ['/catalog?category=bath', 'Каталог материалов'],
+  for (const [path, title, canonical] of [
+    [
+      '/products/product-2?utm_source=ad',
+      'Керамогранит Светлый — AgatCeramic',
+      '/products/product-2',
+    ],
+    ['/catalog', 'Каталог материалов', '/catalog'],
+    ['/catalog?category=bath', 'Каталог материалов', '/catalog'],
     [
       '/collection/atlas/stone?category=tile',
       'Камень Atlas — Atlas — AgatCeramic',
+      '/collection/atlas/stone',
     ],
   ]) {
     const response = await request.get(path)
     expect(response.status()).toBe(200)
     const head = headTags(await response.text())
     expect(head).toContain(`<title>${title}</title>`)
+    expect(head).toContain(`<link rel="canonical" href="${site}${canonical}">`)
     expect(head?.join('')).not.toContain('unsafe.webp')
   }
 })
@@ -99,6 +111,8 @@ test('updates metadata on category navigation without retaining the previous cat
 }) => {
   await page.goto('/catalog?category=tile')
   await expect(page).toHaveTitle('SEO категории')
+  const canonical = page.locator('link[rel="canonical"]')
+  await expect(canonical).toHaveAttribute('href', `${site}/delivery`)
   const categories = page.getByRole('navigation', {
     name: 'Категории каталога',
   })
@@ -108,5 +122,41 @@ test('updates metadata on category navigation without retaining the previous cat
   await categories.getByRole('link', { name: 'Ванны', exact: true }).click()
   await expect(page).toHaveURL(/category=bath/)
   await expect(page).toHaveTitle('Каталог материалов')
+  await expect(canonical).toHaveAttribute('href', `${site}/catalog`)
   await expect(page.locator('meta[property="og:image"]')).toHaveCount(0)
+})
+
+test('sitemap omits alternate product and brand sources and keeps independently listed targets', async ({
+  request,
+}) => {
+  const response = await request.get('/sitemap.xml')
+  expect(response.status()).toBe(200)
+  const xml = await response.text()
+  for (const path of [
+    '/products/product-2',
+    '/brand/beta',
+    '/products/invalid-target',
+  ]) {
+    expect(xml.split(`<loc>${site}${path}</loc>`)).toHaveLength(2)
+  }
+  for (const path of [
+    '/products/product-1',
+    '/brand/atlas',
+    '/products/unlisted-target',
+    '/unlisted-target',
+  ]) {
+    expect(xml).not.toContain(`<loc>${site}${path}</loc>`)
+  }
+  expect(xml).not.toContain('external.example')
+})
+
+test('an unavailable catalog listing emits no canonical', async ({
+  request,
+}) => {
+  await request.get('http://127.0.0.1:8015/__scenario?name=standalone-error')
+  const response = await request.get('/brand/atlas')
+  expect(response.status()).toBe(503)
+  const head = headTags(await response.text())?.join('')
+  expect(head).toContain('<meta name="robots" content="noindex,follow">')
+  expect(head).not.toContain('rel="canonical"')
 })

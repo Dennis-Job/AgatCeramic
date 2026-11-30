@@ -20,6 +20,7 @@ class PublicBrandResource extends ApiResource
             'id' => $this->id, 'name' => $this->name, 'slug' => $this->slug, 'description' => $this->description,
             'logo_url' => $publicImage ? Storage::disk('public')->url($logo->path) : null,
             'logo_alt' => $publicImage ? ($logo->alt ?: $this->name) : $this->name,
+            'canonical_path' => $this->whenHas('canonical_path'),
             'seo' => $this->when($this->relationLoaded('seoMetadata'), fn (): array => SeoMetadataData::forPublic($this->seoMetadata)),
         ];
     }
