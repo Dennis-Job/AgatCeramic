@@ -161,6 +161,12 @@ class PublicCatalogQuery
         return Category::query()->where('is_active', true)->with('image')->orderBy('sort_order')->orderBy('name')->orderBy('id')->get();
     }
 
+    public function activeCategory(?string $slug): ?Category
+    {
+        return $slug === null ? null : Category::query()->where('slug', $slug)->where('is_active', true)
+            ->with('seoMetadata.ogImage')->first();
+    }
+
     /** @return Collection<int, Brand> */
     public function brandNavigation(): Collection
     {

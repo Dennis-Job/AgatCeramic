@@ -189,6 +189,17 @@ export function handleProducts(request, response, url, scenario) {
       sku: `TEST-${product.id}`,
       article_number: `TEST-ARTICLE-${product.id}`,
       description: empty ? null : 'Описание из API',
+      ...(scenario === 'standalone-managed-seo' && product.id === 1
+        ? {
+            seo: {
+              title: 'SEO товара',
+              description: 'Метаописание товара',
+              og_title: 'Товар для соцсетей',
+              og_description: 'Описание товара для соцсетей',
+              og_image_url: '/storage/seo-product.webp',
+            },
+          }
+        : {}),
       images: empty
         ? []
         : ['hero-porcelain', 'category-porcelain', 'materials'].map(

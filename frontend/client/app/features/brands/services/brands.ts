@@ -1,4 +1,5 @@
 import { imageUrl } from '~/utils/siteUrls'
+import { mapManagedSeo, type ManagedSeoDto } from '~/services/managedSeo'
 import type { PublicBrand } from '../types/brand'
 
 interface PublicBrandDto {
@@ -8,6 +9,7 @@ interface PublicBrandDto {
   description: string | null
   logo_url: string | null
   logo_alt: string
+  seo?: ManagedSeoDto | null
 }
 
 export function brandPath(slug: string): string {
@@ -34,5 +36,6 @@ export async function fetchPublicBrand(
     description: response.data.description,
     logoUrl: imageUrl(response.data.logo_url, publicBase) || null,
     logoAlt: response.data.logo_alt || response.data.name,
+    seo: mapManagedSeo(response.data.seo, publicBase),
   }
 }

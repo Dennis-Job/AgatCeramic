@@ -8,6 +8,23 @@ use Tests\TestCase;
 
 class OpenApiCatalogContractTest extends TestCase
 {
+    public function test_catalog_seo_is_documented_on_detail_responses_and_active_category_scope(): void
+    {
+        $spec = json_decode(file_get_contents(base_path('../docs/openapi.json')), true, 512, JSON_THROW_ON_ERROR);
+        $schemas = $spec['components']['schemas'];
+        $seo = ['$ref' => '#/components/schemas/PublicSeoMetadata'];
+
+        foreach (['PublicProductDetail', 'PublicBrandDetail'] as $schema) {
+            self::assertContains('seo', $schemas[$schema]['required']);
+            self::assertSame($seo, $schemas[$schema]['properties']['seo']);
+        }
+        self::assertSame(['id', 'name', 'slug'], $schemas['PublicProductDetail']['properties']['category']['required']);
+        self::assertArrayNotHasKey('seo', $schemas['PublicBrand']['properties']);
+        $activeCategory = $schemas['PublicCatalogCollection']['properties']['meta']['properties']['active_category'];
+        self::assertSame(['object', 'null'], $activeCategory['type']);
+        self::assertSame($seo, $activeCategory['properties']['seo']);
+    }
+
     public function test_category_navigation_contract_documents_brand_scope_and_counts(): void
     {
         $spec = json_decode(file_get_contents(base_path('../docs/openapi.json')), true, 512, JSON_THROW_ON_ERROR);

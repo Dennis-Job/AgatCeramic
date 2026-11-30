@@ -2,7 +2,7 @@
     "openapi": "3.1.1",
     "info": {
         "title": "AgatCeramic API",
-        "version": "v25.0",
+        "version": "v26.0",
         "description": "Р С™Р С•Р Р…РЎвЂљРЎР‚Р В°Р С”РЎвЂљ Р С—РЎС“Р В±Р В»Р С‘РЎвЂЎР Р…Р С•Р С–Р С• Р С‘ Р В°Р Т‘Р СР С‘Р Р…Р С‘РЎРѓРЎвЂљРЎР‚Р В°РЎвЂљР С‘Р Р†Р Р…Р С•Р С–Р С• API AgatCeramic. Р вЂ™ РЎРѓР С—Р ВµРЎвЂ Р С‘РЎвЂћР С‘Р С”Р В°РЎвЂ Р С‘РЎР‹ Р Р†Р С”Р В»РЎР‹РЎвЂЎР В°РЎР‹РЎвЂљРЎРѓРЎРЏ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎР‚Р ВµР В°Р В»Р С‘Р В·Р С•Р Р†Р В°Р Р…Р Р…РЎвЂ№Р Вµ Р СР В°РЎР‚РЎв‚¬РЎР‚РЎС“РЎвЂљРЎвЂ№."
     },
     "servers": [
@@ -5798,6 +5798,137 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationFailed"
                     }
+                }
+            }
+        },
+        "/admin/seo-metadata/images": {
+            "get": {
+                "operationId": "listAdminSeoImages",
+                "summary": "List public Open Graph images (seo.manage)",
+                "security": [{"sanctumSession": []}],
+                "parameters": [
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "description": "Case-insensitive literal substring.",
+                        "schema": {"type": "string", "maxLength":255}
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {"type": "integer", "minimum":1, "maximum":2147483647, "default":1}
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {"type": "integer", "minimum":1, "maximum":100, "default":25}
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Resource",
+                        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MediaCollection"}}}
+                    },
+                    "401": {"$ref": "#/components/responses/Unauthenticated"},
+                    "403": {"$ref": "#/components/responses/Forbidden"},
+                    "422": {"$ref": "#/components/responses/ValidationFailed"}
+                }
+            }
+        },
+        "/admin/seo-metadata/{type}": {
+            "parameters": [
+                {
+                    "name": "type",
+                    "in": "path",
+                    "required": true,
+                    "schema": {"type": "string", "enum": ["product", "category", "brand"]}
+                }
+            ],
+            "get": {
+                "operationId": "listAdminSeoEntities",
+                "summary": "List entities for SEO editing (seo.manage)",
+                "security": [{"sanctumSession": []}],
+                "description": "Includes inactive entities. Search covers name, slug and product SKU.",
+                "parameters": [
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "description": "Case-insensitive literal substring.",
+                        "schema": {"type": "string", "maxLength":255}
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "schema": {"type": "integer", "minimum":1, "maximum":2147483647, "default":1}
+                    },
+                    {
+                        "name": "per_page",
+                        "in": "query",
+                        "schema": {"type": "integer", "minimum":1, "maximum":100, "default":25}
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Resource",
+                        "content": {
+                            "application/json": {"schema": {"$ref": "#/components/schemas/AdminSeoEntityCollection"}}
+                        }
+                    },
+                    "401": {"$ref": "#/components/responses/Unauthenticated"},
+                    "403": {"$ref": "#/components/responses/Forbidden"},
+                    "404": {"$ref": "#/components/responses/NotFound"},
+                    "422": {"$ref": "#/components/responses/ValidationFailed"}
+                }
+            }
+        },
+        "/admin/seo-metadata/{type}/{id}": {
+            "parameters": [
+                {
+                    "name": "type",
+                    "in": "path",
+                    "required": true,
+                    "schema": {"type": "string", "enum": ["product", "category", "brand"]}
+                },
+                {"name": "id", "in": "path", "required":true, "schema": {"type": "integer", "minimum":1}}
+            ],
+            "get": {
+                "operationId": "getAdminSeoMetadata",
+                "summary": "Get an entity and its SEO overrides (seo.manage)",
+                "security": [{"sanctumSession": []}],
+                "responses": {
+                    "200": {
+                        "description": "Resource",
+                        "content": {
+                            "application/json": {"schema": {"$ref": "#/components/schemas/AdminSeoEntityResponse"}}
+                        }
+                    },
+                    "401": {"$ref": "#/components/responses/Unauthenticated"},
+                    "403": {"$ref": "#/components/responses/Forbidden"},
+                    "404": {"$ref": "#/components/responses/NotFound"}
+                }
+            },
+            "put": {
+                "operationId": "replaceAdminSeoMetadata",
+                "summary": "Replace SEO overrides (seo.manage)",
+                "security": [{"sanctumSession": []}],
+                "description": "Requires all five keys. Null resets a field. Sending null for all fields clears the SEO record.",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {"schema": {"$ref": "#/components/schemas/ReplaceSeoMetadataRequest"}}
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Resource",
+                        "content": {
+                            "application/json": {"schema": {"$ref": "#/components/schemas/AdminSeoEntityResponse"}}
+                        }
+                    },
+                    "401": {"$ref": "#/components/responses/Unauthenticated"},
+                    "403": {"$ref": "#/components/responses/Forbidden"},
+                    "404": {"$ref": "#/components/responses/NotFound"},
+                    "422": {"$ref": "#/components/responses/ValidationFailed"}
                 }
             }
         },
@@ -14669,9 +14800,113 @@
                 ],
                 "additionalProperties": false
             },
+            "PublicSeoMetadata": {
+                "type": "object",
+                "properties": {
+                    "title": {"type": ["string", "null"], "maxLength":255},
+                    "description": {"type": ["string", "null"], "maxLength":2000},
+                    "og_title": {"type": ["string", "null"], "maxLength":255},
+                    "og_description": {"type": ["string", "null"], "maxLength":2000},
+                    "og_image_url": {"type": ["string", "null"], "format": "uri-reference"}
+                },
+                "required": ["title", "description", "og_title", "og_description", "og_image_url"],
+                "additionalProperties": false
+            },
+            "ReplaceSeoMetadataRequest": {
+                "type": "object",
+                "properties": {
+                    "title": {"type": ["string", "null"], "maxLength":255},
+                    "description": {"type": ["string", "null"], "maxLength":2000},
+                    "og_title": {"type": ["string", "null"], "maxLength":255},
+                    "og_description": {"type": ["string", "null"], "maxLength":2000},
+                    "og_image_media_id": {
+                        "type": ["integer", "null"],
+                        "minimum": 1,
+                        "description": "ID of a public image from the media library."
+                    }
+                },
+                "required": ["title", "description", "og_title", "og_description", "og_image_media_id"]
+            },
+            "AdminSeoEntity": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "integer"},
+                    "name": {"type": "string"},
+                    "slug": {"type": "string"},
+                    "image_url": {"type": ["string", "null"], "format": "uri-reference", "description": "Public catalog image for the editor list."}
+                },
+                "required": ["id", "name", "slug", "image_url"],
+                "additionalProperties": false
+            },
+            "AdminSeoEntityCollection": {
+                "type": "object",
+                "properties": {
+                    "data": {"type": "array", "items": {"$ref": "#/components/schemas/AdminSeoEntity"}},
+                    "links": {"type": "object"},
+                    "meta": {"type": "object"}
+                },
+                "required": ["data", "links", "meta"],
+                "additionalProperties": false
+            },
+            "AdminSeoEntityResponse": {
+                "type": "object",
+                "properties": {
+                    "data": {
+                        "type": "object",
+                        "properties": {
+                            "id": {"type": "integer"},
+                            "name": {"type": "string"},
+                            "slug": {"type": "string"},
+                            "image_url": {"type": ["string", "null"], "format": "uri-reference"},
+                            "defaults": {
+                                "type": "object",
+                                "description": "Storefront fallback values for this entity, before considering SEO overrides. Open Graph text can inherit the current SEO text override.",
+                                "properties": {
+                                    "title": {"type": "string"},
+                                    "description": {"type": "string"},
+                                    "og_title": {"type": "string"},
+                                    "og_description": {"type": "string"},
+                                    "og_image_url": {"type": ["string", "null"], "format": "uri-reference"}
+                                },
+                                "required": ["title", "description", "og_title", "og_description", "og_image_url"],
+                                "additionalProperties": false
+                            },
+                            "seo": {
+                                "type": "object",
+                                "properties": {
+                                    "title": {"type": ["string", "null"], "maxLength":255},
+                                    "description": {"type": ["string", "null"], "maxLength":2000},
+                                    "og_title": {"type": ["string", "null"], "maxLength":255},
+                                    "og_description": {"type": ["string", "null"], "maxLength":2000},
+                                    "og_image_media_id": {
+                                        "type": ["integer", "null"],
+                                        "minimum": 1,
+                                        "description": "ID of a public image from the media library."
+                                    },
+                                    "og_image_url": {"type": ["string", "null"], "format": "uri-reference"}
+                                },
+                                "required": [
+                                    "title",
+                                    "description",
+                                    "og_title",
+                                    "og_description",
+                                    "og_image_media_id",
+                                    "og_image_url"
+                                ],
+                                "additionalProperties": false
+                            }
+                        },
+                        "required": ["id", "name", "slug", "image_url", "defaults", "seo"],
+                        "additionalProperties": false
+                    }
+                },
+                "required": ["data"],
+                "additionalProperties": false
+            },
             "PublicProductDetail": {
                 "type": "object",
                 "properties": {
+                    "seo": {"$ref":"#/components/schemas/PublicSeoMetadata"},
                     "size": {
                         "type": [
                             "string",
@@ -14933,7 +15168,8 @@
                     "collection",
                     "group",
                     "related",
-                    "recommended"
+                    "recommended",
+                    "seo"
                 ],
                 "additionalProperties": false
             },
@@ -15291,9 +15527,30 @@
                 "required": ["id", "name", "slug", "description", "logo_url", "logo_alt"],
                 "additionalProperties": false
             },
+            "PublicBrandDetail": {
+                "type": "object",
+                "properties": {
+                    "seo": {"$ref": "#/components/schemas/PublicSeoMetadata"},
+                    "id": {"type": "integer"},
+                    "name": {"type": "string"},
+                    "slug": {"type": "string"},
+                    "description": {"type": ["string", "null"]},
+                    "logo_url": {
+                        "type": ["string", "null"],
+                        "format": "uri-reference",
+                        "description": "Existing brand logo, only when stored as a public image with an image MIME type. No private storage URL is exposed."
+                    },
+                    "logo_alt": {
+                        "type": "string",
+                        "description": "Public image alt, falling back to the brand name. Without a public image only the brand name is returned."
+                    }
+                },
+                "required": ["id", "name", "slug", "description", "logo_url", "logo_alt", "seo"],
+                "additionalProperties": false
+            },
             "PublicBrandResponse": {
                 "type": "object",
-                "properties": {"data": {"$ref": "#/components/schemas/PublicBrand"}},
+                "properties": {"data": {"$ref": "#/components/schemas/PublicBrandDetail"}},
                 "required": ["data"],
                 "additionalProperties": false
             },
@@ -15412,7 +15669,29 @@
                         "type": "object"
                     },
                     "meta": {
-                        "type": "object"
+                      "type": "object",
+                      "properties": {
+                        "active_category": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "slug": {
+                              "type": "string"
+                            },
+                            "seo": {
+                              "$ref": "#/components/schemas/PublicSeoMetadata"
+                            }
+                          },
+                          "required": [
+                            "slug",
+                            "seo"
+                          ],
+                          "additionalProperties": false,
+                          "description": "SEO overrides for the active requested category when present."
+                        }
+                      }
                     },
                     "filters": {
                         "$ref": "#/components/schemas/PublicCatalogFilters"

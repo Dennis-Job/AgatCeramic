@@ -1,5 +1,34 @@
 # OpenAPI migration plan — version history
 
+## v26.0 — managed catalog SEO metadata
+
+Date 2026-11-27. TASK-100.
+
+### Breaking change
+
+Product and brand detail responses contain `data.seo`. The previous schemas
+were closed, so strict v25 readers reject the field. Fields inside `seo` can be
+null. The catalog response adds `meta.active_category` to its open pagination
+metadata. Admin SEO endpoints are additive. Endpoints use `/api/v1`.
+
+Admin SEO list rows include the catalog image URL. Admin detail responses
+include `defaults` for inherited text and the public Open Graph image.
+
+### Client migration
+
+Regenerate strict response validators against v26.0 before calling the updated
+product and brand detail endpoints. Apply non-null SEO overrides per field and
+keep computed metadata for empty values. The public response supplies the image
+URL. Admin writes use the managed media ID.
+
+### Rollout and rollback
+
+Apply `2026_11_27_000001_create_seo_metadata_table` before serving the updated API.
+Release the updated API, Admin and Client together. To roll back the application,
+retain `seo_metadata` and its references so saved overrides can be recovered.
+Rolling back the migration drops those overrides. Back up saved SEO before using
+the migration rollback on a database with edits.
+
 ## v25.0 — product stock quantity range
 
 Date: 2026-11-25.

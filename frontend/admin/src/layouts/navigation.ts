@@ -161,6 +161,16 @@ export const adminNavigation: NavigationSection[] = [
     ],
   },
   {
+    id: 'seo',
+    label: 'SEO',
+    link: {
+      label: 'SEO',
+      to: '/seo',
+      path: '/seo',
+      requiredPermission: 'seo.manage',
+    },
+  },
+  {
     id: 'management',
     label: 'Управление',
     groups: [

@@ -81,6 +81,7 @@ onMounted(async () => {
       <UiButton
         variant="neutral-ghost"
         size="sm"
+        class="shrink-0"
         :aria-label="closeLabel"
         :disabled="busy"
         @click="$emit('close')"

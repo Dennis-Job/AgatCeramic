@@ -1,4 +1,4 @@
-import type { CatalogProduct } from '~/types/contentPage'
+import type { CatalogProduct, ContentSeo } from '~/types/contentPage'
 import type { ProductCollection } from '~/features/collections/types/collection'
 export interface ProductImage {
   id: number
@@ -24,6 +24,7 @@ export interface GroupProduct extends ProductCard {
 }
 export interface ProductDetail extends ProductCard {
   sku: string
+  seo?: ContentSeo
   article_number: string | null
   description: string | null
   brand:

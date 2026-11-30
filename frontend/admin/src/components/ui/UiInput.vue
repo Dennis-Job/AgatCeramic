@@ -222,17 +222,15 @@ onMounted(() => validate(inputValue.value))
 watch(inputValue, validate)
 
 function updateValue(value: string): void {
-  if (!isDisabled.value) emit('update:modelValue', value)
+  if (!isDisabled.value && !isReadonly.value) emit('update:modelValue', value)
 }
 
 function clear(): void {
-  if ((props.money || props.type === 'tel') && isReadonly.value) return
-  if (!isDisabled.value) {
-    emit('update:modelValue', '')
-    validateMoney('')
-    validatePhone('')
-    if (props.type === 'tel' && input.value) input.value.value = '+7'
-  }
+  if (isDisabled.value || isReadonly.value) return
+  emit('update:modelValue', '')
+  validateMoney('')
+  validatePhone('')
+  if (props.type === 'tel' && input.value) input.value.value = '+7'
 }
 </script>
 <template>
@@ -265,11 +263,11 @@ function clear(): void {
       @keydown.enter="commitMoney"
     />
     <button
-      v-if="hasValue"
+      v-if="hasValue && (!isReadonly || money || type === 'tel')"
       type="button"
       class="grid h-5 w-5 shrink-0 place-items-center rounded text-gray-500 transition hover:bg-primary-100 hover:text-gray-500 admin-focus disabled:cursor-not-allowed disabled:bg-transparent disabled:text-gray-500 disabled:hover:bg-transparent disabled:hover:text-gray-500"
       aria-label="Очистить поле"
-      :disabled="isDisabled || ((money || type === 'tel') && isReadonly)"
+      :disabled="isDisabled || isReadonly"
       @click="clear"
     >
       <X :size="16" aria-hidden="true" />

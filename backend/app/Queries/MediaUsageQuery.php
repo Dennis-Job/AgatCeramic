@@ -14,15 +14,21 @@ class MediaUsageQuery
     {
         $mediaId = $media->id;
 
+        return $this->isReferencedByCatalog($mediaId)
+            || DB::table('banners')->where('image_media_id', $mediaId)->exists()
+            || DB::table('page_media')->where('media_id', $mediaId)->exists()
+            || DB::table('seo_metadata')->where('og_image_media_id', $mediaId)->exists()
+            || ($homePage !== null && in_array($mediaId, $homePage->referencedMediaIds(), true))
+            || $this->isReferencedByUrl($media, $homePage);
+    }
+
+    private function isReferencedByCatalog(int $mediaId): bool
+    {
         return DB::table('categories')->where('image_id', $mediaId)->exists()
             || DB::table('brands')->where('logo_id', $mediaId)->exists()
             || DB::table('product_collections')->where('image_id', $mediaId)->exists()
-            || DB::table('banners')->where('image_media_id', $mediaId)->exists()
             || DB::table('brand_media_documents')->where('media_id', $mediaId)->exists()
-            || DB::table('category_media_documents')->where('media_id', $mediaId)->exists()
-            || DB::table('page_media')->where('media_id', $mediaId)->exists()
-            || ($homePage !== null && in_array($mediaId, $homePage->referencedMediaIds(), true))
-            || $this->isReferencedByUrl($media, $homePage);
+            || DB::table('category_media_documents')->where('media_id', $mediaId)->exists();
     }
 
     private function isReferencedByUrl(Media $media, ?HomePage $homePage): bool

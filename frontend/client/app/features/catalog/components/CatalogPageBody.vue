@@ -214,6 +214,15 @@ if (!props.preview) {
     ).toString(),
   )
   const seo = computed(() => props.content?.seo)
+  const managedSeo = computed(() => {
+    if (props.collection) return undefined
+    if (props.brand) return props.brand.seo
+    const activeCategory = responseCatalog.value?.meta.active_category
+    return status.value === 'success' &&
+      activeCategory?.slug === query.value.category
+      ? activeCategory?.seo
+      : undefined
+  })
   const pageTitle = computed(() =>
     props.collection
       ? `${props.collection.headline?.trim() || props.collection.name} — ${props.collection.brand_name} — AgatCeramic`
@@ -232,18 +241,23 @@ if (!props.preview) {
           'Каталог плитки, керамогранита, мозаики и материалов для ремонта.',
   )
   useSeoMeta({
-    title: pageTitle,
-    description,
+    title: () => managedSeo.value?.title || pageTitle.value,
+    description: () => managedSeo.value?.description || description.value,
     ogTitle: () =>
-      props.brand || props.collection
+      managedSeo.value?.ogTitle ||
+      managedSeo.value?.title ||
+      (props.brand || props.collection
         ? pageTitle.value
-        : seo.value?.ogTitle || pageTitle.value,
+        : seo.value?.ogTitle || pageTitle.value),
     ogDescription: () =>
-      props.brand || props.collection
+      managedSeo.value?.ogDescription ||
+      managedSeo.value?.description ||
+      (props.brand || props.collection
         ? description.value
-        : seo.value?.ogDescription || description.value,
+        : seo.value?.ogDescription || description.value),
     ogImage: () => {
       const image =
+        managedSeo.value?.ogImage ||
         props.collection?.image_url ||
         props.brand?.logoUrl ||
         seo.value?.ogImage

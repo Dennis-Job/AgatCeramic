@@ -29,6 +29,7 @@ class AuditLabels
         'home-page.updated' => 'Изменена главная страница', 'home-page.published' => 'Опубликована главная страница',
         'site-appearance.published' => 'Опубликовано оформление сайта', 'site-settings.updated' => 'Изменены настройки сайта',
         'media.created' => 'Добавлен медиафайл', 'media.updated' => 'Изменён медиафайл', 'media.deleted' => 'Удалён медиафайл',
+        'seo-metadata.updated' => 'Изменены SEO-метаданные', 'seo-metadata.cleared' => 'Очищены SEO-метаданные',
         'banner.created' => 'Создан баннер', 'banner.updated' => 'Изменён баннер', 'banner.deleted' => 'Удалён баннер',
         'slider.created' => 'Создан слайдер', 'slider.updated' => 'Изменён слайдер', 'slider.deleted' => 'Удалён слайдер',
         'store.created' => 'Добавлен магазин', 'store.updated' => 'Изменён магазин', 'store.deleted' => 'Удалён магазин', 'store.working-hours-updated' => 'Изменены часы работы магазина',
@@ -39,6 +40,7 @@ class AuditLabels
     public const FIELDS = [
         'title' => 'Название', 'sku' => 'SKU', 'slug' => 'Технический код', 'code' => 'Код',
         'article_number' => 'Артикул', 'barcode' => 'Штрихкод', 'description' => 'Описание',
+        'og_title' => 'Заголовок Open Graph', 'og_description' => 'Описание Open Graph', 'og_image_media_id' => 'Изображение Open Graph (ID)',
         'price' => 'Цена', 'old_price' => 'Старая цена', 'stock_quantity' => 'Остаток', 'unit' => 'Единица измерения',
         'is_active' => 'Активность', 'is_on_sale' => 'Распродажа', 'category_id' => 'Категория (ID)', 'brand_id' => 'Бренд (ID)',
         'show_in_catalog_menu' => 'Показывать в алфавитном меню каталога',

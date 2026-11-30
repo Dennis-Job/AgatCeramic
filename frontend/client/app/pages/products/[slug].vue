@@ -34,20 +34,29 @@ const description = computed(
         '. Фото и характеристики товара.'
       : ''),
 )
+const seo = computed(() => product.value?.seo)
+const metaDescription = computed(
+  () => seo.value?.description || description.value,
+)
 useSeoMeta({
   title: () =>
-    product.value
+    seo.value?.title ||
+    (product.value
       ? product.value.name + ' — AgatCeramic'
-      : 'Товар — AgatCeramic',
-  description,
-  ogTitle: () => product.value?.name || 'Товар — AgatCeramic',
-  ogDescription: description,
+      : 'Товар — AgatCeramic'),
+  description: metaDescription,
+  ogTitle: () =>
+    seo.value?.ogTitle ||
+    seo.value?.title ||
+    product.value?.name ||
+    'Товар — AgatCeramic',
+  ogDescription: () => seo.value?.ogDescription || metaDescription.value,
   ogType: 'website',
   ogUrl: canonical,
-  ogImage: () =>
-    product.value?.image_url
-      ? new URL(product.value.image_url, origin).toString()
-      : undefined,
+  ogImage: () => {
+    const image = seo.value?.ogImage || product.value?.image_url
+    return image ? new URL(image, origin).toString() : undefined
+  },
   robots: () =>
     error.value || !product.value ? 'noindex,follow' : 'index,follow',
 })

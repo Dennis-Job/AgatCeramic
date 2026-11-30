@@ -19,6 +19,12 @@ class Product extends Model
 
     public const MAX_STOCK_QUANTITY = 2_147_483_647;
 
+    /** @return HasOne<SeoMetadata, $this> */
+    public function seoMetadata(): HasOne
+    {
+        return $this->hasOne(SeoMetadata::class);
+    }
+
     /** @return BelongsTo<Category, $this> */
     public function category(): BelongsTo
     {

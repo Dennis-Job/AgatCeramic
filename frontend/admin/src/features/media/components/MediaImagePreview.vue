@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue'
 import { ImageOff } from '@lucide/vue'
 
-const props = defineProps<{ url: string | null; alt: string }>()
+const props = defineProps<{ url: string | null; alt: string; lazy?: boolean }>()
 const failed = ref(false)
 watch(
   () => props.url,
@@ -15,11 +15,13 @@ watch(
 <template>
   <div
     class="flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-gray-50 text-gray-500"
+    :aria-hidden="alt === '' ? 'true' : undefined"
   >
     <img
       v-if="url && !failed"
       :src="url"
       :alt="alt"
+      :loading="lazy ? 'lazy' : undefined"
       class="h-full w-full object-contain"
       @error="failed = true"
     />

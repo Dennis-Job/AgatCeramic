@@ -1,5 +1,11 @@
 import { imageUrl } from '~/utils/siteUrls'
+import { mapManagedSeo, type ManagedSeoDto } from '~/services/managedSeo'
 import type { ProductCard, ProductDetail } from '../types/product'
+
+type ProductDetailDto = Omit<ProductDetail, 'seo'> & {
+  seo?: ManagedSeoDto | null
+}
+
 function mapCard<T extends ProductCard>(product: T, publicBase: string): T {
   return {
     ...product,
@@ -15,11 +21,15 @@ export async function fetchProduct(
     'products/' + encodeURIComponent(slug),
     requestBase.endsWith('/') ? requestBase : requestBase + '/',
   )
-  const { data } = await $fetch<{ data: ProductDetail }>(endpoint.toString(), {
-    retry: 0,
-  })
+  const { data } = await $fetch<{ data: ProductDetailDto }>(
+    endpoint.toString(),
+    {
+      retry: 0,
+    },
+  )
   return {
     ...mapCard(data, publicBase),
+    seo: mapManagedSeo(data.seo, publicBase),
     brand: data.brand
       ? {
           ...data.brand,

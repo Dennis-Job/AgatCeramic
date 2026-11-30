@@ -1,4 +1,5 @@
 import { imageUrl } from '~/utils/siteUrls'
+import { mapManagedSeo, type ManagedSeoDto } from '~/services/managedSeo'
 import type { CatalogQuery, StandaloneCatalog } from '../types/catalog'
 
 export async function fetchStandaloneCatalog(
@@ -7,7 +8,7 @@ export async function fetchStandaloneCatalog(
   query: CatalogQuery,
   signal?: AbortSignal,
 ): Promise<StandaloneCatalog> {
-  const response = await $fetch<StandaloneCatalog>(
+  const response = await $fetch<StandaloneCatalog<ManagedSeoDto>>(
     new URL('catalog', requestBase.replace(/\/?$/, '/')).toString(),
     {
       query: { ...query, include_filters: 1, category_descendants: 1 },
@@ -15,8 +16,18 @@ export async function fetchStandaloneCatalog(
       retry: 0,
     },
   )
+  const activeCategory = response.meta.active_category
   return {
     ...response,
+    meta: {
+      ...response.meta,
+      active_category: activeCategory
+        ? {
+            ...activeCategory,
+            seo: mapManagedSeo(activeCategory.seo, publicBase),
+          }
+        : activeCategory,
+    },
     categories: response.categories,
     brand_navigation: response.brand_navigation || [],
     filters: response.filters || {

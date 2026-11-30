@@ -5,6 +5,7 @@ import type { Media } from '../types/media.types'
 export function useMediaOptions(
   kind: Media['kind'],
   enabled: MaybeRefOrGetter<boolean> = true,
+  loadOptions: () => Promise<Media[]> = () => getAllMedia(kind),
 ) {
   const options = ref<Media[]>([])
   const loading = ref(true)
@@ -15,7 +16,7 @@ export function useMediaOptions(
     loading.value = true
     error.value = ''
     try {
-      options.value = await getAllMedia(kind)
+      options.value = await loadOptions()
     } catch (reason) {
       error.value =
         reason instanceof Error ? reason.message : 'Не удалось загрузить файлы.'

@@ -329,6 +329,7 @@ export function handleCatalog(request, response, url, scenario) {
             (sort === 'price_desc' ? -1 : 1),
     )
   const page = Number(url.searchParams.get('page') || 1)
+  const activeCategory = categories.find(({ slug }) => slug === category)
   return send({
     data: products.slice((page - 1) * 24, page * 24),
     categories,
@@ -360,6 +361,26 @@ export function handleCatalog(request, response, url, scenario) {
       current_page: page,
       last_page: Math.max(1, Math.ceil(products.length / 24)),
       total: products.length,
+      ...(scenario === 'standalone-managed-seo'
+        ? {
+            active_category: activeCategory
+              ? {
+                  slug: activeCategory.slug,
+                  seo: {
+                    title: category === 'tile' ? 'SEO категории' : '  ',
+                    description:
+                      category === 'tile' ? 'Метаописание категории' : null,
+                    og_title: null,
+                    og_description: null,
+                    og_image_url:
+                      category === 'tile'
+                        ? '/images/page-intro/about.webp'
+                        : 'https://name:secret@media.example/unsafe.webp',
+                  },
+                }
+              : null,
+          }
+        : {}),
     },
     filters: {
       price_range: priceRange,

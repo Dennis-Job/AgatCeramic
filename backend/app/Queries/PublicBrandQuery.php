@@ -9,7 +9,7 @@ class PublicBrandQuery
 {
     public function get(string $slug): Brand
     {
-        return Brand::query()->where('slug', $slug)->where('is_active', true)->with('logo')->firstOrFail();
+        return Brand::query()->where('slug', $slug)->where('is_active', true)->with(['logo', 'seoMetadata.ogImage'])->firstOrFail();
     }
 
     /** @return LengthAwarePaginator<int, Brand> */

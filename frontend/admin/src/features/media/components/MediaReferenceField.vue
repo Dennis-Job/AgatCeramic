@@ -23,6 +23,10 @@ const props = defineProps<{
   inlineUpload?: boolean
   uploadSuccessMessage?: string
   requireManagePermission?: boolean
+  loadOptions?: () => Promise<Media[]>
+  fallbackImageUrl?: string | null
+  hideLabel?: boolean
+  emptyImageLabel?: string
 }>()
 const emit = defineEmits<{
   'update:modelValue': [value: number | null | number[]]
@@ -39,11 +43,15 @@ const canPreview = computed(
     auth.hasPermission('catalog.manage'),
 )
 const canSelect = computed(
-  () => canManage.value || (!props.requireManagePermission && canPreview.value),
+  () =>
+    Boolean(props.loadOptions) ||
+    canManage.value ||
+    (!props.requireManagePermission && canPreview.value),
 )
 const { options, loading, error, load } = useMediaOptions(
   props.kind,
   () => canSelect.value || (canPreview.value && Boolean(props.modelValue)),
+  props.loadOptions,
 )
 const upload = useInlineMediaUpload(
   props.kind,
@@ -65,6 +73,13 @@ watch(
 )
 const preview = computed(() =>
   options.value.find((item) => item.id === props.modelValue),
+)
+const previewUrl = computed(
+  () =>
+    preview.value?.thumbnail_url ||
+    preview.value?.url ||
+    props.fallbackImageUrl ||
+    null,
 )
 watch(upload.uploading, (value) => emit('uploading', value))
 onBeforeUnmount(() => {
@@ -105,7 +120,9 @@ async function cancelFile() {
 
 <template>
   <div class="min-w-0">
-    <p class="text-sm font-medium text-gray-500">{{ label }}</p>
+    <p v-if="!hideLabel" class="text-sm font-medium text-gray-500">
+      {{ label }}
+    </p>
     <template v-if="!canSelect">
       <p class="mt-1 text-sm text-gray-500" role="status">
         {{ modelValue ? `Выбран файл #${modelValue}.` : 'Файл не выбран.' }}
@@ -147,7 +164,7 @@ async function cancelFile() {
       <UiSelect
         :model-value="modelValue === null ? '' : String(modelValue)"
         :options="[
-          { label: 'Без изображения', value: '' },
+          { label: emptyImageLabel ?? 'Без изображения', value: '' },
           ...options.map((item) => ({
             label: `${item.title} (#${item.id})`,
             value: String(item.id),
@@ -168,9 +185,9 @@ async function cancelFile() {
         class="mt-2 max-w-sm"
       />
       <MediaImagePreview
-        v-else-if="preview"
-        :url="preview.thumbnail_url || preview.url"
-        :alt="preview.alt || label"
+        v-else-if="previewUrl"
+        :url="previewUrl"
+        :alt="preview?.alt || label"
         class="mt-2 h-20 w-20 max-w-full"
       />
       <p
@@ -317,7 +334,7 @@ async function cancelFile() {
         {{ upload.success.value }}
       </UiNotification>
     </div>
-    <p v-else-if="canManage" class="mt-1 text-xs text-gray-500">
+    <p v-else-if="canManage && !loadOptions" class="mt-1 text-xs text-gray-500">
       Загрузка новых файлов доступна в разделе «Медиатека».
     </p>
   </div>

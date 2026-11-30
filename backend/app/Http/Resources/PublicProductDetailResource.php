@@ -30,6 +30,7 @@ class PublicProductDetailResource extends PublicProductCardResource
 
         return [...$data,
             'sku' => $this->sku, 'article_number' => $this->article_number, 'description' => $this->description,
+            'seo' => SeoMetadataData::forPublic($this->seoMetadata),
             'images' => $this->images->map(fn ($image): array => [
                 'id' => $image->id, 'url' => Storage::disk('public')->url($image->path),
                 'alt' => $image->alt ?: $this->name, 'is_primary' => $image->is_primary, 'sort_order' => $image->sort_order,

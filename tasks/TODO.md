@@ -6,9 +6,6 @@ canonical documentation и audit reports.
 
 ## Phase 8 — SEO
 
-- [ ] TASK-100 SEO metadata
-  - Создать отдельный управляемый SEO-слой для товаров, категорий и брендов; не дублировать значения
-    в таблицах Catalog.
 - [ ] TASK-101 Canonical для индексируемых сущностей
 - [ ] TASK-102 Генерация sitemap
   - Sitemap для страниц отдельных категорий остаётся в этой задаче.

@@ -472,10 +472,16 @@ thumbnail до 320×320; обе storage paths удаляются через dura
 
 ### seo_metadata
 
-Owned by `TASK-100` (Phase 8) as the single managed metadata layer for products, categories, and
-brands. Category/brand SEO title and meta description are not Catalog-table columns. `TASK-100` must
-define the entity association, constraints, permissions, validation, API/Admin behavior, and any
-legacy-field migration before exposing the metadata.
+`TASK-100` хранит переопределения title, description, og_title, og_description
+и og_image_media_id для товаров, категорий и брендов. Каждая запись имеет
+ровно один из внешних ключей `product_id`, `category_id`, `brand_id`. PostgreSQL
+проверяет это ограничение, а уникальность каждого ключа ограничивает сущность
+одной записью. Удаление владельца каскадно удаляет его SEO. Внешний ключ и индекс
+по `og_image_media_id` защищают назначенный файл от удаления из медиатеки.
+
+Миграция создаёт пустую таблицу. В схеме товаров, категорий и брендов нет
+исторических полей для переноса. Витрина вычисляет значения по умолчанию при
+отсутствии переопределений. [Доступ и операции](API.md#seo-каталога).
 
 ### redirects
 

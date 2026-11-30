@@ -33,10 +33,12 @@ use App\Http\Controllers\Api\V1\Admin\ProductImportController;
 use App\Http\Controllers\Api\V1\Admin\ProductPriceStatusImportController;
 use App\Http\Controllers\Api\V1\Admin\ProductRelationController;
 use App\Http\Controllers\Api\V1\Admin\RoleController;
+use App\Http\Controllers\Api\V1\Admin\SeoMetadataController;
 use App\Http\Controllers\Api\V1\Admin\SiteAppearanceController;
 use App\Http\Controllers\Api\V1\Admin\SiteSettingController;
 use App\Http\Controllers\Api\V1\Admin\SliderController;
 use App\Http\Controllers\Api\V1\Admin\StoreController;
+use App\Models\SeoMetadata;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -67,6 +69,12 @@ Route::patch('site-appearance', [SiteAppearanceController::class, 'update'])->na
 Route::post('site-appearance/publish', [SiteAppearanceController::class, 'publish'])->name('site-appearance.publish');
 Route::apiResource('banners', BannerController::class);
 Route::apiResource('media', MediaController::class)->parameters(['media' => 'media']);
+Route::prefix('seo-metadata')->as('seo-metadata.')->can('manage', SeoMetadata::class)->group(function (): void {
+    Route::get('images', [SeoMetadataController::class, 'images'])->name('images');
+    Route::get('{type}', [SeoMetadataController::class, 'index'])->name('index');
+    Route::get('{type}/{id}', [SeoMetadataController::class, 'show'])->whereNumber('id')->name('show');
+    Route::put('{type}/{id}', [SeoMetadataController::class, 'update'])->whereNumber('id')->name('update');
+});
 Route::get('sliders/banner-options', [SliderController::class, 'bannerOptions'])->name('sliders.banner-options');
 Route::apiResource('sliders', SliderController::class);
 Route::put('stores/{store}/working-hours', [StoreController::class, 'replaceWorkingHours'])->name('stores.working-hours.replace');

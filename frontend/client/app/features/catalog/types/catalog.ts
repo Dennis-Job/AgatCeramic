@@ -1,4 +1,8 @@
-import type { CatalogCategory, CatalogResult } from '~/types/contentPage'
+import type {
+  CatalogCategory,
+  CatalogResult,
+  ContentSeo,
+} from '~/types/contentPage'
 
 export interface CatalogAttribute {
   id: number
@@ -20,11 +24,16 @@ export interface CatalogFilters {
   collections: { id: number; name: string; brand_slug: string }[]
   attributes: CatalogAttribute[]
 }
-export interface StandaloneCatalog extends CatalogResult {
+export interface StandaloneCatalog<
+  Seo = ContentSeo | undefined,
+> extends CatalogResult {
   categories: CatalogNavigationCategory[]
   filters: CatalogFilters
   brand_navigation: CatalogBrand[]
   category_navigation?: CatalogNavigation
+  meta: CatalogResult['meta'] & {
+    active_category?: { slug: string; seo: Seo } | null
+  }
 }
 export interface CatalogNavigationCategory extends CatalogCategory {
   parent_id?: number | null

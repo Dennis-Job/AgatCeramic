@@ -120,10 +120,15 @@ function handleKeydown(event: KeyboardEvent): void {
   }
   const first = elements[0]
   const last = elements[elements.length - 1]
-  if (event.shiftKey && document.activeElement === first) {
+  const focused = document.activeElement
+  // Dialog headings may receive initial focus without joining the tab order.
+  const focusedOutsideTabOrder =
+    panel.value?.contains(focused) &&
+    !elements.some((element) => element === focused)
+  if (event.shiftKey && (focused === first || focusedOutsideTabOrder)) {
     event.preventDefault()
     last.focus()
-  } else if (!event.shiftKey && document.activeElement === last) {
+  } else if (!event.shiftKey && focused === last) {
     event.preventDefault()
     first.focus()
   }

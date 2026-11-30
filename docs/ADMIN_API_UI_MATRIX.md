@@ -86,6 +86,12 @@ The table uses this shorthand:
 | `GET /admin/orders`; `GET /admin/orders/{order}`; `GET /admin/order-statuses`; `PATCH /admin/orders/{order}/status`; `PATCH /admin/orders/{order}/payment`; `GET /admin/orders/{order}/status-history`; `GET`, `POST /admin/orders/{order}/comments` | `orders.view`, `orders.manage`, `payments.manage` according to action | `/orders`: paginated searchable list and detail workspace with protected contact/delivery snapshots, items, status/payment changes, history and comments. Sidebar and route require `orders.view`; mutation controls require their dedicated permissions. | standard | Mapped by TASK-A018 |
 | `GET /admin/contact-assignees`; `GET /admin/contact-statuses`; `GET /admin/contact-requests`; `GET /admin/contact-requests/{contactRequest}`; `PATCH .../assignee`; `PATCH .../status`; `GET .../status-history`; `GET`, `POST .../comments` | `contacts.view`, `contacts.manage` according to action | `/contacts`: filtered list and detail workspace with assignment, status workflow, history and comments. Navigation/route require `contacts.view`; mutation controls and assignee catalogue require `contacts.manage`. | standard | Mapped by TASK-A019 |
 
+## SEO
+
+| Backend operations | Permission | Current UI state |
+| --- | --- | --- |
+| `GET /admin/seo-metadata/{type}`, `GET` and `PUT /admin/seo-metadata/{type}/{id}`, `GET /admin/seo-metadata/images` | `seo.manage` | `/seo` shows the catalog list beside the editor, previews inherited values, edits individual fields and selects public images. Navigation, route and API require the same permission. |
+
 ## Intentionally future-domain permissions
 
 The permission catalogue is correctly broader than Phase 0–6. The following
@@ -95,7 +101,6 @@ be represented as a missing current API/UI mapping:
 | Permission | Planned owner |
 | --- | --- |
 | `content.manage`, `media.manage`, `settings.manage` | Phase 7 (`TASK-090`–`TASK-096`) |
-| `seo.manage` | Phase 8 (`TASK-100`–`TASK-106`) |
 | `analytics.view` | Phase 9 (`TASK-110`–`TASK-114`) |
 
 `/content` and `/settings` are visible placeholders that predate their modules.

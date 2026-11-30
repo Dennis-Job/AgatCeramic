@@ -244,6 +244,16 @@ const router = createRouter({
       },
     },
     {
+      path: '/seo',
+      name: 'seo',
+      component: loadRouteView(() => import('../views/SeoView.vue')),
+      meta: {
+        requiresAuth: true,
+        requiredPermission: 'seo.manage',
+        title: 'SEO',
+      },
+    },
+    {
       path: '/media',
       name: 'media',
       component: loadRouteView(() => import('../views/MediaView.vue')),

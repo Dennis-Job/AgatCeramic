@@ -47,6 +47,19 @@ export function handleBrands(request, response, url, scenario) {
             logo_alt: '',
           }
         : brands.find((item) => item.slug === slug)
+    if (brand && scenario === 'standalone-managed-seo')
+      return send({
+        data: {
+          ...brand,
+          seo: {
+            title: 'SEO бренда',
+            description: 'Метаописание бренда',
+            og_title: 'Бренд для соцсетей',
+            og_description: 'Описание бренда для соцсетей',
+            og_image_url: 'https://media.example/seo-brand.webp',
+          },
+        },
+      })
     if (brand && scenario === 'brand-page-long-broken')
       return send({
         data: {
