@@ -8,6 +8,7 @@ import { contentPagePath, siteOrigin } from '#shared/utils/pageUrls'
 const props = defineProps<{
   slug: string
   fallbackTitle: string
+  redirectOnMissing?: boolean
 }>()
 const {
   data: content,
@@ -17,7 +18,10 @@ const {
 } = await useContentPage(props.slug)
 const missing = computed(() => error.value?.statusCode === 404)
 const event = useRequestEvent()
-if (event && error.value) setResponseStatus(event, missing.value ? 404 : 503)
+const redirected =
+  props.redirectOnMissing && missing.value && (await redirectMissingPage())
+if (event && error.value && !redirected)
+  setResponseStatus(event, missing.value ? 404 : 503)
 
 const route = useRoute()
 const origin = siteOrigin(

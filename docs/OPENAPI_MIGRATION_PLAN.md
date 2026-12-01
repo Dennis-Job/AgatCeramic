@@ -1,5 +1,17 @@
 # OpenAPI migration plan — version history
 
+## v29.1 — SEO redirects
+
+Date 2026-12-01. TASK-104 adds public redirect lookup and manual management
+with `seo.manage`. A previously published slider URL may return `301`
+with a relative API `Location`. The API base stays `/api/v1`.
+
+Apply `2026_11_30_000003_create_seo_redirects_tables` before starting the
+updated API and queue workers. Then release Admin and Client. Both tables
+start empty and capture changes made after deployment. Keep the tables
+during an application rollback so the rules and history can be recovered.
+Export them before rolling back the migration if the data is needed.
+
 ## v29.0 — catalog robots directives
 
 Date 2026-11-30. TASK-103.

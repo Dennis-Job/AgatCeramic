@@ -15,6 +15,7 @@ class ProductCollectionManagementService
     public function __construct(
         private readonly AuditLogService $auditLogService,
         private readonly MediaManagementService $mediaService,
+        private readonly SeoRedirectHistory $redirects,
     ) {}
 
     /** @param array<string, mixed> $attributes */
@@ -38,7 +39,7 @@ class ProductCollectionManagementService
         return DB::transaction(function () use ($actor, $collection, $attributes): ProductCollection {
             // Brand locks serialize both name uniqueness and deletion with collection writes.
             $brandIds = collect([$collection->brand_id, $attributes['brand_id'] ?? $collection->brand_id])->unique()->sort();
-            Brand::query()->whereKey($brandIds)->orderBy('id')->lockForUpdate()->get();
+            $brands = Brand::query()->whereKey($brandIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $collection = ProductCollection::query()->whereKey($collection->id)->lockForUpdate()->firstOrFail();
             if (! $brandIds->contains($collection->brand_id)) {
                 throw ValidationException::withMessages(['brand_id' => ['The collection brand changed concurrently. Retry the request.']]);
@@ -51,7 +52,12 @@ class ProductCollectionManagementService
             $this->assertPublicImage($attributes['image_id'] ?? null);
             $before = $this->auditLogService->capture($collection);
             $imageId = $collection->image_id;
+            $oldBrand = $brands->get($collection->brand_id);
+            $oldSlug = $collection->is_active ? $collection->slug : null;
             $collection->fill($attributes)->save();
+            if ($oldBrand?->is_active && $oldSlug !== null && ($oldSlug !== $collection->slug || $oldBrand->id !== $collection->brand_id)) {
+                $this->redirects->record("/collection/{$oldBrand->slug}/{$oldSlug}", $collection);
+            }
             $this->auditLogService->recordUpdated($actor, 'collection.updated', $collection, $before);
             if ($imageId !== null && $collection->image_id !== $imageId) {
                 $this->mediaService->deleteIfUnused($actor, $imageId);

@@ -7,6 +7,7 @@ use App\Models\Product;
 use App\Models\ProductGroup;
 use App\Models\ProductVariant;
 use App\Services\ProductCompletenessService;
+use App\Services\SeoRedirectHistory;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -23,7 +24,7 @@ class MigrateStandaloneProducts extends Command
 
     protected $description = 'Preview or convert legacy product variants into standalone sellable products.';
 
-    public function handle(ProductCompletenessService $productCompleteness): int
+    public function handle(ProductCompletenessService $productCompleteness, SeoRedirectHistory $redirects): int
     {
         if (! Schema::hasTable('product_variants')) {
             $this->info('Legacy variant tables have already been removed.');
@@ -58,7 +59,7 @@ class MigrateStandaloneProducts extends Command
 
             $this->copiedFiles = [];
             try {
-                DB::transaction(function () use ($product, $variants, $canGroup, $axisIds, $productCompleteness): void {
+                DB::transaction(function () use ($product, $variants, $canGroup, $axisIds, $productCompleteness, $redirects): void {
                     $locked = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
                     $baseName = $locked->name;
                     $baseSlug = $locked->slug;
@@ -105,6 +106,9 @@ class MigrateStandaloneProducts extends Command
                         }
                         $variant->update(['standalone_product_id' => $offer->id]);
                         $memberIds[] = $offer->id;
+                    }
+                    if ($baseActive && $locked->category?->is_active && $baseSlug !== $locked->slug) {
+                        $redirects->record('/products/'.$baseSlug, $locked);
                     }
                     if ($canGroup && count($memberIds) >= 2) {
                         $group = ProductGroup::query()->firstOrCreate(

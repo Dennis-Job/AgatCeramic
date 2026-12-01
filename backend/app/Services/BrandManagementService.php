@@ -12,6 +12,7 @@ class BrandManagementService
     public function __construct(
         private readonly AuditLogService $auditLogService,
         private readonly MediaManagementService $mediaService,
+        private readonly SeoRedirectHistory $redirects,
     ) {}
 
     /** @param array<string, mixed> $attributes */
@@ -35,11 +36,15 @@ class BrandManagementService
             $brand = Brand::query()->whereKey($brand->id)->lockForUpdate()->firstOrFail();
             $before = $this->auditLogService->capture($brand);
             $originalLogoId = $brand->logo_id;
+            $oldPublicSlug = $brand->is_active ? $brand->slug : null;
             $documentIds = $attributes['document_ids'] ?? null;
             unset($attributes['document_ids']);
             $brand->fill($attributes)->save();
             if ($documentIds !== null) {
                 $brand->documents()->sync($this->documentOrder($documentIds));
+            }
+            if ($oldPublicSlug !== null && $oldPublicSlug !== $brand->slug) {
+                $this->recordSlugChange($brand, $oldPublicSlug);
             }
             $this->auditLogService->recordUpdated($actor, 'brand.updated', $brand, $before);
             if ($originalLogoId !== null && $brand->logo_id !== $originalLogoId) {
@@ -64,6 +69,17 @@ class BrandManagementService
                 $this->mediaService->deleteIfUnused($actor, $logoId);
             }
         }, 3);
+    }
+
+    private function recordSlugChange(Brand $brand, string $oldSlug): void
+    {
+        $this->redirects->record('/brand/'.$oldSlug, $brand);
+
+        // Collection writes lock their brand before changing or moving the collection.
+        $collections = $brand->collections()->where('is_active', true)->orderBy('id')->lockForUpdate()->get(['id', 'slug']);
+        foreach ($collections as $collection) {
+            $this->redirects->record("/collection/{$oldSlug}/{$collection->slug}", $collection);
+        }
     }
 
     /** @return array<int, array{sort_order: int}> */

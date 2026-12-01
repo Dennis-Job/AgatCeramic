@@ -18,6 +18,10 @@ export const entityTypes = [
   { value: 'brand', label: 'Бренды' },
 ] satisfies { value: SeoEntityType; label: string }[]
 
+export function seoEntityType(value: unknown): SeoEntityType {
+  return entityTypes.find((item) => item.value === value)?.value ?? 'product'
+}
+
 const blankFields = (): SeoMetadataFields => ({
   title: null,
   description: null,
@@ -40,8 +44,8 @@ function normalize(fields: SeoMetadataFields): SeoMetadataFields {
   }
 }
 
-export function useSeoWorkspace() {
-  const type = ref<SeoEntityType>('product')
+export function useSeoWorkspace(initialType: SeoEntityType = 'product') {
+  const type = ref(initialType)
   const search = ref('')
   const searchPending = ref(false)
   const list = usePaginatedCollection<SeoEntity>('Не удалось загрузить список.')

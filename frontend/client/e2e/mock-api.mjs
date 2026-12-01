@@ -25,6 +25,19 @@ const nav = [
   { label: 'О нас', to: '/about' },
   { label: 'Контакты', to: '/contacts' },
 ]
+const seoRedirects = {
+  '/old-delivery': '/delivery',
+  '/old-delivery.html': '/delivery',
+  '/products/old-product': '/products/product-1',
+  '/category/old-tile': '/category/tile',
+  '/brand/old-atlas': '/brand/atlas',
+  '/collection/old-atlas/old-stone': '/collection/atlas/stone',
+  '/legacy/shop/tile': '/category/tile',
+  '/legacy/old_tile.php': '/category/tile',
+  '/products/product-1': '/products/product-2',
+  '/about': '/delivery',
+  '/legacy/unsafe': '//external.example/products/product-1',
+}
 const slides = [
   {
     id: 1,
@@ -379,6 +392,12 @@ createServer(async (request, response) => {
     response.end(JSON.stringify({ message: 'Test response' }))
   }
   const send = (payload) => response.end(JSON.stringify(payload))
+  if (url.pathname === '/api/v1/seo/redirect') {
+    const source = url.searchParams.get('path')
+    if (source === '/legacy/unavailable') return fail(503)
+    const target = seoRedirects[source]
+    return target ? send({ data: { target_path: target } }) : fail(404)
+  }
   const legalType = url.pathname.match(
     /^\/api\/v1\/legal-documents\/(privacy_policy|consent)$/,
   )?.[1]
@@ -591,9 +610,17 @@ createServer(async (request, response) => {
                 to: `/about#section-${index}`,
               })),
             ]
-          : scenario === 'header-navigation'
-            ? [...nav, { label: 'Сотрудничество', to: '/cooperation' }]
-            : home.header.navigation)
+          : scenario === 'seo-redirect-navigation'
+            ? [
+                ...nav,
+                {
+                  label: 'Архив доставки',
+                  to: '/old-delivery?utm_source=menu#terms',
+                },
+              ]
+            : scenario === 'header-navigation'
+              ? [...nav, { label: 'Сотрудничество', to: '/cooperation' }]
+              : home.header.navigation)
     return send({
       data: {
         header: {
@@ -698,7 +725,7 @@ createServer(async (request, response) => {
     if (scenario === 'missing') return fail(404)
     if (scenario === 'error') return fail(503)
     const slug = url.pathname.split('/').at(-1)
-    if (slug === 'draft-only') return fail(404)
+    if (slug === 'draft-only' || slug === 'old-delivery') return fail(404)
     const title =
       {
         contacts: 'Контакты',

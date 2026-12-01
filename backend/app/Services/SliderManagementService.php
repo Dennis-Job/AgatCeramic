@@ -4,12 +4,16 @@ namespace App\Services;
 
 use App\Models\Slider;
 use App\Models\User;
+use App\Support\SeoRedirectPath;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
 class SliderManagementService
 {
-    public function __construct(private readonly AuditLogService $auditLogService) {}
+    public function __construct(
+        private readonly AuditLogService $auditLogService,
+        private readonly SeoRedirectHistory $redirects,
+    ) {}
 
     /** @param array<string, mixed> $attributes */
     public function create(User $actor, array $attributes): Slider
@@ -27,14 +31,19 @@ class SliderManagementService
     public function update(User $actor, Slider $slider, array $attributes): Slider
     {
         return DB::transaction(function () use ($actor, $slider, $attributes): Slider {
+            $slider = Slider::query()->whereKey($slider->id)->lockForUpdate()->firstOrFail();
+            $oldPublicSlug = $slider->is_published ? $slider->slug : null;
             $slider->fill(collect($attributes)->except('banner_ids')->all())->save();
             if (array_key_exists('banner_ids', $attributes)) {
                 $this->syncBanners($slider, $this->bannerIds($attributes));
             }
+            if ($oldPublicSlug !== null && $oldPublicSlug !== $slider->slug) {
+                $this->redirects->record(SeoRedirectPath::SLIDER_API_PREFIX.$oldPublicSlug, $slider);
+            }
             $this->auditLogService->record($actor, 'slider.updated', $slider);
 
             return $slider->load('banners.image');
-        });
+        }, 3);
     }
 
     public function delete(User $actor, Slider $slider): void

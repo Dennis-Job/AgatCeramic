@@ -6,7 +6,6 @@ canonical documentation и audit reports.
 
 ## Phase 8 — SEO
 
-- [ ] TASK-104 Redirects, включая изменения Catalog slug
 - [ ] TASK-105 Структурированные данные
 - [ ] TASK-106 Черновики SEO-контента с AI
 

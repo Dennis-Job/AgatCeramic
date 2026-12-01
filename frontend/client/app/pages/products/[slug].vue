@@ -18,7 +18,9 @@ const {
 )
 const missing = computed(() => error.value?.statusCode === 404)
 const event = useRequestEvent()
-if (event && error.value) setResponseStatus(event, missing.value ? 404 : 503)
+const redirected = missing.value && (await redirectMissingPage())
+if (event && error.value && !redirected)
+  setResponseStatus(event, missing.value ? 404 : 503)
 const origin = siteOrigin(
   useRuntimeConfig().public.siteUrl || useRequestURL().origin,
 )

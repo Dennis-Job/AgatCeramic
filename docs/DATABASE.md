@@ -494,6 +494,17 @@ thumbnail до 320×320; обе storage paths удаляются через dura
 
 ### redirects
 
+`seo_redirects` stores manual permanent redirects with one unique
+`source_path` and a distinct `target_path`. Both paths are local to the
+storefront. Administrative writes are audited.
+
+`seo_redirect_aliases` stores each previous public path with one foreign key
+to its owning product, category, brand, product collection, CMS page or
+slider. PostgreSQL enforces the single owner. The owner is recorded in the
+slug change transaction. Its current published address resolves the alias
+in one step. Deleting the owner cascades to its aliases. Both tables start
+empty. [Operations and precedence](API.md#seo-редиректы).
+
 ## Analytics
 
 Не хранить избыточные PII ради аналитики.

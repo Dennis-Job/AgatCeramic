@@ -34,11 +34,13 @@ use App\Http\Controllers\Api\V1\Admin\ProductPriceStatusImportController;
 use App\Http\Controllers\Api\V1\Admin\ProductRelationController;
 use App\Http\Controllers\Api\V1\Admin\RoleController;
 use App\Http\Controllers\Api\V1\Admin\SeoMetadataController;
+use App\Http\Controllers\Api\V1\Admin\SeoRedirectController;
 use App\Http\Controllers\Api\V1\Admin\SiteAppearanceController;
 use App\Http\Controllers\Api\V1\Admin\SiteSettingController;
 use App\Http\Controllers\Api\V1\Admin\SliderController;
 use App\Http\Controllers\Api\V1\Admin\StoreController;
 use App\Models\SeoMetadata;
+use App\Models\SeoRedirect;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -74,6 +76,12 @@ Route::prefix('seo-metadata')->as('seo-metadata.')->can('manage', SeoMetadata::c
     Route::get('{type}', [SeoMetadataController::class, 'index'])->name('index');
     Route::get('{type}/{id}', [SeoMetadataController::class, 'show'])->whereNumber('id')->name('show');
     Route::put('{type}/{id}', [SeoMetadataController::class, 'update'])->whereNumber('id')->name('update');
+});
+Route::prefix('seo/redirects')->as('seo.redirects.')->can('manage', SeoRedirect::class)->group(function (): void {
+    Route::get('/', [SeoRedirectController::class, 'index'])->name('index');
+    Route::post('/', [SeoRedirectController::class, 'store'])->name('store');
+    Route::patch('{seoRedirect}', [SeoRedirectController::class, 'update'])->whereNumber('seoRedirect')->name('update');
+    Route::delete('{seoRedirect}', [SeoRedirectController::class, 'destroy'])->whereNumber('seoRedirect')->name('destroy');
 });
 Route::get('sliders/banner-options', [SliderController::class, 'bannerOptions'])->name('sliders.banner-options');
 Route::apiResource('sliders', SliderController::class);

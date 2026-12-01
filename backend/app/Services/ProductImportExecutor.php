@@ -49,7 +49,8 @@ final class ProductImportExecutor
             $operation = 'created';
         } else {
             if ($product->category_id !== $payload['category_id']) {
-                $this->products->update($actor, $product, ['is_active' => false], $auditContext, deferAudit: true);
+                // Change the slug while the original public URL can still enter history.
+                $product = $this->products->update($actor, $product, ['is_active' => false, 'slug' => $payload['slug']], $auditContext, deferAudit: true);
                 $this->attributeValues->replace($actor, $product, [], $auditContext, deferProductAudit: true);
             }
             $product = $this->products->update($actor, $product, $payload, $auditContext, deferAudit: true);

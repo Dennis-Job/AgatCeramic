@@ -254,6 +254,16 @@ const router = createRouter({
       },
     },
     {
+      path: '/seo/redirects',
+      name: 'seo-redirects',
+      component: loadRouteView(() => import('../views/SeoRedirectsView.vue')),
+      meta: {
+        requiresAuth: true,
+        requiredPermission: 'seo.manage',
+        title: 'Редиректы',
+      },
+    },
+    {
       path: '/media',
       name: 'media',
       component: loadRouteView(() => import('../views/MediaView.vue')),

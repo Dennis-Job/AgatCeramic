@@ -12,7 +12,10 @@ use Illuminate\Validation\ValidationException;
 
 class PageManagementService
 {
-    public function __construct(private readonly AuditLogService $auditLogService) {}
+    public function __construct(
+        private readonly AuditLogService $auditLogService,
+        private readonly SeoRedirectHistory $redirects,
+    ) {}
 
     /** @param array<string, mixed> $attributes */
     public function create(User $actor, array $attributes): Page
@@ -86,6 +89,7 @@ class PageManagementService
         return DB::transaction(function () use ($actor, $page): Page {
             HomePage::query()->lockForUpdate()->findOrFail(1);
             $page = Page::query()->whereKey($page->id)->lockForUpdate()->firstOrFail();
+            $oldPublishedSlug = $page->published_snapshot === null ? null : $page->published_slug;
             $snapshot = $this->snapshot($page);
             // Publishing page content never publishes a global appearance draft.
             if ($page->slug === 'home') {
@@ -97,6 +101,9 @@ class PageManagementService
             $page->published_at = now();
             $this->syncMedia($page);
             $page->save();
+            if ($oldPublishedSlug !== null && $oldPublishedSlug !== $page->published_slug) {
+                $this->redirects->record('/'.$oldPublishedSlug, $page);
+            }
             $this->auditLogService->record($actor, 'page.published', $page);
 
             return $page;

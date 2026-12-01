@@ -14,6 +14,7 @@ class CategoryManagementService
         private readonly AuditLogService $auditLogService,
         private readonly CatalogSkuService $skuService,
         private readonly MediaManagementService $mediaService,
+        private readonly SeoRedirectHistory $redirects,
     ) {}
 
     /** @param array<string, mixed> $attributes */
@@ -49,6 +50,7 @@ class CategoryManagementService
             $before = $this->auditLogService->capture($category);
             $originalParentId = $category->parent_id;
             $originalImageId = $category->image_id;
+            $oldPublicSlug = $category->is_active ? $category->slug : null;
             $parent = null;
 
             if (array_key_exists('parent_id', $attributes)) {
@@ -70,6 +72,9 @@ class CategoryManagementService
             }
             if (array_key_exists('parent_id', $attributes) && $attributes['parent_id'] !== $originalParentId) {
                 $this->skuService->reassignSubtree($category, $parent);
+            }
+            if ($oldPublicSlug !== null && $oldPublicSlug !== $category->slug) {
+                $this->redirects->record('/category/'.$oldPublicSlug, $category);
             }
             $this->auditLogService->recordUpdated($actor, 'category.updated', $category, $before);
             if ($originalImageId !== null && $category->image_id !== $originalImageId) {

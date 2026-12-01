@@ -2,7 +2,7 @@
     "openapi": "3.1.1",
     "info": {
         "title": "AgatCeramic API",
-        "version": "v29.0",
+        "version": "v29.1",
         "description": "Р С™Р С•Р Р…РЎвЂљРЎР‚Р В°Р С”РЎвЂљ Р С—РЎС“Р В±Р В»Р С‘РЎвЂЎР Р…Р С•Р С–Р С• Р С‘ Р В°Р Т‘Р СР С‘Р Р…Р С‘РЎРѓРЎвЂљРЎР‚Р В°РЎвЂљР С‘Р Р†Р Р…Р С•Р С–Р С• API AgatCeramic. Р вЂ™ РЎРѓР С—Р ВµРЎвЂ Р С‘РЎвЂћР С‘Р С”Р В°РЎвЂ Р С‘РЎР‹ Р Р†Р С”Р В»РЎР‹РЎвЂЎР В°РЎР‹РЎвЂљРЎРѓРЎРЏ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎР‚Р ВµР В°Р В»Р С‘Р В·Р С•Р Р†Р В°Р Р…Р Р…РЎвЂ№Р Вµ Р СР В°РЎР‚РЎв‚¬РЎР‚РЎС“РЎвЂљРЎвЂ№."
     },
     "servers": [
@@ -1252,6 +1252,13 @@
                                     "$ref": "#/components/schemas/SliderResponse"
                                 }
                             }
+                        }
+                    },
+                    "301": {
+                        "description": "A previously published slider moved to its current API URL. The response body is empty.",
+                        "headers": {
+                            "Location": {"required": true, "schema": {"type": "string"}, "description": "Relative API URL of the published slider."},
+                            "Cache-Control": {"description": "Includes the no-store directive.", "schema": {"type": "string", "pattern": "\\bno-store\\b"}}
                         }
                     },
                     "404": {
@@ -5849,6 +5856,98 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationFailed"
                     }
+                }
+            }
+        },
+        "/seo/redirect": {
+            "get": {
+                "operationId": "getPublicSeoRedirect",
+                "summary": "Resolve a legacy storefront path to its current destination",
+                "description": "Returns the live local destination of a permanent storefront redirect. A live source, unavailable destination or unknown path returns 404.",
+                "parameters": [
+                    {"name": "path", "in": "query", "required": true, "schema": {"$ref": "#/components/schemas/SeoRedirectPath"}}
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Redirect destination",
+                        "headers": {
+                            "Cache-Control": {"description": "Includes the no-store directive.", "schema": {"type": "string", "pattern": "\\bno-store\\b"}}
+                        },
+                        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SeoRedirectDestinationResponse"}}}
+                    },
+                    "404": {"$ref": "#/components/responses/NotFound"}
+                }
+            }
+        },
+        "/admin/seo/redirects": {
+            "get": {
+                "operationId": "listAdminSeoRedirects",
+                "summary": "List manual permanent redirects (seo.manage)",
+                "security": [{"sanctumSession": []}],
+                "parameters": [
+                    {"name": "page", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 2147483647, "default": 1}}
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Manual redirect rules, newest first, 25 per page",
+                        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SeoRedirectCollection"}}}
+                    },
+                    "401": {"$ref": "#/components/responses/Unauthenticated"},
+                    "403": {"$ref": "#/components/responses/Forbidden"},
+                    "422": {"$ref": "#/components/responses/ValidationFailed"}
+                }
+            },
+            "post": {
+                "operationId": "createAdminSeoRedirect",
+                "summary": "Create a manual permanent redirect (seo.manage)",
+                "security": [{"sanctumSession": []}],
+                "requestBody": {
+                    "required": true,
+                    "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SaveSeoRedirectRequest"}}}
+                },
+                "responses": {
+                    "201": {
+                        "description": "Created manual redirect",
+                        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SeoRedirectResponse"}}}
+                    },
+                    "401": {"$ref": "#/components/responses/Unauthenticated"},
+                    "403": {"$ref": "#/components/responses/Forbidden"},
+                    "422": {"$ref": "#/components/responses/ValidationFailed"}
+                }
+            }
+        },
+        "/admin/seo/redirects/{seoRedirect}": {
+            "parameters": [
+                {"name": "seoRedirect", "in": "path", "required": true, "schema": {"type": "integer", "minimum": 1}}
+            ],
+            "patch": {
+                "operationId": "updateAdminSeoRedirect",
+                "summary": "Update both paths of a manual permanent redirect (seo.manage)",
+                "security": [{"sanctumSession": []}],
+                "requestBody": {
+                    "required": true,
+                    "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SaveSeoRedirectRequest"}}}
+                },
+                "responses": {
+                    "200": {
+                        "description": "Updated manual redirect",
+                        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SeoRedirectResponse"}}}
+                    },
+                    "401": {"$ref": "#/components/responses/Unauthenticated"},
+                    "403": {"$ref": "#/components/responses/Forbidden"},
+                    "404": {"$ref": "#/components/responses/NotFound"},
+                    "422": {"$ref": "#/components/responses/ValidationFailed"}
+                }
+            },
+            "delete": {
+                "operationId": "deleteAdminSeoRedirect",
+                "summary": "Delete a manual permanent redirect (seo.manage)",
+                "security": [{"sanctumSession": []}],
+                "responses": {
+                    "204": {"description": "Manual redirect deleted"},
+                    "401": {"$ref": "#/components/responses/Unauthenticated"},
+                    "403": {"$ref": "#/components/responses/Forbidden"},
+                    "404": {"$ref": "#/components/responses/NotFound"}
                 }
             }
         },
@@ -14892,6 +14991,61 @@
                     }
                 },
                 "required": ["title", "description", "og_title", "og_description", "og_image_media_id"]
+            },
+            "SeoRedirectPath": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1024,
+                "pattern": "^/(?:[a-z0-9]+(?:[-._][a-z0-9]+)*(?:/[a-z0-9]+(?:[-._][a-z0-9]+)*)*)?$",
+                "description": "Local storefront path without a query or fragment.",
+                "examples": ["/old/tile.html", "/category/tile", "/"]
+            },
+            "SeoRedirectDestinationResponse": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "data": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {"target_path": {"$ref": "#/components/schemas/SeoRedirectPath"}},
+                        "required": ["target_path"]
+                    }
+                },
+                "required": ["data"]
+            },
+            "SaveSeoRedirectRequest": {
+                "type": "object",
+                "properties": {
+                    "source_path": {"$ref": "#/components/schemas/SeoRedirectPath"},
+                    "target_path": {"$ref": "#/components/schemas/SeoRedirectPath"}
+                },
+                "required": ["source_path", "target_path"]
+            },
+            "SeoRedirect": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "id": {"type": "integer", "minimum": 1},
+                    "source_path": {"$ref": "#/components/schemas/SeoRedirectPath"},
+                    "target_path": {"$ref": "#/components/schemas/SeoRedirectPath"}
+                },
+                "required": ["id", "source_path", "target_path"]
+            },
+            "SeoRedirectCollection": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                    "data": {"type": "array", "items": {"$ref": "#/components/schemas/SeoRedirect"}},
+                    "links": {"type": "object"},
+                    "meta": {"type": "object"}
+                },
+                "required": ["data", "links", "meta"]
+            },
+            "SeoRedirectResponse": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {"data": {"$ref": "#/components/schemas/SeoRedirect"}},
+                "required": ["data"]
             },
             "AdminSeoEntity": {
                 "type": "object",

@@ -15,6 +15,7 @@ use App\Models\ProductImage;
 use App\Models\ProductImageImport;
 use App\Models\ProductImport;
 use App\Models\Role;
+use App\Models\SeoRedirect;
 use App\Models\User;
 use BackedEnum;
 use Illuminate\Database\Eloquent\Model;
@@ -46,6 +47,7 @@ class AuditSnapshotService
         $fields = match (true) {
             $entity instanceof Product => ['name', 'sku', 'slug', 'article_number', 'barcode', 'category_id', 'brand_id', 'collection_id', 'description', 'unit', 'price', 'old_price', 'stock_quantity', 'is_active', 'is_on_sale'],
             $entity instanceof ProductImage => ['path', 'is_primary', 'sort_order', 'alt'],
+            $entity instanceof SeoRedirect => ['source_path', 'target_path'],
             $entity instanceof ProductGroup => ['name', 'code'],
             $entity instanceof User => ['status'],
             $entity instanceof Role => ['name', 'slug', 'description'],

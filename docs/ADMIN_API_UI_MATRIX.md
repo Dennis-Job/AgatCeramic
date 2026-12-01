@@ -91,6 +91,7 @@ The table uses this shorthand:
 | Backend operations | Permission | Current UI state |
 | --- | --- | --- |
 | `GET /admin/seo-metadata/{type}`, `GET` and `PUT /admin/seo-metadata/{type}/{id}`, `GET /admin/seo-metadata/images` | `seo.manage` | `/seo` shows the catalog list beside the editor, previews inherited values, edits individual fields and selects public images. Navigation, route and API require the same permission. |
+| `GET` and `POST /admin/seo/redirects`, `PATCH` and `DELETE /admin/seo/redirects/{id}` | `seo.manage` | The «Редирект» tab opens `/seo/redirects` from the SEO section. The rules list and editor sit side by side on desktop and open one at a time on narrower screens. |
 
 ## Intentionally future-domain permissions
 

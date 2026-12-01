@@ -17,6 +17,7 @@ class ProductManagementService
         private readonly ProductCompletenessService $completenessService,
         private readonly CatalogSkuService $skuService,
         private readonly ProductCollectionAssignmentValidator $collectionValidator,
+        private readonly SeoRedirectHistory $redirects,
     ) {}
 
     /**
@@ -73,9 +74,14 @@ class ProductManagementService
             $this->collectionValidator->validate($targetCategory, $product, $attributes);
 
             $before = $deferAudit ? [] : $this->auditLogService->capture($product);
+            $oldSlug = $product->slug;
+            $wasPublic = $product->is_active && $categories->get($product->category_id)?->is_active;
             $product->fill($attributes)->save();
             if (($attributes['is_active'] ?? false) === true) {
                 $this->completenessService->assertCanActivate($product->load('category'));
+            }
+            if ($wasPublic && $oldSlug !== $product->slug) {
+                $this->redirects->record('/products/'.$oldSlug, $product);
             }
             if (! $deferAudit) {
                 $this->auditLogService->recordUpdated($actor, 'product.updated', $product, $before, $auditContext);
