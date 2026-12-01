@@ -288,7 +288,7 @@ CRUD:
 | Sitemap | `TASK-102`, Phase 8 | Sitemap включает подходящие индексируемые Catalog-сущности. |
 | Robots | `TASK-103`, Phase 8 | Управляются entity-level directives и поведение robots.txt. |
 | Redirects | `TASK-104`, Phase 8 | Ручные правила с `seo.manage` и автоматические 301 при смене публичных slug каталога и контента. |
-| Structured data | `TASK-105`, Phase 8 | Schema.org формируется для поддерживаемых Catalog-сущностей. |
+| Structured data | `TASK-105`, Phase 8 | SSR формирует Schema.org JSON-LD для индексируемых страниц товаров, каталога, категорий, брендов и коллекций с собственным canonical. [Контракт витрины](../frontend/client/README.md#catalog-structured-data). |
 | SEO AI | `TASK-106`, Phase 8 | AI создаёт только черновики внутри управляемого SEO workflow. |
 | Slug | Catalog (`TASK-030`, `TASK-035`, `TASK-036`) | Slug остаётся маршрутизационным полем сущности; SEO-слой его не дублирует. |
 

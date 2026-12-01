@@ -3,7 +3,12 @@ import { setResponseStatus } from 'h3'
 import ProductDetailView from '~/features/product/components/ProductDetail.vue'
 import PageState from '~/components/shared/PageState.vue'
 import { fetchProduct, productPath } from '~/features/product/services/products'
-import { categoryPath, siteOrigin } from '#shared/utils/pageUrls'
+import { productStructuredData } from '~/features/product/utils/productStructuredData'
+import {
+  canPublishCatalogStructuredData,
+  catalogJsonLdScript,
+} from '~/utils/catalogStructuredData'
+import { siteOrigin } from '#shared/utils/pageUrls'
 const route = useRoute()
 const slug = computed(() => String(route.params.slug || ''))
 const { requestBase, publicBase } = usePublicApiConfig()
@@ -45,6 +50,11 @@ const canonical = computed(() => {
 const metaDescription = computed(
   () => seo.value?.description || description.value,
 )
+const robots = computed(() =>
+  error.value || !product.value
+    ? 'noindex,follow'
+    : (seo.value?.robots ?? 'index,follow'),
+)
 useSeoMeta({
   title: () =>
     seo.value?.title ||
@@ -64,78 +74,24 @@ useSeoMeta({
     const image = seo.value?.ogImage || product.value?.image_url
     return image ? new URL(image, origin).toString() : undefined
   },
-  robots: () =>
-    error.value || !product.value
-      ? 'noindex,follow'
-      : (seo.value?.robots ?? 'index,follow'),
+  robots,
 })
 useHead(() => ({
   link: canonical.value ? [{ rel: 'canonical', href: canonical.value }] : [],
-  script: product.value
-    ? [
-        {
-          type: 'application/ld+json',
-          innerHTML: JSON.stringify([
-            {
-              '@context': 'https://schema.org',
-              '@type': 'Product',
-              name: product.value.name,
-              sku: product.value.sku,
-              description: description.value,
-              url: pageUrl.value,
-              image: product.value.images.map((image) =>
-                new URL(image.url, origin).toString(),
-              ),
-              ...(product.value.brand
-                ? {
-                    brand: { '@type': 'Brand', name: product.value.brand.name },
-                  }
-                : {}),
-              ...(product.value.price !== null
-                ? {
-                    offers: {
-                      '@type': 'Offer',
-                      priceCurrency: 'RUB',
-                      price: product.value.price,
-                      url: pageUrl.value,
-                      availability:
-                        'https://schema.org/' +
-                        (product.value.in_stock ? 'InStock' : 'OutOfStock'),
-                    },
-                  }
-                : {}),
-            },
-            {
-              '@context': 'https://schema.org',
-              '@type': 'BreadcrumbList',
-              itemListElement: [
-                {
-                  '@type': 'ListItem',
-                  position: 1,
-                  name: 'Главная',
-                  item: origin + '/',
-                },
-                {
-                  '@type': 'ListItem',
-                  position: 2,
-                  name: product.value.category.name,
-                  item: new URL(
-                    categoryPath(product.value.category.slug),
-                    origin,
-                  ).toString(),
-                },
-                {
-                  '@type': 'ListItem',
-                  position: 3,
-                  name: product.value.name,
-                  item: pageUrl.value,
-                },
-              ],
-            },
-          ]).replace(/</g, '\\u003c'),
-        },
-      ]
-    : [],
+  script:
+    product.value &&
+    status.value === 'success' &&
+    canPublishCatalogStructuredData(
+      pageUrl.value,
+      canonical.value,
+      robots.value,
+    )
+      ? [
+          catalogJsonLdScript(
+            productStructuredData(product.value, pageUrl.value, origin),
+          ),
+        ]
+      : [],
 }))
 </script>
 <template>

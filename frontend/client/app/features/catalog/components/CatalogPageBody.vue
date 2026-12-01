@@ -25,6 +25,12 @@ import {
 import { useCatalogAppliedFilters } from '../composables/useCatalogAppliedFilters'
 import type { PublicBrand } from '~/features/brands/types/brand'
 import { brandPath } from '~/features/brands/services/brands'
+import { productPath } from '~/features/product/services/products'
+import {
+  canPublishCatalogStructuredData,
+  catalogJsonLdScript,
+  schemaContext,
+} from '~/utils/catalogStructuredData'
 
 const props = defineProps<{
   content?: ContentPage | null
@@ -286,6 +292,24 @@ if (!props.preview) {
           : seo.value?.description ||
             'Каталог плитки, керамогранита, мозаики и материалов для ремонта.',
   )
+  const robots = computed(() =>
+    error.value ||
+    props.content?.isIndexable === false ||
+    (props.category && route.query.category !== undefined) ||
+    Object.entries(query.value).some(([key, value]) =>
+      (key === 'brand' && (props.brand || props.collection)) ||
+      (key === 'category' && props.category) ||
+      key === 'collection_slug'
+        ? false
+        : key === 'page'
+          ? value !== '1'
+          : key === 'sort'
+            ? value !== 'name_asc'
+            : !!value,
+    )
+      ? 'noindex,follow'
+      : (managedSeo.value?.robots ?? 'index,follow'),
+  )
   useSeoMeta({
     title: () => managedSeo.value?.title || pageTitle.value,
     description: () => managedSeo.value?.description || description.value,
@@ -312,59 +336,60 @@ if (!props.preview) {
     },
     ogUrl: pageUrl,
     ogType: 'website',
-    robots: () =>
-      error.value ||
-      props.content?.isIndexable === false ||
-      (props.category && route.query.category !== undefined) ||
-      Object.entries(query.value).some(([key, value]) =>
-        (key === 'brand' && (props.brand || props.collection)) ||
-        (key === 'category' && props.category) ||
-        key === 'collection_slug'
-          ? false
-          : key === 'page'
-            ? value !== '1'
-            : key === 'sort'
-              ? value !== 'name_asc'
-              : !!value,
+    robots,
+  })
+  const structuredData = computed(() => {
+    if (
+      status.value !== 'success' ||
+      !responseCatalog.value ||
+      !canPublishCatalogStructuredData(
+        pageUrl.value,
+        canonical.value,
+        robots.value,
       )
-        ? 'noindex,follow'
-        : (managedSeo.value?.robots ?? 'index,follow'),
+    )
+      return []
+
+    const items = responseCatalog.value.data.map((product, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: product.name,
+      url: new URL(productPath(product.slug), origin).toString(),
+    }))
+    const brand = props.brand
+    return [
+      catalogJsonLdScript({
+        '@context': schemaContext,
+        '@type': 'CollectionPage',
+        name:
+          props.collection?.name ||
+          brand?.name ||
+          props.category?.name ||
+          props.content?.title ||
+          'Каталог',
+        url: pageUrl.value,
+        inLanguage: 'ru-RU',
+        description: description.value,
+        mainEntity: items.length
+          ? { '@type': 'ItemList', itemListElement: items }
+          : undefined,
+        about: brand
+          ? {
+              '@type': 'Brand',
+              name: brand.name,
+              url: pageUrl.value,
+              description: brand.description || undefined,
+              logo: brand.logoUrl
+                ? new URL(brand.logoUrl, origin).toString()
+                : undefined,
+            }
+          : undefined,
+      }),
+    ]
   })
   useHead(() => ({
     link: canonical.value ? [{ rel: 'canonical', href: canonical.value }] : [],
-    script: [
-      {
-        type: 'application/ld+json',
-        innerHTML: JSON.stringify({
-          '@context': 'https://schema.org',
-          '@type': 'CollectionPage',
-          name:
-            props.collection?.name ||
-            props.brand?.name ||
-            props.category?.name ||
-            props.content?.title ||
-            'Каталог',
-          url: pageUrl.value,
-          inLanguage: 'ru-RU',
-          description: description.value,
-          ...(props.brand
-            ? {
-                about: {
-                  '@type': 'Brand',
-                  name: props.brand.name,
-                  url: pageUrl.value,
-                  ...(props.brand.description
-                    ? { description: props.brand.description }
-                    : {}),
-                  ...(props.brand.logoUrl
-                    ? { logo: new URL(props.brand.logoUrl, origin).toString() }
-                    : {}),
-                },
-              }
-            : {}),
-        }).replace(/</g, '\\u003c'),
-      },
-    ],
+    script: structuredData.value,
   }))
 }
 </script>

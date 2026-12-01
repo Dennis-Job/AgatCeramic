@@ -74,6 +74,25 @@ For an existing local Laravel installation, include `http://localhost:3000` and
 the backend process. The updated `backend/.env.example` contains both origins.
 If Laravel is unavailable, the homepage shows a visible retryable error instead of stale content.
 
+## Catalog structured data
+
+Nuxt emits Schema.org JSON-LD in the SSR head of successful, indexable catalog pages
+whose canonical points to themselves. Tracking parameters that leave the listing
+unchanged use the clean page URL. Filtered, sorted and paginated variants with
+`noindex`, alternate canonical sources, errors and draft previews omit catalog JSON-LD.
+`index,nofollow` still allows it.
+
+- Product detail pages emit `Product` with photos from the gallery, an optional brand,
+  and `BreadcrumbList` matching the visible links. A product with a published price has
+  an `Offer` in RUB with availability from `in_stock`. `UnitPriceSpecification` identifies
+  the sales unit for that price. A null price omits the offer.
+- The catalog and its category, brand and collection pages emit `CollectionPage`.
+  `ItemList` contains the product links in their initial SSR order. Empty listings omit
+  `ItemList`. Brand pages describe the brand in `CollectionPage.about`.
+
+`e2e/catalog-structured-data.spec.ts` parses the SSR JSON-LD and checks client-side
+sorting and pagination controls against the same rules.
+
 ## Product pages and cart
 
 `app/pages/products/[slug].vue` loads `GET /api/v1/products/{slug}` during SSR and owns

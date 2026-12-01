@@ -185,10 +185,17 @@ export function handleProducts(request, response, url, scenario) {
       ...(scenario === 'product-not-sale'
         ? { is_on_sale: false, old_price: '2345.00' }
         : {}),
+      ...(scenario === 'product-structured-data'
+        ? { price: '0.00', in_stock: false, is_on_sale: false }
+        : {}),
       ...(empty ? { price: null, in_stock: false, image_url: null } : {}),
       sku: `TEST-${product.id}`,
       article_number: `TEST-ARTICLE-${product.id}`,
-      description: empty ? null : 'Описание из API',
+      description: empty
+        ? null
+        : scenario === 'product-structured-data'
+          ? 'Текст </script><script id="structured-data-leak">данные</script>'
+          : 'Описание из API',
       ...(scenario === 'standalone-managed-seo' && product.id === 1
         ? {
             seo: {
