@@ -5,10 +5,11 @@ namespace App\Services;
 use App\Enums\PaymentStatus;
 use App\Models\Order;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
-/** @phpstan-type PaymentAttributes array{payment_status: PaymentStatus, payment_amount: ?string, payment_method: ?string, payment_reference: ?string, paid_at: mixed} */
+/** @phpstan-type PaymentAttributes array{payment_status: PaymentStatus, payment_amount: ?string, payment_method: ?string, payment_reference: ?string, paid_at: ?CarbonImmutable} */
 class OrderPaymentManagementService
 {
     public function __construct(
@@ -81,7 +82,7 @@ class OrderPaymentManagementService
             'payment_amount' => $amount,
             'payment_method' => $this->requiredString($attributes, 'payment_method'),
             'payment_reference' => $this->nullableString($attributes['payment_reference'] ?? null),
-            'paid_at' => $attributes['paid_at'],
+            'paid_at' => CarbonImmutable::parse($this->requiredString($attributes, 'paid_at')),
         ];
     }
 

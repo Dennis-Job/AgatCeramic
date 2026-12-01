@@ -33,12 +33,19 @@ export const orderPaymentOptions = [
   { label: 'Возврат', value: 'refunded' },
 ]
 
+// datetime-local uses the device's wall clock, while the API uses an instant.
+function paymentDateInput(date: Date): string {
+  const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+  return local.toISOString().slice(0, 19)
+}
+
 function paymentValues(order?: Order): PaymentForm {
   return {
     payment_status: order?.payment_status ?? 'not_paid',
     payment_amount: order?.payment_amount ?? '',
     payment_method: order?.payment_method ?? '',
     payment_reference: order?.payment_reference ?? '',
+    paid_at: order?.paid_at ? paymentDateInput(new Date(order.paid_at)) : '',
   }
 }
 
@@ -47,7 +54,8 @@ function samePayment(first: PaymentForm, second: PaymentForm): boolean {
     first.payment_status === second.payment_status &&
     first.payment_amount === second.payment_amount &&
     first.payment_method === second.payment_method &&
-    first.payment_reference === second.payment_reference
+    first.payment_reference === second.payment_reference &&
+    first.paid_at === second.paid_at
   )
 }
 
@@ -98,6 +106,9 @@ export function useOrdersWorkspace() {
       !statusError.value,
   )
   const canManagePayment = computed(() => auth.hasPermission('payments.manage'))
+  const paymentRequiresDate = computed(
+    () => !['not_paid', 'pending'].includes(paymentForm.value.payment_status),
+  )
   const workingStatuses = computed(() =>
     statuses.value
       .filter(
@@ -255,6 +266,16 @@ export function useOrdersWorkspace() {
     }
   }
 
+  function changePaymentStatus(status: string) {
+    if (status === paymentForm.value.payment_status) return
+    paymentForm.value.payment_status = status
+    paymentForm.value.paid_at = paymentRequiresDate.value
+      ? status === selected.value?.payment_status && selected.value.paid_at
+        ? paymentValues(selected.value).paid_at
+        : paymentDateInput(new Date())
+      : ''
+  }
+
   async function savePayment(): Promise<void> {
     if (
       !selected.value ||
@@ -263,18 +284,37 @@ export function useOrdersWorkspace() {
       detailLoading.value
     )
       return
-    const { id } = selected.value
+    const order = selected.value
+    const { id } = order
     const request = detailRequest
-    const payment = { ...paymentForm.value }
-    saving.value = true
+    const { paid_at, ...payment } = paymentForm.value
+    let payload: Parameters<typeof updateOrderPayment>[1] = {
+      payment_status: payment.payment_status,
+    }
     actionError.value = ''
+    if (paymentRequiresDate.value) {
+      const date = new Date(
+        order.paid_at && paid_at === paymentValues(order).paid_at
+          ? order.paid_at
+          : paid_at,
+      )
+      if (
+        !Number.isFinite(date.getTime()) ||
+        !paymentDateInput(date).startsWith(paid_at) ||
+        date.getTime() > Date.now()
+      ) {
+        actionError.value =
+          'Укажите дату и время операции. Они не могут быть в будущем.'
+        return
+      }
+      payload = { ...payment, paid_at: date.toISOString() }
+    }
+
+    saving.value = true
     try {
-      const payload = ['not_paid', 'pending'].includes(payment.payment_status)
-        ? { payment_status: payment.payment_status }
-        : { ...payment, paid_at: new Date().toISOString() }
       await updateOrderPayment(id, payload)
       const current = request === detailRequest
-      if (current) savedDraft.payment = payment
+      if (current) savedDraft.payment = { ...payment, paid_at }
       await Promise.all([current && loadDetails(id, request), list.reload()])
     } catch (reason) {
       if (request === detailRequest)
@@ -425,6 +465,7 @@ export function useOrdersWorkspace() {
     hasUnsavedChanges,
     statusDraft,
     paymentForm,
+    paymentRequiresDate,
     canManage,
     canManageStatus,
     canManagePayment,
@@ -438,6 +479,7 @@ export function useOrdersWorkspace() {
     selectOrder,
     clearSelection,
     changeStatus,
+    changePaymentStatus,
     savePayment,
     submitComment,
     changeAssignee,

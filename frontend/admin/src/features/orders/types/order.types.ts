@@ -60,6 +60,7 @@ export type PaymentForm = {
   payment_amount: string
   payment_method: string
   payment_reference: string
+  paid_at: string
 }
 
 export type OrderStatisticMetric = {

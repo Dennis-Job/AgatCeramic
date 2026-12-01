@@ -1,5 +1,6 @@
 import { orderStatistics } from './orderStatisticsFixtures'
 import { orderDashboardFixture } from './orderDashboardFixtures'
+import { paidSalesDashboardFixture } from './paidSalesDashboardFixtures'
 import type { Page } from './fixtures'
 import type { DeferredApiRequests } from './deferredApi'
 import { contactStatuses } from './contactStatusFixtures'
@@ -203,6 +204,14 @@ export async function mockAdminBaseline(
       return route.fulfill({
         json: {
           data: orderDashboardFixture(
+            url.searchParams.get('period') ?? 'month',
+          ),
+        },
+      })
+    if (path === '/admin/analytics/paid-sales')
+      return route.fulfill({
+        json: {
+          data: paidSalesDashboardFixture(
             url.searchParams.get('period') ?? 'month',
           ),
         },

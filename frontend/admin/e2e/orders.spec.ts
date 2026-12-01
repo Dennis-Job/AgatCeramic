@@ -282,10 +282,11 @@ for (const width of [320, 640, 768, 1024, 1280]) {
   })
 }
 
-test('payment input groups thousands and sends an unformatted decimal amount', async ({
+test('payment input sends the actual date and keeps it when editing payment details', async ({
   page,
 }) => {
   await mockOrdersApi(page)
+  await page.clock.setFixedTime(new Date('2026-10-22T09:00:00Z'))
   await page.goto('/orders')
   await page
     .getByRole('button', { name: `Открыть заказ ${order.order_number}` })
@@ -302,6 +303,9 @@ test('payment input groups thousands and sends an unformatted decimal amount', a
   await amount.fill('12 345,67')
   await expect(amount).toHaveValue('12\u00a0345,67')
   await page.getByRole('textbox', { name: 'Способ оплаты' }).fill('Наличные')
+  const paidAt = payment.locator('input[type="datetime-local"]')
+  await expect(paidAt).toHaveAccessibleName('Дата и время оплаты')
+  await paidAt.fill('2026-10-20T14:35:12')
   const request = page.waitForRequest(
     (req) =>
       req.method() === 'PATCH' && req.url().endsWith('/admin/orders/1/payment'),
@@ -310,6 +314,18 @@ test('payment input groups thousands and sends an unformatted decimal amount', a
   expect((await request).postDataJSON()).toMatchObject({
     payment_amount: '12345.67',
     payment_method: 'Наличные',
+    paid_at: '2026-10-20T11:35:12.000Z',
+  })
+  await expect(paidAt).toHaveValue('2026-10-20T14:35:12')
+  await page.getByRole('textbox', { name: 'Номер документа' }).fill('П-12')
+  const edited = page.waitForRequest(
+    (req) =>
+      req.method() === 'PATCH' && req.url().endsWith('/admin/orders/1/payment'),
+  )
+  await page.getByRole('button', { name: 'Сохранить оплату' }).click()
+  expect((await edited).postDataJSON()).toMatchObject({
+    payment_reference: 'П-12',
+    paid_at: '2026-10-20T11:35:12.000Z',
   })
 })
 

@@ -3,14 +3,20 @@
 namespace App\Models;
 
 use App\Enums\PaymentStatus;
+use Carbon\CarbonImmutable;
 use Database\Factories\OrderFactory;
+use DateTimeInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-/** @property-read numeric-string $total_amount */
+/**
+ * @property-read numeric-string $total_amount
+ * @property-read CarbonImmutable|null $paid_at
+ */
 #[Fillable(['order_number', 'customer_id', 'customer_order_sequence', 'customer_name', 'customer_phone', 'customer_email', 'delivery_address', 'customer_comment', 'status', 'payment_status', 'payment_amount', 'payment_method', 'payment_reference', 'total_amount', 'paid_at', 'completed_at', 'anonymized_at', 'commercial_retention_until', 'assignee_id', 'assigned_at'])]
 class Order extends Model
 {
@@ -47,6 +53,18 @@ class Order extends Model
         return $this->belongsTo(OrderStatus::class, 'status', 'code');
     }
 
+    /** @return Attribute<CarbonImmutable|null, DateTimeInterface|string|null> */
+    protected function paidAt(): Attribute
+    {
+        // The column has no time zone. Admin has historically submitted UTC timestamps.
+        return Attribute::make(
+            get: static fn (mixed $value): ?CarbonImmutable => is_string($value) ? CarbonImmutable::parse($value, 'UTC') : null,
+            set: static fn (DateTimeInterface|string|null $value): ?string => $value === null
+                ? null
+                : CarbonImmutable::parse($value, 'UTC')->utc()->toDateTimeString(),
+        )->withoutObjectCaching();
+    }
+
     /** @return array<string, string> */
     #[\Override]
     protected function casts(): array
@@ -57,7 +75,6 @@ class Order extends Model
             'payment_status' => PaymentStatus::class,
             'payment_amount' => 'decimal:2',
             'total_amount' => 'decimal:2',
-            'paid_at' => 'datetime',
             'assignee_id' => 'integer',
             'assigned_at' => 'datetime',
             'completed_at' => 'datetime',

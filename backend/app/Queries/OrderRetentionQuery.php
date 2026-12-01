@@ -64,7 +64,7 @@ final class OrderRetentionQuery
                 ->orWhere('completed_at', '<', $cutoff))
             ->where(fn (Builder $query): Builder => $query
                 ->whereNull('paid_at')
-                ->orWhere('paid_at', '<', $cutoff))
+                ->orWhere('paid_at', '<', $cutoff->utc()))
             ->whereDoesntHave('statusHistory', fn (Builder $query): Builder => $query
                 ->whereIn('to_status', $terminalCodes)
                 ->where('occurred_at', '>=', $cutoff))

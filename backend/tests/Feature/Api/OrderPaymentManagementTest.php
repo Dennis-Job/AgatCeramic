@@ -65,6 +65,15 @@ class OrderPaymentManagementTest extends TestCase
         $this->assertDatabaseCount('audit_logs', 0);
     }
 
+    public function test_payment_date_must_be_a_string(): void
+    {
+        $order = Order::factory()->create(['total_amount' => '1250.00']);
+        $this->actingAs($this->userWithRole('order-manager'))
+            ->patchJson("/api/v1/admin/orders/{$order->id}/payment", $this->paymentPayload(['paid_at' => 20260131]))
+            ->assertUnprocessable()
+            ->assertJsonStructure(['error' => ['details' => ['paid_at']]]);
+    }
+
     public function test_unpaid_and_pending_states_cannot_include_payment_details(): void
     {
         $manager = $this->userWithRole('order-manager');

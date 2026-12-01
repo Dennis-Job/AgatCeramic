@@ -2,7 +2,7 @@
     "openapi": "3.1.1",
     "info": {
         "title": "AgatCeramic API",
-        "version": "v29.3",
+        "version": "v29.4",
         "description": "Р С™Р С•Р Р…РЎвЂљРЎР‚Р В°Р С”РЎвЂљ Р С—РЎС“Р В±Р В»Р С‘РЎвЂЎР Р…Р С•Р С–Р С• Р С‘ Р В°Р Т‘Р СР С‘Р Р…Р С‘РЎРѓРЎвЂљРЎР‚Р В°РЎвЂљР С‘Р Р†Р Р…Р С•Р С–Р С• API AgatCeramic. Р вЂ™ РЎРѓР С—Р ВµРЎвЂ Р С‘РЎвЂћР С‘Р С”Р В°РЎвЂ Р С‘РЎР‹ Р Р†Р С”Р В»РЎР‹РЎвЂЎР В°РЎР‹РЎвЂљРЎРѓРЎРЏ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎР‚Р ВµР В°Р В»Р С‘Р В·Р С•Р Р†Р В°Р Р…Р Р…РЎвЂ№Р Вµ Р СР В°РЎР‚РЎв‚¬РЎР‚РЎС“РЎвЂљРЎвЂ№."
     },
     "servers": [
@@ -3607,6 +3607,21 @@
                 "parameters": [{"name": "period", "in": "query", "description": "Current day, week or month through today.", "schema": {"type": "string", "enum": ["day", "week", "month"], "default": "month"}}],
                 "responses": {
                     "200": {"description": "Order counts for the selected period and each of its days", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OrderAnalyticsResponse"}}}},
+                    "401": {"$ref": "#/components/responses/Unauthenticated"},
+                    "403": {"$ref": "#/components/responses/Forbidden"},
+                    "422": {"$ref": "#/components/responses/ValidationFailed"}
+                }
+            }
+        },
+        "/admin/analytics/paid-sales": {
+            "get": {
+                "operationId": "getPaidSalesAnalytics",
+                "summary": "Read paid sales by day, week or month",
+                "description": "Requires analytics.view. Aggregates the current fully paid order snapshots by paid_at and Europe/Moscow calendar dates through today. A week starts on Monday. Orders require a payment date and amount. Processing status is independent. Partial payments and refunded orders are excluded.",
+                "security": [{"sanctumSession": []}],
+                "parameters": [{"name": "period", "in": "query", "description": "Current day, week or month through today.", "schema": {"type": "string", "enum": ["day", "week", "month"], "default": "month"}}],
+                "responses": {
+                    "200": {"description": "Paid order counts and RUB amounts for the selected period and each of its days", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/PaidSalesAnalyticsResponse"}}}},
                     "401": {"$ref": "#/components/responses/Unauthenticated"},
                     "403": {"$ref": "#/components/responses/Forbidden"},
                     "422": {"$ref": "#/components/responses/ValidationFailed"}
@@ -10654,6 +10669,51 @@
                     "cancelled": {"type": "integer", "minimum": 0}
                 },
                 "additionalProperties": false
+            },
+            "PaidSalesAnalyticsResponse": {
+                "type": "object",
+                "required": ["data"],
+                "properties": {
+                    "data": {
+                        "type": "object",
+                        "required": ["period", "timezone", "start_date", "end_date", "totals", "days"],
+                        "properties": {
+                            "period": {"type": "string", "enum": ["day", "week", "month"]},
+                            "timezone": {"type": "string", "enum": ["Europe/Moscow"]},
+                            "start_date": {"type": "string", "format": "date", "description": "First included calendar date."},
+                            "end_date": {"type": "string", "format": "date", "description": "Last included calendar date."},
+                            "totals": {"$ref": "#/components/schemas/PaidSalesAnalyticsTotals"},
+                            "days": {"type": "array", "minItems": 1, "maxItems": 31, "description": "All included dates in ascending order, with zeros for dates without fully paid orders.", "items": {"$ref": "#/components/schemas/PaidSalesAnalyticsDay"}}
+                        },
+                        "additionalProperties": false
+                    }
+                },
+                "additionalProperties": false
+            },
+            "PaidSalesAnalyticsTotals": {
+                "type": "object",
+                "required": ["paid_orders", "paid_amount"],
+                "properties": {
+                    "paid_orders": {"type": "integer", "minimum": 0},
+                    "paid_amount": {"$ref": "#/components/schemas/PaidSalesAnalyticsAmount"}
+                },
+                "additionalProperties": false
+            },
+            "PaidSalesAnalyticsDay": {
+                "type": "object",
+                "required": ["date", "paid_orders", "paid_amount"],
+                "properties": {
+                    "date": {"type": "string", "format": "date"},
+                    "paid_orders": {"type": "integer", "minimum": 0},
+                    "paid_amount": {"$ref": "#/components/schemas/PaidSalesAnalyticsAmount"}
+                },
+                "additionalProperties": false
+            },
+            "PaidSalesAnalyticsAmount": {
+                "type": "string",
+                "description": "Exact aggregate amount in RUB with two fractional digits.",
+                "pattern": "^[0-9]+[.][0-9]{2}$",
+                "example": "15400.25"
             },
             "OrderStatisticsResponse": {
                 "type": "object",

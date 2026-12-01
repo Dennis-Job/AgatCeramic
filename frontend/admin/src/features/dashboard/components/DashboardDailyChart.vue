@@ -1,11 +1,14 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, useId } from 'vue'
 import UiCard from '../../../components/ui/UiCard.vue'
-import type { OrderDashboardDay } from '../types/orderDashboard'
 
-const props = defineProps<{ days: OrderDashboardDay[] }>()
-const maxOrders = computed(() =>
-  Math.max(1, ...props.days.map((day) => day.total)),
+const props = defineProps<{
+  title: string
+  days: { date: string; value: number; label: string }[]
+}>()
+const titleId = useId()
+const maxValue = computed(
+  () => Math.max(0, ...props.days.map((day) => day.value)) || 1,
 )
 const date = new Intl.DateTimeFormat('ru-RU', {
   day: 'numeric',
@@ -15,17 +18,14 @@ const date = new Intl.DateTimeFormat('ru-RU', {
 </script>
 
 <template>
-  <UiCard aria-labelledby="order-dashboard-by-day">
+  <UiCard :aria-labelledby="titleId">
     <template #header>
-      <h3
-        id="order-dashboard-by-day"
-        class="text-base font-semibold text-gray-500"
-      >
-        Заказы по дням
-      </h3>
+      <h2 :id="titleId" class="text-base font-semibold text-gray-500">
+        {{ title }}
+      </h2>
     </template>
     <ul
-      class="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 gap-y-2"
+      class="grid grid-cols-[auto_minmax(var(--admin-spacing-6),1fr)_fit-content(70%)] gap-x-3 gap-y-2"
       role="list"
     >
       <li
@@ -42,11 +42,13 @@ const date = new Intl.DateTimeFormat('ru-RU', {
         >
           <div
             class="h-full rounded-full bg-primary-500"
-            :style="{ width: `${(day.total / maxOrders) * 100}%` }"
+            :style="{ width: `${(day.value / maxValue) * 100}%` }"
           />
         </div>
-        <span class="min-w-12 text-right font-semibold tabular-nums">
-          {{ day.total.toLocaleString('ru-RU') }}
+        <span
+          class="min-w-12 text-right font-semibold tabular-nums wrap-anywhere"
+        >
+          {{ day.label }}
         </span>
       </li>
     </ul>

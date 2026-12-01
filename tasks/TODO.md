@@ -6,7 +6,6 @@ canonical documentation и audit reports.
 
 ## Phase 9 — Analytics
 
-- [ ] TASK-111 Dashboard оплаченных продаж
 - [ ] TASK-112 Ежемесячные отчёты
 - [ ] TASK-113 Продажи по категориям, брендам и товарам
 - [ ] TASK-114 Средний чек

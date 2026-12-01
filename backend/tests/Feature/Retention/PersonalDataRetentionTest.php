@@ -226,6 +226,23 @@ class PersonalDataRetentionTest extends TestCase
         $this->assertModelExists($notAnonymized);
     }
 
+    public function test_commercial_retention_uses_moscow_year_when_payment_is_the_latest_anchor(): void
+    {
+        CarbonImmutable::setTestNow('2028-09-14 12:00:00');
+        $order = $this->expiredOrder([
+            'completed_at' => null,
+            'paid_at' => '2023-12-31T22:00:00Z',
+        ]);
+
+        [, $apply] = app(OrderRetentionService::class)->run(false);
+
+        $this->assertSame(1, $apply->processed);
+        $this->assertSame(
+            '2029-12-31 23:59:59',
+            $order->refresh()->commercial_retention_until?->setTimezone('Europe/Moscow')->toDateTimeString(),
+        );
+    }
+
     public function test_missing_order_terminal_timestamp_is_flagged_without_deletion(): void
     {
         $order = Order::factory()->create([

@@ -21,7 +21,7 @@ class UpdateOrderPaymentRequest extends FormRequest
             'payment_amount' => ['nullable', 'required_if:payment_status,paid,partially_paid,refunded', 'prohibited_if:payment_status,not_paid,pending', 'string', 'regex:/^\d{1,18}(?:\.\d{1,2})?$/'],
             'payment_method' => ['nullable', 'required_if:payment_status,paid,partially_paid,refunded', 'prohibited_if:payment_status,not_paid,pending', 'string', 'max:100'],
             'payment_reference' => ['nullable', 'prohibited_if:payment_status,not_paid,pending', 'string', 'max:255'],
-            'paid_at' => ['nullable', 'required_if:payment_status,paid,partially_paid,refunded', 'prohibited_if:payment_status,not_paid,pending', 'date', 'before_or_equal:now'],
+            'paid_at' => ['nullable', 'required_if:payment_status,paid,partially_paid,refunded', 'prohibited_if:payment_status,not_paid,pending', 'string', 'date', 'before_or_equal:now'],
             'status' => ['prohibited'],
             'total_amount' => ['prohibited'],
             'order_number' => ['prohibited'],

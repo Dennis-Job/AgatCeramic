@@ -139,7 +139,7 @@ test.each([
       payment_amount: '100.00',
     })
     api.getOrderHistory.mockRejectedValueOnce(new Error('История недоступна'))
-    state.paymentForm.value.payment_status = 'paid'
+    state.changePaymentStatus('paid')
     state.paymentForm.value.payment_amount = '100'
     await state.savePayment()
     expect(state.detailError.value).toBe('История недоступна')
@@ -323,7 +323,7 @@ test('saving status and payment preserves drafts in the other form', async () =>
   await state.changeStatus()
   expect(state.paymentForm.value.payment_method).toBe('Наличные')
   state.statusDraft.value = 'confirmed'
-  state.paymentForm.value.payment_status = 'paid'
+  state.changePaymentStatus('paid')
   state.paymentForm.value.payment_amount = '100.00'
   await state.savePayment()
   expect(state.selected.value?.status).toBe('processing')

@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\V1\Admin\OrderAssignmentController;
 use App\Http\Controllers\Api\V1\Admin\OrderController;
 use App\Http\Controllers\Api\V1\Admin\OrderStatisticsController;
 use App\Http\Controllers\Api\V1\Admin\PageController;
+use App\Http\Controllers\Api\V1\Admin\PaidSalesAnalyticsController;
 use App\Http\Controllers\Api\V1\Admin\PermissionController;
 use App\Http\Controllers\Api\V1\Admin\ProductAttributeValueController;
 use App\Http\Controllers\Api\V1\Admin\ProductCollectionController;
@@ -121,6 +122,7 @@ Route::get('order-statuses', [OrderController::class, 'statuses'])->name('order-
 Route::get('order-status-counts', [OrderController::class, 'counts'])->name('order-status-counts.index');
 Route::get('order-statistics', OrderStatisticsController::class)->name('order-statistics.index');
 Route::get('analytics/orders', OrderAnalyticsController::class)->name('analytics.orders.index');
+Route::get('analytics/paid-sales', PaidSalesAnalyticsController::class)->name('analytics.paid-sales.index');
 Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
 Route::get('order-assignees', [OrderAssignmentController::class, 'candidates'])->name('order-assignees.index');
 Route::patch('orders/{order}/assignee', [OrderAssignmentController::class, 'update'])->name('orders.assignee.update');

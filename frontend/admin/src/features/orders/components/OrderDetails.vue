@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { MessageSquare } from '@lucide/vue'
+import { computed } from 'vue'
 import UiNotification from '../../../components/ui/UiNotification.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
 import UiBadge from '../../../components/ui/UiBadge.vue'
+import UiField from '../../../components/ui/UiField.vue'
 import { orderStatusTone } from '../utils/orderStatusTone'
 import { paymentStatusTone } from '../utils/paymentStatusTone'
 import UiInput from '../../../components/ui/UiInput.vue'
@@ -30,6 +32,7 @@ defineProps<{
   canManage: boolean
   canManageStatus: boolean
   canManagePayment: boolean
+  paymentRequiresDate: boolean
   canAssign: boolean
   assigneeOptions: { label: string; value: string }[]
   date: (value: string | null) => string
@@ -39,10 +42,16 @@ defineProps<{
   paymentOptions: { label: string; value: string }[]
 }>()
 const paymentForm = defineModel<PaymentForm>('paymentForm', { required: true })
+const paymentDateLabel = computed(() =>
+  paymentForm.value.payment_status === 'refunded'
+    ? 'Дата и время возврата'
+    : 'Дата и время оплаты',
+)
 const statusDraft = defineModel<string>('statusDraft', { required: true })
 const commentBody = defineModel<string>('commentBody', { required: true })
 defineEmits<{
   changeStatus: []
+  changePaymentStatus: [value: string]
   savePayment: []
   submitComment: []
   retry: []
@@ -196,23 +205,23 @@ defineEmits<{
         <div class="mt-3 space-y-3">
           <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
             <UiSelect
-              v-model="paymentForm.payment_status"
+              :model-value="paymentForm.payment_status"
               :options="paymentOptions"
               accessible-name="Статус оплаты"
               :disabled="saving"
+              @update:model-value="$emit('changePaymentStatus', $event)"
             />
             <UiButton
               aria-label="Сохранить оплату"
               :loading="saving"
-              :disabled="saving"
+              :disabled="
+                saving || (paymentRequiresDate && !paymentForm.paid_at)
+              "
               @click="$emit('savePayment')"
               >Сохранить</UiButton
             >
           </div>
-          <div
-            v-if="!['not_paid', 'pending'].includes(paymentForm.payment_status)"
-            class="grid gap-3"
-          >
+          <div v-if="paymentRequiresDate" class="grid gap-3">
             <UiInput
               v-model="paymentForm.payment_amount"
               money
@@ -232,6 +241,20 @@ defineEmits<{
               aria-label="Номер документа"
               :disabled="saving"
             />
+            <UiField
+              :label="paymentDateLabel"
+              help="Время по часовому поясу устройства."
+              required
+            >
+              <UiInput
+                v-model="paymentForm.paid_at"
+                :aria-label="paymentDateLabel"
+                type="datetime-local"
+                step="1"
+                required
+                :disabled="saving"
+              />
+            </UiField>
           </div>
         </div>
       </section>

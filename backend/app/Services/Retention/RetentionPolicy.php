@@ -68,7 +68,10 @@ final readonly class RetentionPolicy
 
     public function commercialRetentionUntil(CarbonImmutable $anchor): CarbonImmutable
     {
-        return $anchor->endOfYear()->addYears($this->positiveInt('orders.commercial_years'));
+        return $anchor->setTimezone('Europe/Moscow')
+            ->endOfYear()
+            ->addYears($this->positiveInt('orders.commercial_years'))
+            ->setTimezone(date_default_timezone_get());
     }
 
     public function contactCompletedCutoff(): CarbonImmutable

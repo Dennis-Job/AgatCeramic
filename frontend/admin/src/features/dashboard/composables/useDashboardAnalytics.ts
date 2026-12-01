@@ -1,13 +1,17 @@
 import { onScopeDispose, ref, watch } from 'vue'
-import { getOrderDashboard } from '../services/orderDashboard'
+import { getDashboardAnalytics } from '../services/dashboardAnalytics'
 import type {
-  OrderDashboard,
-  OrderDashboardPeriod,
-} from '../types/orderDashboard'
+  DashboardData,
+  DashboardPeriod,
+  DashboardTab,
+} from '../types/dashboardAnalytics'
 
-export function useOrderDashboard(allowed: () => boolean) {
-  const period = ref<OrderDashboardPeriod>('month')
-  const dashboard = ref<OrderDashboard | null>(null)
+export function useDashboardAnalytics(
+  allowed: () => boolean,
+  selectedTab: () => DashboardTab,
+) {
+  const period = ref<DashboardPeriod>('month')
+  const dashboard = ref<DashboardData | null>(null)
   const loading = ref(false)
   const error = ref('')
   let activeRequest: AbortController | undefined
@@ -22,14 +26,18 @@ export function useOrderDashboard(allowed: () => boolean) {
     const request = new AbortController()
     activeRequest = request
     try {
-      const result = await getOrderDashboard(period.value, request.signal)
+      const result = await getDashboardAnalytics(
+        selectedTab(),
+        period.value,
+        request.signal,
+      )
       if (!request.signal.aborted) dashboard.value = result
     } catch (cause) {
       if (!request.signal.aborted)
         error.value =
           cause instanceof Error
             ? cause.message
-            : 'Не удалось загрузить статистику заказов.'
+            : 'Не удалось загрузить статистику.'
     } finally {
       if (!request.signal.aborted) {
         activeRequest = undefined
@@ -38,7 +46,10 @@ export function useOrderDashboard(allowed: () => boolean) {
     }
   }
 
-  watch([allowed, period], refresh, { immediate: true, flush: 'sync' })
+  watch([allowed, selectedTab, period], refresh, {
+    immediate: true,
+    flush: 'sync',
+  })
   onScopeDispose(() => activeRequest?.abort())
 
   return { period, dashboard, loading, error, refresh }

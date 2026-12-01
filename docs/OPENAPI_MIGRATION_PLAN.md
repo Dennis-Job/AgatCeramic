@@ -1,5 +1,17 @@
 # OpenAPI migration plan — version history
 
+## v29.4 — Paid sales dashboard
+
+Date 2026-12-01. TASK-111 adds `GET /admin/analytics/paid-sales` under `/api/v1`.
+It uses `analytics.view` and returns counts and decimal RUB amounts for
+currently fully paid orders grouped by payment date in Moscow. Payment
+registration now normalizes `paid_at` to UTC and returns its UTC representation
+in the existing RFC 3339 field.
+
+Apply `2026_12_01_000002_add_paid_at_index_to_orders_table` before releasing
+the API, then deploy Admin. Rolling back the index preserves order records.
+Historical timestamps are interpreted as UTC under the Admin submission convention.
+
 ## v29.3 — Order dashboard
 
 Date 2026-12-01. TASK-110 adds `GET /admin/analytics/orders` under `/api/v1`.

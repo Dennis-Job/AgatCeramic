@@ -276,6 +276,12 @@ Queued job читает уже сохранённые immutable `order_items` sn
 Индекс `orders(created_at)` поддерживает выборку дашборда по диапазону дат
 создания для всех статусов. Границы периода передаются в UTC.
 
+Индекс `orders(payment_status, paid_at)` поддерживает выборку полностью
+оплаченных заказов по диапазону дат оплаты. Новые значения `paid_at` хранятся
+в UTC. Admin исторически отправлял дату оплаты в UTC. Для записей от других
+старых клиентов сохранённое значение интерпретируется как UTC, поскольку
+исходное смещение в столбце не хранится. Миграция индекса сохраняет данные заказов.
+
 Lifecycle direct PII, order number, payment reference, comments, history и коммерческого остатка
 определён в [`PERSONAL_DATA_LIFECYCLE.md`](PERSONAL_DATA_LIFECYCLE.md). `TASK-A044` добавляет
 `anonymized_at` и `commercial_retention_until`; поля direct PII становятся nullable, потому что

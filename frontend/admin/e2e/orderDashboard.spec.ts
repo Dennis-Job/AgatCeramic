@@ -12,7 +12,7 @@ test('shows order aggregates and daily counts, with keyboard period switching', 
   await mockAdminBaseline(page)
   await page.goto('/')
 
-  const analytics = page.getByRole('region', { name: 'Статистика заказов' })
+  const analytics = page.getByRole('tabpanel', { name: 'Статистика заказов' })
   const chart = analytics.getByRole('region', { name: 'Заказы по дням' })
   await expect(analytics.getByRole('radio', { name: 'Месяц' })).toBeChecked()
   for (const [label, count] of [
@@ -80,7 +80,7 @@ test('switches periods while loading and recovers from an API error', async ({
   })
 
   await page.goto('/')
-  const analytics = page.getByRole('region', { name: 'Статистика заказов' })
+  const analytics = page.getByRole('tabpanel', { name: 'Статистика заказов' })
   await expect(
     analytics.getByText('Загружаем статистику заказов…'),
   ).toBeVisible()
@@ -101,7 +101,7 @@ test('switches periods while loading and recovers from an API error', async ({
   await expect(analytics.getByRole('listitem')).toHaveCount(4)
   await expect(
     analytics.getByRole('status').filter({ hasText: 'Статистика обновлена.' }),
-  ).toContainText('Всего заказов: 3.')
+  ).toContainText('Всего заказов — 3.')
   first.release()
   await expect(analytics.getByRole('listitem')).toHaveCount(4)
 })
@@ -143,8 +143,11 @@ for (const allowed of [false, true]) {
       expect(queries).toBe(1)
     } else {
       await expect(
-        page.getByText('У вас нет доступа к статистике заказов.'),
+        page.getByText('У вас нет доступа к аналитике.'),
       ).toBeVisible()
+      await expect(
+        page.getByRole('tab', { name: 'Оплаченные продажи' }),
+      ).toHaveCount(0)
       await expect(page.getByRole('link', { name: 'Все заказы' })).toBeVisible()
       expect(queries).toBe(0)
     }
