@@ -36,13 +36,15 @@ function focusAction(id: string): void {
   void nextTick(() => document.getElementById(id)?.focus())
 }
 
-function customize(): void {
+function startEditing(focus = true): void {
   draft.value = model.value ?? props.automatic
   seed.value = draft.value.trim()
   startedFromAutomatic.value = model.value === null
   editing.value = true
-  focusAction(fieldId)
+  if (focus) focusAction(fieldId)
 }
+
+defineExpose({ startEditing })
 
 function update(text: string): void {
   draft.value = text
@@ -106,7 +108,7 @@ function reset(): void {
         class="ml-auto"
         :aria-label="`${inherited ? 'Настроить' : 'Изменить'} — ${label}`"
         :disabled="disabled"
-        @click="customize"
+        @click="startEditing()"
         >{{ inherited ? 'Настроить' : 'Изменить' }}</UiButton
       >
       <UiButton

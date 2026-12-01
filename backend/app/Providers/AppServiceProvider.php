@@ -110,6 +110,11 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('callback-request', static fn (Request $request): Limit => Limit::perMinute(5)->by($request->ip()));
         RateLimiter::for('email-request', static fn (Request $request): Limit => Limit::perMinute(5)->by($request->ip()));
         RateLimiter::for('partner-request', static fn (Request $request): Limit => Limit::perMinute(5)->by($request->ip()));
+        RateLimiter::for('seo-ai-drafts', static function (Request $request): Limit {
+            $user = $request->user();
+
+            return Limit::perMinute(5)->by($user instanceof User ? 'admin:'.$user->id : 'guest:'.$request->ip());
+        });
 
         ResetPassword::createUrlUsing(static function (mixed $user, string $token): string {
             $adminUrl = config('admin.url');

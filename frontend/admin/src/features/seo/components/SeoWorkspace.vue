@@ -35,6 +35,9 @@ const {
   saving,
   saveError,
   success,
+  aiDraftsAvailable,
+  loadAiDraftsAvailability,
+  applyAiDraft,
   hasFields,
   dirty,
   openEditor,
@@ -70,6 +73,7 @@ function beforeUnload(event: BeforeUnloadEvent): void {
 onMounted(() => {
   window.addEventListener('beforeunload', beforeUnload)
   void loadList()
+  void loadAiDraftsAvailability()
 })
 onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
 onBeforeRouteLeave(confirmDiscard)
@@ -209,6 +213,9 @@ watch(saving, async (busy) => {
         :key="`${type}-${detail.id}`"
         v-model="form"
         :detail="detail"
+        :type="type"
+        :ai-drafts-available="aiDraftsAvailable"
+        :apply-ai-draft="applyAiDraft"
         :saving="saving"
         :error="saveError"
         :success="success"

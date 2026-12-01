@@ -115,6 +115,42 @@ The Docker backend starts Laravel's development server with `--no-reload` so all
 environment variables, including the PostgreSQL connection settings, are inherited by the
 server process. Restart the backend service after changing its environment values.
 
+## Локальная модель для SEO-черновиков
+
+Admin использует локальный сервер модели с OpenAI-совместимым методом
+`POST /v1/chat/completions` и поддержкой JSON mode
+(`response_format.type=json_object`). Подготовьте текстовую модель для русскоязычных
+метаданных. Для Ollama используйте установленную локальную модель.
+[Протокол Ollama](https://docs.ollama.com/api/openai-compatibility).
+
+В `backend/.env` задайте URL сервера, доступный из Laravel, и точное имя
+установленной модели. Пример для локального сервера Ollama на хосте Docker Desktop:
+
+```dotenv
+SEO_AI_ENABLED=true
+SEO_AI_BASE_URL=http://host.docker.internal:11434/v1
+SEO_AI_MODEL=имя_установленной_модели
+SEO_AI_TIMEOUT_SECONDS=30
+```
+
+Для Laravel вне Docker на той же машине используйте `http://127.0.0.1:11434/v1`.
+Если Ollama на хосте недоступна из контейнера, проверьте доступность порта из
+backend и задайте `OLLAMA_HOST` на интерфейсе, доступном контейнеру. Для работы
+Ollama в локальном режиме задайте `OLLAMA_NO_CLOUD=1` и перезапустите Ollama.
+[Настройки сервера Ollama](https://docs.ollama.com/faq).
+
+Для другого сервера в локальной сети укажите его внутренний URL с API-префиксом,
+без `/chat/completions`, credentials, query и fragment. При необходимости задайте
+`SEO_AI_API_KEY` на стороне backend для Bearer-аутентификации. Время ожидания
+ограничено 5–60 секундами. Если конфигурация Laravel кэшируется, пересоберите кэш
+после изменения переменных. Для Docker development выполните
+`docker compose restart backend`.
+
+Функция выключена по умолчанию. При включении Laravel передаёт тип и название
+записи, а также доступные названия категории, бренда, коллекции или родителя
+категории. Адрес модели и ключ остаются на сервере. Локальное выполнение
+определяют адрес и конфигурация выбранного сервера модели.
+
 ## Admin SPA authentication
 
 `SANCTUM_STATEFUL_DOMAINS` is the explicit comma-separated allowlist of first-party SPA

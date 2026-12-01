@@ -1,5 +1,10 @@
 export type SeoEntityType = 'product' | 'category' | 'brand'
 
+export type SeoAiDraft = {
+  title: string
+  description: string
+}
+
 export type SeoRobots =
   'index,follow' | 'index,nofollow' | 'noindex,follow' | 'noindex,nofollow'
 

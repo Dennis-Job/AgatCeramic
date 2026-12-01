@@ -60,7 +60,25 @@ const row = (page: Page, entity = product.name) =>
 const panel = (page: Page, entity = product.name) =>
   page.getByRole('region', { name: entity, exact: true })
 
-async function setup(page: Page, permissions = ['seo.manage']) {
+const generateLabel = 'Сгенерировать черновики'
+const availabilityPath = '/api/v1/admin/seo-metadata/ai-drafts'
+const draftsPath = '/api/v1/admin/seo-metadata/product/1/ai-drafts'
+const variants = [
+  {
+    title: 'Керамогранит для гостиной',
+    description: 'Коллекция для гостиных и загородных домов.',
+  },
+  {
+    title: 'Керамогранит для просторных помещений',
+    description: `Покрытие для гостиной. ${'Оченьдлинноенеразрывноеслово'.repeat(12)}`,
+  },
+]
+
+async function setup(
+  page: Page,
+  permissions = ['seo.manage'],
+  aiDraftsAvailable = false,
+) {
   await mockAdminBaseline(page)
   await page.route('**/api/v1/admin/auth/me', (route) =>
     route.fulfill({
@@ -96,6 +114,10 @@ async function setup(page: Page, permissions = ['seo.manage']) {
   await page.route('**/api/v1/admin/seo-metadata/**', (route) => {
     const url = new URL(route.request().url())
     const [type, id] = url.pathname.split('/').slice(5)
+    if (type === 'ai-drafts') {
+      expect(route.request().method()).toBe('GET')
+      return route.fulfill({ json: { data: { available: aiDraftsAvailable } } })
+    }
     if (type === 'images') {
       return route.fulfill({
         json: paginate([
@@ -165,6 +187,223 @@ async function setup(page: Page, permissions = ['seo.manage']) {
   })
   return writes
 }
+
+test('AI SEO previews leave fields and saved data intact until the editor transfers and saves a variant', async ({
+  page,
+}) => {
+  const writes = await setup(page, ['seo.manage'], true)
+  await page.route(`**${draftsPath}`, (route) => {
+    expect(route.request().method()).toBe('POST')
+    expect(route.request().postData()).toBeNull()
+    return route.fulfill({ json: { data: { variants } } })
+  })
+  await page.goto('/seo')
+  const editor = panel(page)
+  const title = editor.getByRole('textbox', { name: 'Заголовок страницы' })
+  const description = editor.getByRole('textbox', { name: 'Описание страницы' })
+  const canonical = editor.getByRole('textbox', {
+    name: 'Основной адрес (canonical)',
+  })
+  const save = editor.getByRole('button', { name: 'Сохранить' })
+
+  await editor.getByRole('button', { name: generateLabel }).press('Enter')
+  await expect(
+    editor.getByText(variants[0]!.title, { exact: true }),
+  ).toBeVisible()
+  await expect(editor.getByText(variants[1]!.description)).toBeVisible()
+  await expect(title).toHaveValue('Исходный SEO-заголовок')
+  await expect(description).toHaveValue(automatic.description)
+  await expect(save).toBeDisabled()
+  expect(writes).toHaveLength(0)
+
+  await editor
+    .getByRole('button', { name: 'Изменить — Заголовок страницы' })
+    .click()
+  await title.fill('Несохранённый заголовок редактора')
+  await editor
+    .getByRole('button', { name: 'Настроить — Основной адрес (canonical)' })
+    .click()
+  await canonical.fill('/products/glazed-tiles')
+  const apply = editor.getByRole('button', {
+    name: 'Перенести в поля — вариант 2',
+  })
+  page.once('dialog', (confirmation) => confirmation.dismiss())
+  await apply.press('Enter')
+  await expect(title).toHaveValue('Несохранённый заголовок редактора')
+  await expect(description).toHaveValue(automatic.description)
+  await expect(apply).toBeFocused()
+  expect(writes).toHaveLength(0)
+
+  page.once('dialog', (confirmation) => confirmation.accept())
+  await apply.press('Enter')
+  await expect(title).toBeFocused()
+  await expect(title).toHaveValue(variants[1]!.title)
+  await expect(description).toHaveValue(variants[1]!.description)
+  await expect(canonical).toHaveValue('/products/glazed-tiles')
+  await expect(title).toBeEditable()
+  await expect(description).toBeEditable()
+  await description.fill('Описание после редактирования')
+  expect(writes).toHaveLength(0)
+  await save.click()
+  await expect
+    .poll(() => writes[0])
+    .toEqual({
+      ...emptySeo,
+      title: variants[1]!.title,
+      description: 'Описание после редактирования',
+      canonical_path: '/products/glazed-tiles',
+    })
+  await expect(save).toBeDisabled()
+  await expect(
+    editor.getByRole('button', { name: generateLabel }),
+  ).toBeVisible()
+})
+
+test('AI SEO is hidden when unavailable and handles generation errors with retry', async ({
+  page,
+  browserIssueGuard,
+}) => {
+  await setup(page)
+  await page.goto('/seo')
+  await expect(
+    panel(page).getByRole('textbox', { name: 'Заголовок страницы' }),
+  ).toHaveValue('Исходный SEO-заголовок')
+  await expect(
+    panel(page).getByRole('button', { name: generateLabel }),
+  ).toHaveCount(0)
+  browserIssueGuard.allowApiError(503, availabilityPath)
+  await page.route(`**${availabilityPath}`, (route) =>
+    route.fulfill({
+      status: 503,
+      json: { error: { message: 'Временно недоступно.' } },
+    }),
+  )
+  await page.reload()
+  await expect(
+    panel(page).getByRole('textbox', { name: 'Заголовок страницы' }),
+  ).toHaveValue('Исходный SEO-заголовок')
+  await expect(
+    panel(page).getByRole('button', { name: generateLabel }),
+  ).toHaveCount(0)
+  await page.unroute(`**${availabilityPath}`)
+
+  const writes = await setup(page, ['seo.manage'], true)
+  const errors = [
+    { status: 429, message: 'Слишком много запросов. Попробуйте позже.' },
+    { status: 502, message: 'Не удалось получить ответ от модели.' },
+    { status: 503, message: 'Генерация временно недоступна.' },
+  ]
+  for (const { status } of errors)
+    browserIssueGuard.allowApiError(status, draftsPath)
+  const errorsToReturn = [...errors]
+  await page.route(`**${draftsPath}`, (route) => {
+    const error = errorsToReturn.shift()
+    return error
+      ? route.fulfill({
+          status: error.status,
+          json: { error: { message: error.message } },
+        })
+      : route.fulfill({ json: { data: { variants: variants.slice(0, 1) } } })
+  })
+  await page.reload()
+  const editor = panel(page)
+  const generate = editor.getByRole('button', { name: generateLabel })
+  for (const { message } of errors) {
+    await generate.click()
+    await expect(editor.getByRole('alert')).toHaveText(message)
+    await expect(generate).toBeEnabled()
+  }
+  await generate.press('Enter')
+  await expect(
+    editor.getByText(variants[0]!.title, { exact: true }),
+  ).toBeVisible()
+  await expect(editor.getByRole('alert')).toHaveCount(0)
+  await expect(editor.getByRole('button', { name: 'Сохранить' })).toBeDisabled()
+  expect(writes).toHaveLength(0)
+})
+
+test('AI SEO ignores pending previews after switching entities', async ({
+  page,
+}) => {
+  const writes = await setup(page, ['seo.manage'], true)
+  const pending = Promise.withResolvers<void>()
+  await page.route(`**${draftsPath}`, async (route) => {
+    await pending.promise
+    await route.fulfill({ json: { data: { variants } } })
+  })
+  await page.goto('/seo')
+  const editor = panel(page)
+  const generate = editor.getByRole('button', { name: generateLabel })
+  try {
+    const request = page.waitForRequest(`**${draftsPath}`)
+    await generate.click()
+    await request
+    await expect(generate).toBeDisabled()
+    await expect(editor.getByRole('status')).toHaveText('Создаём черновики…')
+    await row(page, secondProduct.name).click()
+    const next = panel(page, secondProduct.name)
+    await expect(
+      next.getByRole('button', { name: generateLabel }),
+    ).toBeEnabled()
+    pending.resolve()
+    await expect(
+      next.getByText(variants[0]!.title, { exact: true }),
+    ).toHaveCount(0)
+    await row(page).click()
+    await expect(
+      editor.getByRole('button', { name: generateLabel }),
+    ).toBeEnabled()
+    await expect(
+      editor.getByText(variants[0]!.title, { exact: true }),
+    ).toHaveCount(0)
+    expect(writes).toHaveLength(0)
+  } finally {
+    pending.resolve()
+  }
+})
+
+test('AI SEO previews remain accessible at the supported widths', async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  await setup(page, ['seo.manage'], true)
+  const longDescription =
+    variants[0]!.description +
+    ' Керамогранит'.repeat(28) +
+    ' '.concat('ПродолжениеБезПробелов'.repeat(8))
+  await page.route(`**${draftsPath}`, (route) =>
+    route.fulfill({
+      json: {
+        data: { variants: [{ ...variants[0], description: longDescription }] },
+      },
+    }),
+  )
+
+  await page.setViewportSize({ width: 320, height: 900 })
+  await page.goto('/seo')
+  await row(page).press('Enter')
+  const drafts = panel(page).getByRole('region', { name: 'Черновики от ИИ' })
+  const generate = drafts.getByRole('button', { name: generateLabel })
+  await generate.press('Enter')
+  await expect(drafts.getByText(longDescription)).toBeVisible()
+  await expect(generate).toBeFocused()
+
+  for (const width of [320, 640, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width)
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+    if (width === 320 || width === 1280)
+      await drafts.screenshot({
+        path: test.info().outputPath(`seo-ai-drafts-${width}.png`),
+      })
+  }
+
+  await drafts.getByRole('button', { name: 'Закрыть варианты' }).press('Enter')
+  await expect(drafts.getByText(longDescription)).toHaveCount(0)
+  await expect(generate).toBeFocused()
+})
 
 test('saves and resets the robots override through the keyboard', async ({
   page,

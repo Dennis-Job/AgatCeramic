@@ -1,11 +1,13 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { usePaginatedCollection } from '../../../composables/usePaginatedCollection'
 import {
+  getSeoAiDraftsAvailability,
   getSeoMetadata,
   listSeoEntities,
   saveSeoMetadata,
 } from '../services/seoMetadata'
 import type {
+  SeoAiDraft,
   SeoEntity,
   SeoEntityDetail,
   SeoEntityType,
@@ -57,6 +59,8 @@ export function useSeoWorkspace(initialType: SeoEntityType = 'product') {
   const saving = ref(false)
   const saveError = ref('')
   const success = ref('')
+  const aiDraftsAvailable = ref(false)
+  const availabilityRequest = new AbortController()
   let searchTimer: ReturnType<typeof setTimeout> | undefined
   let detailRequest: AbortController | undefined
 
@@ -70,6 +74,19 @@ export function useSeoWorkspace(initialType: SeoEntityType = 'product') {
       JSON.stringify(normalize(form.value)) !==
         JSON.stringify(normalize(detail.value.seo)),
   )
+
+  async function loadAiDraftsAvailability(): Promise<void> {
+    try {
+      const result = await getSeoAiDraftsAvailability(
+        availabilityRequest.signal,
+      )
+      if (!availabilityRequest.signal.aborted)
+        aiDraftsAvailable.value = result?.available === true
+    } catch {
+      // SEO editing remains available if the optional capability cannot be loaded.
+    }
+  }
+
   function loadList(page = 1) {
     clearTimeout(searchTimer)
     searchPending.value = false
@@ -160,6 +177,30 @@ export function useSeoWorkspace(initialType: SeoEntityType = 'product') {
     success.value = ''
   }
 
+  function applyAiDraft(draft: SeoAiDraft): boolean {
+    if (!detail.value || saving.value || !aiDraftsAvailable.value) return false
+
+    const current = normalize(form.value)
+    const saved = detail.value.seo
+    const replacesUnsavedText = (['title', 'description'] as const).some(
+      (field) =>
+        current[field] !== saved[field] && current[field] !== draft[field],
+    )
+    if (
+      replacesUnsavedText &&
+      !window.confirm(
+        'Заменить несохранённый заголовок или описание вариантом ИИ?',
+      )
+    )
+      return false
+
+    form.value.title = draft.title
+    form.value.description = draft.description
+    saveError.value = ''
+    success.value = ''
+    return true
+  }
+
   async function save(): Promise<void> {
     if (!dirty.value || !selected.value || saving.value) return
     saving.value = true
@@ -189,6 +230,7 @@ export function useSeoWorkspace(initialType: SeoEntityType = 'product') {
   onBeforeUnmount(() => {
     clearTimeout(searchTimer)
     detailRequest?.abort()
+    availabilityRequest.abort()
   })
 
   return {
@@ -209,6 +251,9 @@ export function useSeoWorkspace(initialType: SeoEntityType = 'product') {
     saving,
     saveError,
     success,
+    aiDraftsAvailable,
+    loadAiDraftsAvailability,
+    applyAiDraft,
     hasFields,
     dirty,
     openEditor,

@@ -33,6 +33,7 @@ use App\Http\Controllers\Api\V1\Admin\ProductImportController;
 use App\Http\Controllers\Api\V1\Admin\ProductPriceStatusImportController;
 use App\Http\Controllers\Api\V1\Admin\ProductRelationController;
 use App\Http\Controllers\Api\V1\Admin\RoleController;
+use App\Http\Controllers\Api\V1\Admin\SeoAiDraftController;
 use App\Http\Controllers\Api\V1\Admin\SeoMetadataController;
 use App\Http\Controllers\Api\V1\Admin\SeoRedirectController;
 use App\Http\Controllers\Api\V1\Admin\SiteAppearanceController;
@@ -73,9 +74,12 @@ Route::apiResource('banners', BannerController::class);
 Route::apiResource('media', MediaController::class)->parameters(['media' => 'media']);
 Route::prefix('seo-metadata')->as('seo-metadata.')->can('manage', SeoMetadata::class)->group(function (): void {
     Route::get('images', [SeoMetadataController::class, 'images'])->name('images');
+    Route::get('ai-drafts', [SeoAiDraftController::class, 'capability'])->name('ai-drafts.capability');
     Route::get('{type}', [SeoMetadataController::class, 'index'])->name('index');
     Route::get('{type}/{id}', [SeoMetadataController::class, 'show'])->whereNumber('id')->name('show');
     Route::put('{type}/{id}', [SeoMetadataController::class, 'update'])->whereNumber('id')->name('update');
+    Route::post('{type}/{id}/ai-drafts', [SeoAiDraftController::class, 'generate'])
+        ->whereNumber('id')->middleware('throttle:seo-ai-drafts')->name('ai-drafts.generate');
 });
 Route::prefix('seo/redirects')->as('seo.redirects.')->can('manage', SeoRedirect::class)->group(function (): void {
     Route::get('/', [SeoRedirectController::class, 'index'])->name('index');

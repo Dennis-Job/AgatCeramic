@@ -4,10 +4,6 @@
 завершённые результаты — в [`DONE.md`](DONE.md); подробная история воспроизводима из Git, ADR,
 canonical documentation и audit reports.
 
-## Phase 8 — SEO
-
-- [ ] TASK-106 Черновики SEO-контента с AI
-
 ## Phase 9 — Analytics
 
 - [ ] TASK-110 Dashboard заказов

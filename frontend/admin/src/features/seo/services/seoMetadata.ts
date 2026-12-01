@@ -6,6 +6,7 @@ import {
 } from '../../../services/pagination'
 import type { Media } from '../../media/types/media.types'
 import type {
+  SeoAiDraft,
   SeoEntity,
   SeoEntityDetail,
   SeoEntityType,
@@ -51,6 +52,25 @@ export function saveSeoMetadata(
     body: JSON.stringify(fields),
     errorMessage: 'Не удалось сохранить SEO-метаданные.',
   })
+}
+
+export function getSeoAiDraftsAvailability(signal: AbortSignal) {
+  return apiData<{ available: boolean }>(`${path}/ai-drafts`, { signal })
+}
+
+export function generateSeoAiDrafts(
+  type: SeoEntityType,
+  id: number,
+  signal: AbortSignal,
+) {
+  return apiData<{ variants: SeoAiDraft[] }>(
+    `${path}/${type}/${id}/ai-drafts`,
+    {
+      method: 'POST',
+      signal,
+      errorMessage: 'Не удалось сгенерировать черновики SEO.',
+    },
+  )
 }
 
 export function listSeoImages(): Promise<Media[]> {

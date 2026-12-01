@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId, watch } from 'vue'
+import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
 import { ChevronDown } from '@lucide/vue'
 import UiAlert from '../../../components/ui/UiAlert.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
@@ -8,15 +8,21 @@ import MediaImagePreview from '../../media/components/MediaImagePreview.vue'
 import MediaReferenceField from '../../media/components/MediaReferenceField.vue'
 import { listSeoImages } from '../services/seoMetadata'
 import type {
+  SeoAiDraft,
   SeoEntityDetail,
+  SeoEntityType,
   SeoMetadataFields,
   SeoRobots,
 } from '../types/seo.types'
 import { seoImageUrl } from '../utils/seoImageUrl'
+import SeoAiDrafts from './SeoAiDrafts.vue'
 import SeoTextField from './SeoTextField.vue'
 
 const props = defineProps<{
   detail: SeoEntityDetail
+  type: SeoEntityType
+  aiDraftsAvailable: boolean
+  applyAiDraft: (draft: SeoAiDraft) => boolean
   saving: boolean
   error: string
   success: string
@@ -28,6 +34,10 @@ const form = defineModel<SeoMetadataFields>({ required: true })
 const socialOpen = ref(true)
 const editingImage = ref(false)
 const resetRevision = ref(0)
+const titleField =
+  useTemplateRef<InstanceType<typeof SeoTextField>>('titleField')
+const descriptionField =
+  useTemplateRef<InstanceType<typeof SeoTextField>>('descriptionField')
 const robotsHelpId = useId()
 const robotsLabel = 'Правила индексации'
 const robotsOptions = computed<{ value: SeoRobots | ''; label: string }[]>(
@@ -87,6 +97,14 @@ function selectRobots(value: string): void {
     robotsOptions.value.find((option) => option.value === value)?.value || null
 }
 
+async function transferAiDraft(draft: SeoAiDraft): Promise<void> {
+  if (!props.applyAiDraft(draft)) return
+
+  await nextTick()
+  descriptionField.value?.startEditing(false)
+  titleField.value?.startEditing()
+}
+
 function clear(): void {
   editingImage.value = false
   resetRevision.value += 1
@@ -110,6 +128,7 @@ function clear(): void {
         Поисковая выдача
       </h3>
       <SeoTextField
+        ref="titleField"
         v-model="form.title"
         label="Заголовок страницы"
         :automatic="detail.defaults.title"
@@ -117,12 +136,20 @@ function clear(): void {
         :disabled="saving"
       />
       <SeoTextField
+        ref="descriptionField"
         v-model="form.description"
         label="Описание страницы"
         :automatic="detail.defaults.description"
         :maxlength="2000"
         :disabled="saving"
         multiline
+      />
+      <SeoAiDrafts
+        v-if="aiDraftsAvailable"
+        :type="type"
+        :entity-id="detail.id"
+        :disabled="saving"
+        @apply="transferAiDraft"
       />
       <SeoTextField
         v-model="form.canonical_path"

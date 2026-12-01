@@ -1,5 +1,13 @@
 # OpenAPI migration plan — version history
 
+## v29.2 — SEO AI drafts
+
+Date 2026-12-01. TASK-106 adds two Admin operations under `/api/v1` for
+checking availability and generating title and description drafts. Existing
+SEO routes and response schemas retain their contract. There is no database
+migration. Deploy the API before enabling generation via the
+[local model configuration](ENVIRONMENT.md#локальная-модель-для-seo-черновиков).
+
 ## v29.1 — SEO redirects
 
 Date 2026-12-01. TASK-104 adds public redirect lookup and manual management
