@@ -148,6 +148,9 @@ for (const allowed of [false, true]) {
       await expect(
         page.getByRole('tab', { name: 'Оплаченные продажи' }),
       ).toHaveCount(0)
+      await expect(
+        page.getByRole('tab', { name: 'Ежемесячные отчёты' }),
+      ).toHaveCount(0)
       await expect(page.getByRole('link', { name: 'Все заказы' })).toBeVisible()
       expect(queries).toBe(0)
     }

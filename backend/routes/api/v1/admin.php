@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\V1\Admin\ContentPreviewController;
 use App\Http\Controllers\Api\V1\Admin\HomePageController;
 use App\Http\Controllers\Api\V1\Admin\LegalDocumentController;
 use App\Http\Controllers\Api\V1\Admin\MediaController;
+use App\Http\Controllers\Api\V1\Admin\MonthlyAnalyticsReportController;
 use App\Http\Controllers\Api\V1\Admin\OrderAnalyticsController;
 use App\Http\Controllers\Api\V1\Admin\OrderAssignmentController;
 use App\Http\Controllers\Api\V1\Admin\OrderController;
@@ -42,6 +43,7 @@ use App\Http\Controllers\Api\V1\Admin\SiteAppearanceController;
 use App\Http\Controllers\Api\V1\Admin\SiteSettingController;
 use App\Http\Controllers\Api\V1\Admin\SliderController;
 use App\Http\Controllers\Api\V1\Admin\StoreController;
+use App\Models\Order;
 use App\Models\SeoMetadata;
 use App\Models\SeoRedirect;
 use Illuminate\Support\Facades\Route;
@@ -123,6 +125,8 @@ Route::get('order-status-counts', [OrderController::class, 'counts'])->name('ord
 Route::get('order-statistics', OrderStatisticsController::class)->name('order-statistics.index');
 Route::get('analytics/orders', OrderAnalyticsController::class)->name('analytics.orders.index');
 Route::get('analytics/paid-sales', PaidSalesAnalyticsController::class)->name('analytics.paid-sales.index');
+Route::get('analytics/monthly-report', MonthlyAnalyticsReportController::class)
+    ->can('viewAnalytics', Order::class)->name('analytics.monthly-report.index');
 Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
 Route::get('order-assignees', [OrderAssignmentController::class, 'candidates'])->name('order-assignees.index');
 Route::patch('orders/{order}/assignee', [OrderAssignmentController::class, 'update'])->name('orders.assignee.update');

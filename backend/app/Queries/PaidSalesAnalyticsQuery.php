@@ -17,19 +17,35 @@ class PaidSalesAnalyticsQuery
     public function forPeriod(OrderAnalyticsPeriod $period): array
     {
         $calendar = OrderAnalyticsCalendar::forPeriod($period);
+        $summary = $this->forCalendar($calendar);
+
+        return [
+            'period' => $period->value,
+            ...$calendar->metadata(),
+            'totals' => $summary['totals'],
+            'days' => array_map(
+                static fn (string $date, array $sales): array => ['date' => $date, ...$sales],
+                $calendar->dates,
+                $summary['days'],
+            ),
+        ];
+    }
+
+    /** @return array{totals: SalesTotals, days: list<SalesTotals>} */
+    public function forCalendar(OrderAnalyticsCalendar $calendar): array
+    {
         $daily = $this->paidSalesByDay($calendar);
         $days = [];
         $paidOrders = 0;
         $paidAmount = BigDecimal::zero();
-        foreach ($calendar->dates as $index => $date) {
+        foreach (array_keys($calendar->dates) as $index) {
             $day = $daily[$index] ?? ['paid_orders' => 0, 'paid_amount' => '0.00'];
-            $days[] = ['date' => $date, ...$day];
+            $days[] = $day;
             $paidOrders += $day['paid_orders'];
             $paidAmount = $paidAmount->plus($day['paid_amount']);
         }
 
         return [
-            ...$calendar->metadata(),
             'totals' => ['paid_orders' => $paidOrders, 'paid_amount' => (string) $paidAmount->toScale(2)],
             'days' => $days,
         ];

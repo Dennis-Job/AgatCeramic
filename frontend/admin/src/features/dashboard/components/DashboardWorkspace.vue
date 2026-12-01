@@ -10,24 +10,28 @@ import UiEmptyState from '../../../components/ui/UiEmptyState.vue'
 import UiLoadingState from '../../../components/ui/UiLoadingState.vue'
 import UiSegmentedControl from '../../../components/ui/UiSegmentedControl.vue'
 import UiTabs from '../../../components/ui/UiTabs.vue'
-import { formatMoney } from '../../../utils/formatMoney'
 import { useDashboardAnalytics } from '../composables/useDashboardAnalytics'
+import { formatDashboardAmount } from '../utils/formatDashboardAmount'
 import DashboardDailyChart from './DashboardDailyChart.vue'
+import MonthlyReportPanel from './MonthlyReportPanel.vue'
 
 const auth = useAuthStore()
 const canViewAnalytics = computed(() => auth.hasPermission('analytics.view'))
 const selectedTab = ref('orders')
 const activeTab = computed(() =>
-  selectedTab.value === 'paid-sales' ? 'paid-sales' : 'orders',
+  selectedTab.value === 'monthly-report' || selectedTab.value === 'paid-sales'
+    ? selectedTab.value
+    : 'orders',
 )
-const { dashboard, error, loading, period, refresh } = useDashboardAnalytics(
-  () => canViewAnalytics.value,
-  () => activeTab.value,
-)
+const { dashboard, error, loading, month, period, refresh } =
+  useDashboardAnalytics(
+    () => canViewAnalytics.value,
+    () => activeTab.value,
+  )
 const tabsId = useId()
 const periodId = useId()
 
-const tabs = [
+const periodTabs = [
   {
     value: 'orders',
     label: 'Статистика заказов',
@@ -44,6 +48,10 @@ const tabs = [
     emptyLabel: 'За этот период оплаченных заказов нет.',
     chartTitle: 'Сумма оплат по дням',
   },
+] as const
+const tabs = [
+  ...periodTabs,
+  { value: 'monthly-report', label: 'Ежемесячные отчёты' } as const,
 ]
 const periods = [
   { value: 'day', label: 'Сегодня' },
@@ -62,13 +70,9 @@ const dates = new Intl.DateTimeFormat('ru-RU', {
   timeZone: 'UTC',
 })
 
-function salesAmount(amount: string): string {
-  return formatMoney(amount).replace(/[\u00a0\u202f](?=\d)/g, ' ')
-}
-
 const analytics = computed(() => {
   const result = dashboard.value
-  if (!result) return null
+  if (!result || result.tab === 'monthly-report') return null
 
   const dateRange = dates.formatRange(
     new Date(result.data.start_date),
@@ -76,7 +80,7 @@ const analytics = computed(() => {
   )
   if (result.tab === 'paid-sales') {
     const { totals, days } = result.data
-    const amount = salesAmount(totals.paid_amount)
+    const amount = formatDashboardAmount(totals.paid_amount)
     return {
       dateRange,
       metrics: [
@@ -86,7 +90,7 @@ const analytics = computed(() => {
       days: days.map((day) => ({
         date: day.date,
         value: Number(day.paid_amount),
-        label: salesAmount(day.paid_amount),
+        label: formatDashboardAmount(day.paid_amount),
       })),
       empty: totals.paid_orders === 0,
       announcement: `Статистика обновлена. Сумма оплат — ${amount}.`,
@@ -109,6 +113,10 @@ const analytics = computed(() => {
     announcement: `Статистика обновлена. Всего заказов — ${counts.format(totals.total)}.`,
   }
 })
+
+const monthlyReport = computed(() =>
+  dashboard.value?.tab === 'monthly-report' ? dashboard.value.data : null,
+)
 
 function selectPeriod(value: string | number) {
   const selected = periods.find((option) => option.value === value)
@@ -157,64 +165,74 @@ function retry() {
         tabindex="0"
       >
         <template v-if="activeTab === tab.value">
-          <div
-            class="flex flex-col items-start gap-3 sm:flex-row sm:items-center"
-          >
-            <p
-              v-if="analytics"
-              class="order-2 text-sm text-gray-500 sm:order-none"
-            >
-              {{ tab.dateLabel }} · {{ analytics.dateRange }} (мск)
-            </p>
-            <UiSegmentedControl
-              class="ml-auto"
-              :model-value="period"
-              :options="periods"
-              :id-prefix="`${periodId}-${tab.value}`"
-              label="Период статистики"
-              name="dashboard-period"
-              hide-label
-              fit-content
-              @update:model-value="selectPeriod"
-            />
-          </div>
-
-          <p class="sr-only" role="status">
-            {{ analytics && !analytics.empty ? analytics.announcement : '' }}
-          </p>
-          <UiLoadingState v-if="loading" :label="tab.loadingLabel" />
-          <div v-else-if="error" class="space-y-3">
-            <UiAlert>{{ error }}</UiAlert>
-            <UiButton variant="secondary" @click="retry">
-              Повторить загрузку
-            </UiButton>
-          </div>
-          <template v-else-if="analytics">
+          <MonthlyReportPanel
+            v-if="tab.value === 'monthly-report'"
+            v-model="month"
+            :report="monthlyReport"
+            :loading="loading"
+            :error="error"
+            @refresh="refresh"
+          />
+          <template v-else>
             <div
-              class="grid gap-3"
-              :class="
-                activeTab === 'orders'
-                  ? 'grid-cols-2 lg:grid-cols-4'
-                  : 'sm:grid-cols-2'
-              "
+              class="flex flex-col items-start gap-3 sm:flex-row sm:items-center"
             >
-              <UiCard v-for="metric in analytics.metrics" :key="metric.label">
-                <h2 class="wrap-anywhere text-sm font-semibold text-gray-500">
-                  {{ metric.label }}
-                </h2>
-                <p
-                  class="mt-2 wrap-anywhere text-2xl font-bold tabular-nums text-gray-500 sm:text-3xl"
-                >
-                  {{ metric.value }}
-                </p>
-              </UiCard>
+              <p
+                v-if="analytics"
+                class="order-2 text-sm text-gray-500 sm:order-none"
+              >
+                {{ tab.dateLabel }} · {{ analytics.dateRange }} (мск)
+              </p>
+              <UiSegmentedControl
+                class="ml-auto"
+                :model-value="period"
+                :options="periods"
+                :id-prefix="`${periodId}-${tab.value}`"
+                label="Период статистики"
+                name="dashboard-period"
+                hide-label
+                fit-content
+                @update:model-value="selectPeriod"
+              />
             </div>
-            <UiEmptyState v-if="analytics.empty" :label="tab.emptyLabel" />
-            <DashboardDailyChart
-              v-else
-              :title="tab.chartTitle"
-              :days="analytics.days"
-            />
+
+            <p class="sr-only" role="status">
+              {{ analytics && !analytics.empty ? analytics.announcement : '' }}
+            </p>
+            <UiLoadingState v-if="loading" :label="tab.loadingLabel" />
+            <div v-else-if="error" class="space-y-3">
+              <UiAlert>{{ error }}</UiAlert>
+              <UiButton variant="secondary" @click="retry">
+                Повторить загрузку
+              </UiButton>
+            </div>
+            <template v-else-if="analytics">
+              <div
+                class="grid gap-3"
+                :class="
+                  activeTab === 'orders'
+                    ? 'grid-cols-2 lg:grid-cols-4'
+                    : 'sm:grid-cols-2'
+                "
+              >
+                <UiCard v-for="metric in analytics.metrics" :key="metric.label">
+                  <h2 class="wrap-anywhere text-sm font-semibold text-gray-500">
+                    {{ metric.label }}
+                  </h2>
+                  <p
+                    class="mt-2 wrap-anywhere text-2xl font-bold tabular-nums text-gray-500 sm:text-3xl"
+                  >
+                    {{ metric.value }}
+                  </p>
+                </UiCard>
+              </div>
+              <UiEmptyState v-if="analytics.empty" :label="tab.emptyLabel" />
+              <DashboardDailyChart
+                v-else
+                :title="tab.chartTitle"
+                :days="analytics.days"
+              />
+            </template>
           </template>
         </template>
       </section>

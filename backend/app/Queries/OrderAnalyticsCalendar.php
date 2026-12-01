@@ -7,6 +7,7 @@ use App\Models\Order;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
+use InvalidArgumentException;
 
 final class OrderAnalyticsCalendar
 {
@@ -17,7 +18,6 @@ final class OrderAnalyticsCalendar
      * @param  non-empty-list<CarbonImmutable>  $dayEnds
      */
     private function __construct(
-        private readonly OrderAnalyticsPeriod $period,
         public readonly array $dates,
         private readonly CarbonImmutable $start,
         private readonly array $dayEnds,
@@ -32,23 +32,37 @@ final class OrderAnalyticsCalendar
             OrderAnalyticsPeriod::Month => $today->startOfMonth(),
         };
 
+        return self::forDates($start, $today);
+    }
+
+    public static function forMonth(string $month): self
+    {
+        $start = CarbonImmutable::createFromFormat('!Y-m', $month, self::TIMEZONE);
+        if ($start === null) {
+            throw new InvalidArgumentException('Invalid analytics month.');
+        }
+
+        return self::forDates($start, $start->lastOfMonth());
+    }
+
+    private static function forDates(CarbonImmutable $start, CarbonImmutable $end): self
+    {
         $dates = [];
         $dayEnds = [];
         $day = $start;
         do {
             $dates[] = $day->toDateString();
-            $day = $day->addDay();
+            $day = $day->addDay()->startOfDay();
             $dayEnds[] = $day->utc();
-        } while ($day <= $today);
+        } while ($day <= $end);
 
-        return new self($period, $dates, $start->utc(), $dayEnds);
+        return new self($dates, $start->utc(), $dayEnds);
     }
 
-    /** @return array{period: string, timezone: string, start_date: string, end_date: string} */
+    /** @return array{timezone: string, start_date: string, end_date: string} */
     public function metadata(): array
     {
         return [
-            'period' => $this->period->value,
             'timezone' => self::TIMEZONE,
             'start_date' => $this->dates[0],
             'end_date' => $this->dates[array_key_last($this->dates)],

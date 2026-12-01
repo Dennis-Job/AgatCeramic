@@ -1,18 +1,26 @@
 import { apiData } from '../../../services/api'
 import type {
   DashboardData,
-  DashboardPeriod,
-  DashboardTab,
+  DashboardQuery,
+  MonthlyReport,
   OrderDashboard,
   PaidSalesDashboard,
 } from '../types/dashboardAnalytics'
 
 export async function getDashboardAnalytics(
-  tab: DashboardTab,
-  period: DashboardPeriod,
+  query: DashboardQuery,
   signal: AbortSignal,
 ): Promise<DashboardData> {
-  const url = `/admin/analytics/${tab}?period=${period}`
+  const { tab } = query
+  if (tab === 'monthly-report') {
+    const data = await apiData<MonthlyReport>(
+      `/admin/analytics/monthly-report?month=${encodeURIComponent(query.month)}`,
+      { signal, errorMessage: 'Не удалось загрузить ежемесячный отчёт.' },
+    )
+    return { tab, data }
+  }
+
+  const url = `/admin/analytics/${tab}?period=${query.period}`
   if (tab === 'paid-sales') {
     const data = await apiData<PaidSalesDashboard>(url, {
       signal,

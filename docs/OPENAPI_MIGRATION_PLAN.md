@@ -1,5 +1,12 @@
 # OpenAPI migration plan — version history
 
+## v29.5 — Monthly analytics report
+
+Date 2026-12-01. TASK-112 adds `GET /admin/analytics/monthly-report?month=YYYY-MM`
+under `/api/v1`. The operation uses `analytics.view` and returns order and paid
+sales aggregates for the full selected Moscow calendar month. It reuses the
+order indexes from v29.3 and v29.4. Deploy the API before the Admin tab.
+
 ## v29.4 — Paid sales dashboard
 
 Date 2026-12-01. TASK-111 adds `GET /admin/analytics/paid-sales` under `/api/v1`.

@@ -17,8 +17,24 @@ class OrderAnalyticsQuery
     public function forPeriod(OrderAnalyticsPeriod $period): array
     {
         $calendar = OrderAnalyticsCalendar::forPeriod($period);
-        $days = array_map(fn (string $date): array => ['date' => $date, ...self::ZERO_COUNTS], $calendar->dates);
+        $summary = $this->forCalendar($calendar);
 
+        return [
+            'period' => $period->value,
+            ...$calendar->metadata(),
+            'totals' => $summary['totals'],
+            'days' => array_map(
+                static fn (string $date, array $counts): array => ['date' => $date, ...$counts],
+                $calendar->dates,
+                $summary['days'],
+            ),
+        ];
+    }
+
+    /** @return array{totals: OrderCounts, days: non-empty-list<OrderCounts>} */
+    public function forCalendar(OrderAnalyticsCalendar $calendar): array
+    {
+        $days = array_fill(0, count($calendar->dates), self::ZERO_COUNTS);
         $totals = self::ZERO_COUNTS;
         foreach ($this->countsByDay($calendar) as $group) {
             $counts = [
@@ -27,15 +43,13 @@ class OrderAnalyticsQuery
                 'completed' => (int) $group->completed,
                 'cancelled' => (int) $group->cancelled,
             ];
-            $index = (int) $group->day_index;
-            $days[$index] = ['date' => $days[$index]['date'], ...$counts];
+            $days[(int) $group->day_index] = $counts;
             foreach ($counts as $metric => $count) {
                 $totals[$metric] += $count;
             }
         }
 
         return [
-            ...$calendar->metadata(),
             'totals' => $totals,
             'days' => $days,
         ];
