@@ -273,6 +273,9 @@ Rollback миграции нумерации разрешён только до 
 Queued job читает уже сохранённые immutable `order_items` snapshots после commit
 и не меняет заказ.
 
+Индекс `orders(created_at)` поддерживает выборку дашборда по диапазону дат
+создания для всех статусов. Границы периода передаются в UTC.
+
 Lifecycle direct PII, order number, payment reference, comments, history и коммерческого остатка
 определён в [`PERSONAL_DATA_LIFECYCLE.md`](PERSONAL_DATA_LIFECYCLE.md). `TASK-A044` добавляет
 `anonymized_at` и `commercial_retention_until`; поля direct PII становятся nullable, потому что

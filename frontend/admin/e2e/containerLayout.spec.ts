@@ -109,16 +109,15 @@ for (const path of routes) {
         )
       }
       if (path === '/') {
-        const recentOrders = page.getByRole('region', {
-          name: 'Последние заказы',
+        const orderChart = page.getByRole('region', {
+          name: 'Заказы по дням',
           exact: true,
         })
-        const embedded = await recentOrders.boundingBox()
+        const embedded = await orderChart.boundingBox()
         expect(embedded!.x).toBeGreaterThanOrEqual(expectedLeft)
         expect(embedded!.x + embedded!.width).toBeLessThanOrEqual(
           expectedLeft + expectedWidth,
         )
-        await expect(recentOrders).not.toHaveClass(/ui-table-full-bleed/)
       }
       expect(
         await page.evaluate(

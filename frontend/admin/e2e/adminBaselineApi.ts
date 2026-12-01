@@ -1,4 +1,5 @@
 import { orderStatistics } from './orderStatisticsFixtures'
+import { orderDashboardFixture } from './orderDashboardFixtures'
 import type { Page } from './fixtures'
 import type { DeferredApiRequests } from './deferredApi'
 import { contactStatuses } from './contactStatusFixtures'
@@ -16,6 +17,7 @@ const permissions = [
   'permissions.view',
   'audit-log.view',
   'orders.view',
+  'analytics.view',
   'orders.manage',
   'payments.manage',
   'contacts.view',
@@ -197,6 +199,14 @@ export async function mockAdminBaseline(
       completed_at: null,
       created_at: timestamp,
     }
+    if (path === '/admin/analytics/orders')
+      return route.fulfill({
+        json: {
+          data: orderDashboardFixture(
+            url.searchParams.get('period') ?? 'month',
+          ),
+        },
+      })
     if (path === '/admin/order-statistics')
       return route.fulfill({
         json: {

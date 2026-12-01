@@ -1,5 +1,15 @@
 # OpenAPI migration plan — version history
 
+## v29.3 — Order dashboard
+
+Date 2026-12-01. TASK-110 adds `GET /admin/analytics/orders` under `/api/v1`.
+The new operation uses the existing `analytics.view` permission and returns
+aggregate order counts for the current Moscow day, week or month through today.
+Existing order endpoints retain their contract.
+
+Apply `2026_12_01_000001_add_created_at_index_to_orders_table` before releasing
+the API, then deploy Admin. Rolling back the index preserves all order data.
+
 ## v29.2 — SEO AI drafts
 
 Date 2026-12-01. TASK-106 adds two Admin operations under `/api/v1` for

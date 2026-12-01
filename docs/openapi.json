@@ -2,7 +2,7 @@
     "openapi": "3.1.1",
     "info": {
         "title": "AgatCeramic API",
-        "version": "v29.2",
+        "version": "v29.3",
         "description": "Р С™Р С•Р Р…РЎвЂљРЎР‚Р В°Р С”РЎвЂљ Р С—РЎС“Р В±Р В»Р С‘РЎвЂЎР Р…Р С•Р С–Р С• Р С‘ Р В°Р Т‘Р СР С‘Р Р…Р С‘РЎРѓРЎвЂљРЎР‚Р В°РЎвЂљР С‘Р Р†Р Р…Р С•Р С–Р С• API AgatCeramic. Р вЂ™ РЎРѓР С—Р ВµРЎвЂ Р С‘РЎвЂћР С‘Р С”Р В°РЎвЂ Р С‘РЎР‹ Р Р†Р С”Р В»РЎР‹РЎвЂЎР В°РЎР‹РЎвЂљРЎРѓРЎРЏ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎР‚Р ВµР В°Р В»Р С‘Р В·Р С•Р Р†Р В°Р Р…Р Р…РЎвЂ№Р Вµ Р СР В°РЎР‚РЎв‚¬РЎР‚РЎС“РЎвЂљРЎвЂ№."
     },
     "servers": [
@@ -3595,6 +3595,21 @@
                     "200": {"description": "Global current order queue counts", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OrderStatusCountsResponse"}, "example": {"data": {"new": 0, "working": 0, "shipped": 0}}}}},
                     "401": {"$ref": "#/components/responses/Unauthenticated"},
                     "403": {"$ref": "#/components/responses/Forbidden"}
+                }
+            }
+        },
+        "/admin/analytics/orders": {
+            "get": {
+                "operationId": "getOrderAnalytics",
+                "summary": "Read order counts by day, week or month",
+                "description": "Requires analytics.view. Counts orders by created_at and their current status, using Europe/Moscow calendar dates through today. A week starts on Monday. All statuses contribute to total. Only exact new, completed and cancelled statuses contribute to those named counts. Returns aggregates only.",
+                "security": [{"sanctumSession": []}],
+                "parameters": [{"name": "period", "in": "query", "description": "Current day, week or month through today.", "schema": {"type": "string", "enum": ["day", "week", "month"], "default": "month"}}],
+                "responses": {
+                    "200": {"description": "Order counts for the selected period and each of its days", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OrderAnalyticsResponse"}}}},
+                    "401": {"$ref": "#/components/responses/Unauthenticated"},
+                    "403": {"$ref": "#/components/responses/Forbidden"},
+                    "422": {"$ref": "#/components/responses/ValidationFailed"}
                 }
             }
         },
@@ -10594,6 +10609,49 @@
                         },
                         "additionalProperties": false
                     }
+                },
+                "additionalProperties": false
+            },
+            "OrderAnalyticsResponse": {
+                "type": "object",
+                "required": ["data"],
+                "properties": {
+                    "data": {
+                        "type": "object",
+                        "required": ["period", "timezone", "start_date", "end_date", "totals", "days"],
+                        "properties": {
+                            "period": {"type": "string", "enum": ["day", "week", "month"]},
+                            "timezone": {"type": "string", "enum": ["Europe/Moscow"]},
+                            "start_date": {"type": "string", "format": "date", "description": "First included calendar date."},
+                            "end_date": {"type": "string", "format": "date", "description": "Last included calendar date."},
+                            "totals": {"$ref": "#/components/schemas/OrderAnalyticsTotals"},
+                            "days": {"type": "array", "minItems": 1, "maxItems": 31, "description": "All included dates in ascending order, with zeros for dates without orders.", "items": {"$ref": "#/components/schemas/OrderAnalyticsDay"}}
+                        },
+                        "additionalProperties": false
+                    }
+                },
+                "additionalProperties": false
+            },
+            "OrderAnalyticsTotals": {
+                "type": "object",
+                "required": ["total", "new", "completed", "cancelled"],
+                "properties": {
+                    "total": {"type": "integer", "minimum": 0},
+                    "new": {"type": "integer", "minimum": 0},
+                    "completed": {"type": "integer", "minimum": 0},
+                    "cancelled": {"type": "integer", "minimum": 0}
+                },
+                "additionalProperties": false
+            },
+            "OrderAnalyticsDay": {
+                "type": "object",
+                "required": ["date", "total", "new", "completed", "cancelled"],
+                "properties": {
+                    "date": {"type": "string", "format": "date"},
+                    "total": {"type": "integer", "minimum": 0},
+                    "new": {"type": "integer", "minimum": 0},
+                    "completed": {"type": "integer", "minimum": 0},
+                    "cancelled": {"type": "integer", "minimum": 0}
                 },
                 "additionalProperties": false
             },

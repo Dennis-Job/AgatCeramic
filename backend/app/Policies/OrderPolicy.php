@@ -17,6 +17,11 @@ class OrderPolicy extends AuthorizesPermissions
         return $this->viewAny($user);
     }
 
+    public function viewAnalytics(User $user): bool
+    {
+        return $this->allows($user, 'analytics.view');
+    }
+
     public function update(User $user, Order $order): bool
     {
         return $this->allows($user, 'orders.manage');
