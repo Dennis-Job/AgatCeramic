@@ -1,5 +1,5 @@
 import { categoryPath } from '#shared/utils/pageUrls'
-import { schemaContext } from '~/utils/catalogStructuredData'
+import { schemaContext } from '~/utils/structuredData'
 import { productUnitLabel } from '~/utils/productUnits'
 import type { ProductDetail } from '../types/product'
 

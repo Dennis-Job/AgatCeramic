@@ -4,6 +4,11 @@ import ContentPageBody from './ContentPageBody.vue'
 import PageState from '~/components/shared/PageState.vue'
 import PageIntro from '~/components/shared/PageIntro.vue'
 import { contentPagePath, siteOrigin } from '#shared/utils/pageUrls'
+import {
+  canPublishStructuredData,
+  jsonLdScript,
+  schemaContext,
+} from '~/utils/structuredData'
 
 const props = defineProps<{
   slug: string
@@ -23,7 +28,6 @@ const redirected =
 if (event && error.value && !redirected)
   setResponseStatus(event, missing.value ? 404 : 503)
 
-const route = useRoute()
 const origin = siteOrigin(
   useRuntimeConfig().public.siteUrl || useRequestURL().origin,
 )
@@ -32,6 +36,11 @@ const canonical = computed(() =>
   content.value && !error.value ? pageUrl : undefined,
 )
 const seo = computed(() => content.value?.seo)
+const robots = computed(() =>
+  error.value || content.value?.isIndexable === false
+    ? 'noindex,follow'
+    : 'index,follow',
+)
 useSeoMeta({
   title: () => seo.value?.title || `${props.fallbackTitle} — AgatCeramic`,
   description: () => seo.value?.description || undefined,
@@ -44,41 +53,30 @@ useSeoMeta({
       : undefined,
   ogUrl: canonical,
   ogType: 'website',
-  robots: () =>
-    error.value ||
-    content.value?.isIndexable === false ||
-    (props.slug === 'catalog' &&
-      ((route.query.page && route.query.page !== '1') ||
-        route.query.category ||
-        route.query.brand ||
-        route.query.collection))
-      ? 'noindex,follow'
-      : 'index,follow',
+  robots,
 })
 useHead(() => ({
   link: canonical.value ? [{ rel: 'canonical', href: canonical.value }] : [],
-  script: content.value
-    ? [
-        {
-          type: 'application/ld+json',
-          innerHTML: JSON.stringify({
-            '@context': 'https://schema.org',
+  script:
+    status.value === 'success' &&
+    content.value &&
+    canPublishStructuredData(pageUrl, canonical.value, robots.value)
+      ? [
+          jsonLdScript({
+            '@context': schemaContext,
             '@type':
               props.slug === 'contacts'
                 ? 'ContactPage'
                 : props.slug === 'about'
                   ? 'AboutPage'
-                  : props.slug === 'catalog'
-                    ? 'CollectionPage'
-                    : 'WebPage',
+                  : 'WebPage',
             name: content.value.title,
-            description: seo.value?.description || '',
+            description: seo.value?.description || undefined,
             url: pageUrl,
             inLanguage: 'ru-RU',
-          }).replace(/</g, '\\u003c'),
-        },
-      ]
-    : [],
+          }),
+        ]
+      : [],
 }))
 </script>
 

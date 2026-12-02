@@ -2,6 +2,18 @@ import { expect, test } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 
 const api = 'http://127.0.0.1:8015'
+const site = 'https://agatceramic.example'
+
+function structuredData(html: string): unknown[] {
+  const head = html.split('</head>')[0]!
+  return Array.from(
+    head.matchAll(
+      /<script\b[^>]*\btype="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g,
+    ),
+    ([, json]) => JSON.parse(json!),
+  ).flat()
+}
+
 test.beforeEach(async ({ request }) => {
   await request.get(`${api}/__scenario?name=default`)
 })
@@ -24,15 +36,103 @@ test('published flags control SSR robots on home, static and generic content rou
       expect(html).toContain(
         `property="og:url" content="https://agatceramic.example${route}"`,
       )
+      if (scenario === 'noindex') expect(structuredData(html)).toEqual([])
       if (route === '/delivery') {
         expect(html).toContain('<title>Доставка — AgatCeramic</title>')
-        expect(html).toContain('"@type":"WebPage"')
       }
     }
   }
   await request.get(`${api}/__scenario?name=default`)
   const paginated = await (await request.get('/catalog?page=2')).text()
   expect(paginated).toContain('name="robots" content="noindex,follow"')
+  expect(structuredData(paginated)).toEqual([])
+})
+
+test('homepage describes the website and its publisher using the published header logo', async ({
+  request,
+}) => {
+  await request.get(`${api}/__scenario?name=structured-data-logo`)
+  const response = await request.get('/?utm_source=ad')
+  expect(response.status()).toBe(200)
+  expect(structuredData(await response.text())).toMatchObject([
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      '@id': `${site}/#website`,
+      name: 'AgatCeramic',
+      url: `${site}/`,
+      publisher: { '@id': `${site}/#organization` },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Organization',
+      '@id': `${site}/#organization`,
+      name: 'AgatCeramic',
+      url: `${site}/`,
+      logo: `${site}/images/home/category-tile.webp`,
+    },
+  ])
+
+  for (const scenario of [
+    'default',
+    'appearance-error',
+    'structured-data-invalid-logo',
+  ]) {
+    await request.get(`${api}/__scenario?name=${scenario}`)
+    const response = await request.get('/')
+    expect(response.status(), scenario).toBe(200)
+    const [, organization] = structuredData(await response.text())
+    expect(organization, scenario).toMatchObject({ '@type': 'Organization' })
+    expect(organization, scenario).not.toHaveProperty('logo')
+  }
+})
+
+test('indexable CMS pages describe their own type and canonical URL', async ({
+  request,
+}) => {
+  for (const [path, type, name] of [
+    ['/about', 'AboutPage', 'О нас'],
+    ['/contacts', 'ContactPage', 'Контакты'],
+    ['/delivery', 'WebPage', 'Доставка'],
+  ]) {
+    const response = await request.get(`${path}?utm_source=ad`)
+    expect(response.status()).toBe(200)
+    expect(structuredData(await response.text())).toMatchObject([
+      {
+        '@context': 'https://schema.org',
+        '@type': type,
+        name,
+        url: `${site}${path}`,
+      },
+    ])
+  }
+})
+
+test('client navigation replaces JSON-LD with the current page data', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const scripts = page.locator('head script[type="application/ld+json"]')
+  const pageTypes = () =>
+    scripts.evaluateAll((elements) =>
+      elements.map((script) =>
+        [JSON.parse(script.textContent!)].flat().map((node) => node['@type']),
+      ),
+    )
+  await expect.poll(pageTypes).toEqual([['WebSite', 'Organization']])
+  const timeOrigin = await page.evaluate(() => performance.timeOrigin)
+
+  await page.getByRole('link', { name: 'О нас', exact: true }).first().click()
+  await expect(page).toHaveURL(/\/about$/)
+  await expect.poll(pageTypes).toEqual([['AboutPage']])
+
+  await page
+    .getByRole('link', { name: 'AgatCeramic — на главную' })
+    .first()
+    .click()
+  await expect(page).toHaveURL(/\/$/)
+  await expect.poll(pageTypes).toEqual([['WebSite', 'Organization']])
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin)
 })
 
 test('home alias redirects and unpublished or failed generic routes fail safely', async ({
@@ -41,7 +141,9 @@ test('home alias redirects and unpublished or failed generic routes fail safely'
   const home = await request.get('/home', { maxRedirects: 0 })
   expect(home.status()).toBe(301)
   expect(home.headers().location).toBe('/')
-  expect((await request.get('/draft-only')).status()).toBe(404)
+  const draft = await request.get('/draft-only')
+  expect(draft.status()).toBe(404)
+  expect(structuredData(await draft.text())).toEqual([])
   for (const scenario of ['missing', 'error']) {
     await request.get(`${api}/__scenario?name=${scenario}`)
     for (const route of ['/', '/delivery']) {
@@ -54,10 +156,13 @@ test('home alias redirects and unpublished or failed generic routes fail safely'
       expect(
         head.match(/<link rel="canonical"|<meta property="og:url"/g),
       ).toBeNull()
+      expect(structuredData(head)).toEqual([])
     }
   }
   const preview = await request.get('/preview/about')
-  expect(await preview.text()).not.toContain('Сохранённый текст черновика')
+  const previewHtml = await preview.text()
+  expect(previewHtml).not.toContain('Сохранённый текст черновика')
+  expect(structuredData(previewHtml)).toEqual([])
   expect(preview.headers()['x-robots-tag']).toContain('noindex')
 })
 

@@ -77,13 +77,23 @@ For an existing local Laravel installation, include `http://localhost:3000` and
 the backend process. The updated `backend/.env.example` contains both origins.
 If Laravel is unavailable, the homepage shows a visible retryable error instead of stale content.
 
-## Catalog structured data
+## Storefront structured data
 
-Nuxt emits Schema.org JSON-LD in the SSR head of successful, indexable catalog pages
-whose canonical points to themselves. Tracking parameters that leave the listing
-unchanged use the clean page URL. Filtered, sorted and paginated variants with
-`noindex`, alternate canonical sources, errors and draft previews omit catalog JSON-LD.
-`index,nofollow` still allows it.
+Nuxt emits Schema.org JSON-LD in the SSR head of successful, indexable home, CMS and
+catalog pages with a self-referencing canonical. Tracking parameters keep the clean
+page URL in JSON-LD. Pages with `noindex`, alternate canonicals, 404/503 responses and
+draft previews omit markup. `index,nofollow` allows it.
+
+- The homepage emits `WebSite` linked to its publisher, `Organization`. The organization
+  uses the published header logo when it has a valid URL. The homepage reuses the site's
+  appearance data from the default layout.
+- Published CMS pages emit `AboutPage` for `/about`, `ContactPage` for `/contacts`,
+  and `WebPage` for other informational routes.
+
+`e2e/page-indexing.spec.ts` checks SSR JSON-LD, the publication and indexing rules,
+and the script replacement during client-side navigation.
+
+### Catalog structured data
 
 - Product detail pages emit `Product` with photos from the gallery, an optional brand,
   and `BreadcrumbList` matching the visible links. A product with a published price has

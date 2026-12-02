@@ -1,5 +1,32 @@
 # DONE
 
+2026-12-02 — Phase 10, TASK-127. Индексируемая главная публикует в SSR `WebSite`
+и `Organization` с логотипом из общего оформления при наличии корректного URL.
+Информационные CMS-страницы публикуют `AboutPage`, `ContactPage` или `WebPage`.
+Главная, CMS и каталог используют общие правила успешной загрузки, собственного
+canonical, robots и безопасной сериализации JSON-LD.
+
+Прошли сборка Nuxt, типизация, Prettier, 19 целевых Client E2E, независимое ревью
+и HTTP-проверка SSR с локальным Laravel. В полном прогоне прошли 275 из 276
+сценариев. Проверка цвета кнопки корзины при наведении прошла в трёх отдельных
+повторах после одного сбоя в полном прогоне.
+[Контракт витрины](../frontend/client/README.md#storefront-structured-data).
+
+<details>
+<summary>Изменённые файлы TASK-127</summary>
+
+- **Client.** `app/pages/index.vue`, `app/pages/products/[slug].vue`,
+  `app/features/content/components/ContentPageView.vue`,
+  `app/features/catalog/components/CatalogPageBody.vue`,
+  `app/features/product/utils/productStructuredData.ts`. Общий helper перенесён
+  из `app/utils/catalogStructuredData.ts` в `app/utils/structuredData.ts`.
+- **Проверки.** `frontend/client/e2e/page-indexing.spec.ts`,
+  `frontend/client/e2e/mock-api.mjs`.
+- **Документация и статус.** `frontend/client/README.md`, `docs/REQUIREMENTS.md`,
+  `docs/CURRENT_STATE.md`, `tasks/TODO.md`, `tasks/DONE.md`.
+
+</details>
+
 2026-12-02 — Phase 10, TASK-126. `/sitemap.xml` включает базовый `/catalog`
 даже без опубликованной CMS-страницы. Опубликованная настройка `is_indexable: false`
 исключает каталог из sitemap. Главная, CMS-страницы и юридические документы

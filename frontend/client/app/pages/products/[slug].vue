@@ -4,10 +4,7 @@ import ProductDetailView from '~/features/product/components/ProductDetail.vue'
 import PageState from '~/components/shared/PageState.vue'
 import { fetchProduct, productPath } from '~/features/product/services/products'
 import { productStructuredData } from '~/features/product/utils/productStructuredData'
-import {
-  canPublishCatalogStructuredData,
-  catalogJsonLdScript,
-} from '~/utils/catalogStructuredData'
+import { canPublishStructuredData, jsonLdScript } from '~/utils/structuredData'
 import { siteOrigin } from '#shared/utils/pageUrls'
 const route = useRoute()
 const slug = computed(() => String(route.params.slug || ''))
@@ -81,13 +78,9 @@ useHead(() => ({
   script:
     product.value &&
     status.value === 'success' &&
-    canPublishCatalogStructuredData(
-      pageUrl.value,
-      canonical.value,
-      robots.value,
-    )
+    canPublishStructuredData(pageUrl.value, canonical.value, robots.value)
       ? [
-          catalogJsonLdScript(
+          jsonLdScript(
             productStructuredData(product.value, pageUrl.value, origin),
           ),
         ]

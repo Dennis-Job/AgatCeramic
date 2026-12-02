@@ -28,10 +28,10 @@ import type { PublicBrand } from '~/features/brands/types/brand'
 import { brandPath } from '~/features/brands/services/brands'
 import { productPath } from '~/features/product/services/products'
 import {
-  canPublishCatalogStructuredData,
-  catalogJsonLdScript,
+  canPublishStructuredData,
+  jsonLdScript,
   schemaContext,
-} from '~/utils/catalogStructuredData'
+} from '~/utils/structuredData'
 
 const props = defineProps<{
   content?: ContentPage | null
@@ -350,11 +350,7 @@ if (!props.preview) {
     if (
       status.value !== 'success' ||
       !responseCatalog.value ||
-      !canPublishCatalogStructuredData(
-        pageUrl.value,
-        canonical.value,
-        robots.value,
-      )
+      !canPublishStructuredData(pageUrl.value, canonical.value, robots.value)
     )
       return []
 
@@ -366,7 +362,7 @@ if (!props.preview) {
     }))
     const brand = props.brand
     return [
-      catalogJsonLdScript({
+      jsonLdScript({
         '@context': schemaContext,
         '@type': 'CollectionPage',
         name:

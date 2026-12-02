@@ -633,6 +633,12 @@ createServer(async (request, response) => {
           topbar_right: 'Общее оформление сайта',
           ...menuNote(),
           navigation,
+          ...(scenario === 'structured-data-logo'
+            ? { logo_url: '/images/home/category-tile.webp' }
+            : {}),
+          ...(scenario === 'structured-data-invalid-logo'
+            ? { logo_url: 'https://' }
+            : {}),
         },
         footer: scenarioFooter(),
         ...(scenario === 'standalone-filter-appearance'

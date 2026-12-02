@@ -6,7 +6,6 @@ canonical documentation и audit reports.
 
 ## Phase 10 — Client
 
-- [ ] TASK-127 Структурированные данные
 - [ ] TASK-128 Оптимизация производительности
 
 ## Phase 11 — Production
