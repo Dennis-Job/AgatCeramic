@@ -25,10 +25,13 @@ const {
 const event = useRequestEvent()
 if (event && error.value)
   setResponseStatus(event, error.value.statusCode === 404 ? 404 : 503)
-const canonical = new URL(
+const pageUrl = new URL(
   props.path,
   siteOrigin(useRuntimeConfig().public.siteUrl || useRequestURL().origin),
 ).toString()
+const canonical = computed(() =>
+  document.value && !error.value ? pageUrl : undefined,
+)
 const description = `${props.title} — документы интернет-магазина AgatCeramic.`
 useSeoMeta({
   title: `${props.title} — AgatCeramic`,
@@ -39,7 +42,9 @@ useSeoMeta({
   ogUrl: canonical,
   robots: () => (error.value ? 'noindex, follow' : 'index, follow'),
 })
-useHead({ link: [{ rel: 'canonical', href: canonical }] })
+useHead(() => ({
+  link: canonical.value ? [{ rel: 'canonical', href: canonical.value }] : [],
+}))
 </script>
 
 <template>

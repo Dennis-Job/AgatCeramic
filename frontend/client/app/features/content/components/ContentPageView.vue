@@ -27,7 +27,10 @@ const route = useRoute()
 const origin = siteOrigin(
   useRuntimeConfig().public.siteUrl || useRequestURL().origin,
 )
-const canonical = new URL(contentPagePath(props.slug)!, origin).toString()
+const pageUrl = new URL(contentPagePath(props.slug)!, origin).toString()
+const canonical = computed(() =>
+  content.value && !error.value ? pageUrl : undefined,
+)
 const seo = computed(() => content.value?.seo)
 useSeoMeta({
   title: () => seo.value?.title || `${props.fallbackTitle} — AgatCeramic`,
@@ -37,7 +40,7 @@ useSeoMeta({
     seo.value?.ogDescription || seo.value?.description || undefined,
   ogImage: () =>
     seo.value?.ogImage
-      ? new URL(seo.value.ogImage, canonical).toString()
+      ? new URL(seo.value.ogImage, pageUrl).toString()
       : undefined,
   ogUrl: canonical,
   ogType: 'website',
@@ -53,7 +56,7 @@ useSeoMeta({
       : 'index,follow',
 })
 useHead(() => ({
-  link: [{ rel: 'canonical', href: canonical }],
+  link: canonical.value ? [{ rel: 'canonical', href: canonical.value }] : [],
   script: content.value
     ? [
         {
@@ -70,7 +73,7 @@ useHead(() => ({
                     : 'WebPage',
             name: content.value.title,
             description: seo.value?.description || '',
-            url: canonical,
+            url: pageUrl,
             inLanguage: 'ru-RU',
           }).replace(/</g, '\\u003c'),
         },

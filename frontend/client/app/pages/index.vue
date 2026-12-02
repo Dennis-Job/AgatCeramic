@@ -13,6 +13,9 @@ const origin = siteOrigin(
   useRuntimeConfig().public.siteUrl || useRequestURL().origin,
 )
 const canonicalUrl = new URL('/', origin).toString()
+const canonical = computed(() =>
+  content.value && !error.value ? canonicalUrl : undefined,
+)
 const seo = computed(() => content.value?.seo)
 const imageUrl = computed(() => {
   const image = seo.value?.ogImage || content.value?.heroSlides[0]?.image
@@ -26,7 +29,7 @@ useSeoMeta({
   ogDescription: () =>
     seo.value?.ogDescription || seo.value?.description || undefined,
   ogImage: imageUrl,
-  ogUrl: canonicalUrl,
+  ogUrl: canonical,
   ogType: 'website',
   robots: () =>
     error.value
@@ -37,7 +40,7 @@ useSeoMeta({
 })
 
 useHead(() => ({
-  link: [{ rel: 'canonical', href: canonicalUrl }],
+  link: canonical.value ? [{ rel: 'canonical', href: canonical.value }] : [],
   script: [
     {
       type: 'application/ld+json',

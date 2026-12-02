@@ -72,6 +72,7 @@ export default defineEventHandler(async (event) => {
     )
     const base = config.apiBaseInternal || config.public.apiBase
     const entries = new Map<string, string>()
+    let hasPublishedCatalogSettings = false
     for (const resource of [
       'pages',
       'catalog',
@@ -107,6 +108,7 @@ export default defineEventHandler(async (event) => {
             resource === 'pages'
               ? contentPagePath(entry.slug)
               : catalogEntryPath(resource, entry)
+          if (path === '/catalog') hasPublishedCatalogSettings = true
           if (
             !path ||
             (resource === 'pages' &&
@@ -132,6 +134,11 @@ export default defineEventHandler(async (event) => {
           entries.set(url, `<url><loc>${escapeXml(url)}</loc>${lastmod}</url>`)
         }
       }
+    }
+    // The catalog has its own public route even when its CMS page is unpublished.
+    if (!hasPublishedCatalogSettings) {
+      const url = new URL('/catalog', origin).toString()
+      entries.set(url, `<url><loc>${escapeXml(url)}</loc></url>`)
     }
     setHeader(event, 'Content-Type', 'application/xml; charset=utf-8')
     return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[...entries.values()].join('')}</urlset>`

@@ -403,6 +403,7 @@ createServer(async (request, response) => {
   )?.[1]
   if (legalType) {
     if (scenario === 'legal-unavailable') return fail(404)
+    if (scenario === 'legal-error') return fail(503)
     return send({
       data: {
         type: legalType,
@@ -713,6 +714,14 @@ createServer(async (request, response) => {
             : [
                 { slug: 'legacy-page' },
                 { slug: 'published-address', is_indexable: true },
+                ...(['indexable', 'noindex'].includes(scenario)
+                  ? [
+                      {
+                        slug: 'catalog',
+                        is_indexable: scenario === 'indexable',
+                      },
+                    ]
+                  : []),
                 { slug: 'preview', is_indexable: true },
                 { slug: '//evil.example', is_indexable: true },
                 ...(scenario === 'sitemap-cms-route-collisions'
