@@ -47,8 +47,8 @@ test('reports separate creation and payment dates and can select a past month', 
   const orders = page.getByRole('tab', { name: 'Статистика заказов' })
   await expect(orders).toHaveAttribute('aria-selected', 'true')
   expect(months).toEqual([])
-  await orders.focus()
-  await orders.press('End')
+  const paidSales = page.getByRole('tab', { name: 'Оплаченные продажи' })
+  await paidSales.press('ArrowRight')
   await expect(monthlyTab).toBeFocused()
 
   const report = page.getByRole('tabpanel', { name: tabName })

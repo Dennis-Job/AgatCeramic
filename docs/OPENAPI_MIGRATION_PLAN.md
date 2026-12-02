@@ -1,5 +1,17 @@
 # OpenAPI migration plan — version history
 
+## v29.6 — Catalog sales report
+
+Date 2026-12-02. TASK-113 adds `GET /admin/analytics/catalog-sales` under
+`/api/v1`. It uses `analytics.view` and ranks categories, brands or products
+by the value of lines from fully paid orders in the selected Moscow month.
+
+Apply `2026_12_01_000003_add_catalog_snapshot_to_order_items_table` before
+releasing the API, then deploy Admin. New checkout lines capture catalog
+identifiers and names. Existing lines use the current catalog when available.
+Keep the columns during an application rollback to preserve captured attribution.
+Rolling back the migration drops the attribution snapshot and the order-item index.
+
 ## v29.5 — Monthly analytics report
 
 Date 2026-12-01. TASK-112 adds `GET /admin/analytics/monthly-report?month=YYYY-MM`

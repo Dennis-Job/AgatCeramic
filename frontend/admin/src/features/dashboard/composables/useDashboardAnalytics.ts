@@ -2,6 +2,8 @@ import { computed, onScopeDispose, ref, watch } from 'vue'
 import { currentMoscowMonth } from '../../../utils/month'
 import { getDashboardAnalytics } from '../services/dashboardAnalytics'
 import type {
+  CatalogSalesDimension,
+  CatalogSalesSelection,
   DashboardData,
   DashboardPeriod,
   DashboardQuery,
@@ -14,8 +16,36 @@ export function useDashboardAnalytics(
 ) {
   const period = ref<DashboardPeriod>('month')
   const month = ref(currentMoscowMonth())
+  const catalogSelection = ref<CatalogSalesSelection>({
+    month: month.value,
+    dimension: 'category',
+    page: 1,
+  })
+  const catalogMonth = computed({
+    get: () => catalogSelection.value.month,
+    set: (selectedMonth: string) => {
+      if (catalogSelection.value.month !== selectedMonth)
+        catalogSelection.value = {
+          ...catalogSelection.value,
+          month: selectedMonth,
+          page: 1,
+        }
+    },
+  })
+  const catalogDimension = computed({
+    get: () => catalogSelection.value.dimension,
+    set: (dimension: CatalogSalesDimension) => {
+      if (catalogSelection.value.dimension !== dimension)
+        catalogSelection.value = {
+          ...catalogSelection.value,
+          dimension,
+          page: 1,
+        }
+    },
+  })
   const query = computed<DashboardQuery>(() => {
     const tab = selectedTab()
+    if (tab === 'catalog-sales') return { tab, ...catalogSelection.value }
     return tab === 'monthly-report'
       ? { tab, month: month.value }
       : { tab, period: period.value }
@@ -24,6 +54,11 @@ export function useDashboardAnalytics(
   const loading = ref(false)
   const error = ref('')
   let activeRequest: AbortController | undefined
+
+  function selectCatalogPage(page: number) {
+    if (catalogSelection.value.page !== page)
+      catalogSelection.value = { ...catalogSelection.value, page }
+  }
 
   async function refresh() {
     activeRequest?.abort()
@@ -37,7 +72,16 @@ export function useDashboardAnalytics(
     activeRequest = request
     try {
       const result = await getDashboardAnalytics(query.value, request.signal)
-      if (!request.signal.aborted) dashboard.value = result
+      if (request.signal.aborted) return
+
+      if (result.tab === 'catalog-sales') {
+        const { current_page, last_page } = result.data.pagination
+        if (current_page > last_page) {
+          selectCatalogPage(last_page)
+          return
+        }
+      }
+      dashboard.value = result
     } catch (cause) {
       if (!request.signal.aborted)
         error.value =
@@ -58,5 +102,15 @@ export function useDashboardAnalytics(
   })
   onScopeDispose(() => activeRequest?.abort())
 
-  return { period, month, dashboard, loading, error, refresh }
+  return {
+    period,
+    month,
+    catalogMonth,
+    catalogDimension,
+    selectCatalogPage,
+    dashboard,
+    loading,
+    error,
+    refresh,
+  }
 }

@@ -12,6 +12,7 @@ import UiSegmentedControl from '../../../components/ui/UiSegmentedControl.vue'
 import UiTabs from '../../../components/ui/UiTabs.vue'
 import { useDashboardAnalytics } from '../composables/useDashboardAnalytics'
 import { formatDashboardAmount } from '../utils/formatDashboardAmount'
+import CatalogSalesPanel from './CatalogSalesPanel.vue'
 import DashboardDailyChart from './DashboardDailyChart.vue'
 import MonthlyReportPanel from './MonthlyReportPanel.vue'
 
@@ -19,15 +20,26 @@ const auth = useAuthStore()
 const canViewAnalytics = computed(() => auth.hasPermission('analytics.view'))
 const selectedTab = ref('orders')
 const activeTab = computed(() =>
-  selectedTab.value === 'monthly-report' || selectedTab.value === 'paid-sales'
+  selectedTab.value === 'monthly-report' ||
+  selectedTab.value === 'paid-sales' ||
+  selectedTab.value === 'catalog-sales'
     ? selectedTab.value
     : 'orders',
 )
-const { dashboard, error, loading, month, period, refresh } =
-  useDashboardAnalytics(
-    () => canViewAnalytics.value,
-    () => activeTab.value,
-  )
+const {
+  dashboard,
+  error,
+  loading,
+  month,
+  period,
+  catalogMonth,
+  catalogDimension,
+  selectCatalogPage,
+  refresh,
+} = useDashboardAnalytics(
+  () => canViewAnalytics.value,
+  () => activeTab.value,
+)
 const tabsId = useId()
 const periodId = useId()
 
@@ -52,6 +64,7 @@ const periodTabs = [
 const tabs = [
   ...periodTabs,
   { value: 'monthly-report', label: 'Ежемесячные отчёты' } as const,
+  { value: 'catalog-sales', label: 'Продажи по каталогу' } as const,
 ]
 const periods = [
   { value: 'day', label: 'Сегодня' },
@@ -72,7 +85,8 @@ const dates = new Intl.DateTimeFormat('ru-RU', {
 
 const analytics = computed(() => {
   const result = dashboard.value
-  if (!result || result.tab === 'monthly-report') return null
+  if (!result || (result.tab !== 'orders' && result.tab !== 'paid-sales'))
+    return null
 
   const dateRange = dates.formatRange(
     new Date(result.data.start_date),
@@ -116,6 +130,9 @@ const analytics = computed(() => {
 
 const monthlyReport = computed(() =>
   dashboard.value?.tab === 'monthly-report' ? dashboard.value.data : null,
+)
+const catalogSalesReport = computed(() =>
+  dashboard.value?.tab === 'catalog-sales' ? dashboard.value.data : null,
 )
 
 function selectPeriod(value: string | number) {
@@ -171,6 +188,16 @@ function retry() {
             :report="monthlyReport"
             :loading="loading"
             :error="error"
+            @refresh="refresh"
+          />
+          <CatalogSalesPanel
+            v-else-if="tab.value === 'catalog-sales'"
+            v-model:month="catalogMonth"
+            v-model:dimension="catalogDimension"
+            :report="catalogSalesReport"
+            :loading="loading"
+            :error="error"
+            @change-page="selectCatalogPage"
             @refresh="refresh"
           />
           <template v-else>

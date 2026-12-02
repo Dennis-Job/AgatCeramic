@@ -73,6 +73,17 @@ final class OrderAnalyticsCalendar
      * @param  'created_at'|'paid_at'  $timestamp
      * @return Builder<Order>
      */
+    public function ordersInRange(string $timestamp): Builder
+    {
+        return Order::query()
+            ->where('orders.'.$timestamp, '>=', $this->start)
+            ->where('orders.'.$timestamp, '<', $this->dayEnds[array_key_last($this->dayEnds)]);
+    }
+
+    /**
+     * @param  'created_at'|'paid_at'  $timestamp
+     * @return Builder<Order>
+     */
     public function groupedOrders(string $timestamp): Builder
     {
         // Compare UTC boundaries so PostgreSQL and SQLite use the same local dates and indexable range.
@@ -84,9 +95,7 @@ final class OrderAnalyticsCalendar
             $bindings[] = $index;
         }
 
-        return Order::query()
-            ->where($timestamp, '>=', $this->start)
-            ->where($timestamp, '<', $this->dayEnds[array_key_last($this->dayEnds)])
+        return $this->ordersInRange($timestamp)
             ->selectRaw($dayIndex.' END AS day_index', $bindings)
             ->groupBy('day_index');
     }

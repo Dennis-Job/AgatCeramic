@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\Admin\AttributeGroupController;
 use App\Http\Controllers\Api\V1\Admin\AuditLogController;
 use App\Http\Controllers\Api\V1\Admin\BannerController;
 use App\Http\Controllers\Api\V1\Admin\BrandController;
+use App\Http\Controllers\Api\V1\Admin\CatalogSalesReportController;
 use App\Http\Controllers\Api\V1\Admin\CategoryAttributeController;
 use App\Http\Controllers\Api\V1\Admin\CategoryController;
 use App\Http\Controllers\Api\V1\Admin\ComplianceApprovalController;
@@ -127,6 +128,8 @@ Route::get('analytics/orders', OrderAnalyticsController::class)->name('analytics
 Route::get('analytics/paid-sales', PaidSalesAnalyticsController::class)->name('analytics.paid-sales.index');
 Route::get('analytics/monthly-report', MonthlyAnalyticsReportController::class)
     ->can('viewAnalytics', Order::class)->name('analytics.monthly-report.index');
+Route::get('analytics/catalog-sales', CatalogSalesReportController::class)
+    ->can('viewAnalytics', Order::class)->name('analytics.catalog-sales.index');
 Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
 Route::get('order-assignees', [OrderAssignmentController::class, 'candidates'])->name('order-assignees.index');
 Route::patch('orders/{order}/assignee', [OrderAssignmentController::class, 'update'])->name('orders.assignee.update');

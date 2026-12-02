@@ -15,7 +15,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 
-/** @phpstan-type OrderItemSnapshot array<string, mixed>&array{product_id: int, product_name: string, product_sku: ?string, unit_price: string, quantity: int, line_total: string} */
+/**
+ * @phpstan-type OrderItemSnapshot array<string, mixed>&array{
+ *     product_id: int, product_name: string, product_sku: ?string, unit_price: string, quantity: int, line_total: string,
+ *     catalog_product_id: int, catalog_category_id: int, catalog_category_name: ?string, catalog_brand_id: ?int, catalog_brand_name: ?string
+ * }
+ */
 class OrderCreationService
 {
     private const string MAX_TOTAL = '999999999999999999.99';
@@ -87,6 +92,7 @@ class OrderCreationService
         }
 
         $products = Product::query()
+            ->with(['category:id,name', 'brand:id,name'])
             ->whereIn('id', $items->pluck('product_id'))
             ->orderBy('id')
             ->lockForUpdate()
@@ -136,6 +142,11 @@ class OrderCreationService
                 'product_id' => $product->id,
                 'product_name' => $product->name,
                 'product_sku' => $product->sku,
+                'catalog_product_id' => $product->id,
+                'catalog_category_id' => $product->category_id,
+                'catalog_category_name' => $product->category?->name,
+                'catalog_brand_id' => $product->brand_id,
+                'catalog_brand_name' => $product->brand?->name,
                 'unit_price' => $product->price,
                 'quantity' => $item->quantity,
                 'line_total' => $this->amountCalculator->multiply($product->price, $item->quantity),

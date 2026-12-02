@@ -1,9 +1,20 @@
+import type { PaginationMeta } from '../../../services/pagination'
+
 export type DashboardPeriod = 'day' | 'week' | 'month'
-export type DashboardTab = 'orders' | 'paid-sales' | 'monthly-report'
+export type DashboardTab =
+  'orders' | 'paid-sales' | 'monthly-report' | 'catalog-sales'
+export type CatalogSalesDimension = 'category' | 'brand' | 'product'
+
+export type CatalogSalesSelection = {
+  month: string
+  dimension: CatalogSalesDimension
+  page: number
+}
 
 export type DashboardQuery =
   | { tab: 'orders' | 'paid-sales'; period: DashboardPeriod }
   | { tab: 'monthly-report'; month: string }
+  | ({ tab: 'catalog-sales' } & CatalogSalesSelection)
 
 type OrderDashboardCounts = {
   total: number
@@ -42,7 +53,25 @@ export type MonthlyReport = {
   }[]
 }
 
+export type CatalogSalesReport = {
+  month: string
+  dimension: CatalogSalesDimension
+  timezone: 'Europe/Moscow'
+  start_date: string
+  end_date: string
+  rows: {
+    id: number | null
+    name: string
+    sku: string | null
+    orders_count: number
+    quantity: number | null
+    sales_amount: string
+  }[]
+  pagination: PaginationMeta
+}
+
 export type DashboardData =
   | { tab: 'orders'; data: OrderDashboard }
   | { tab: 'paid-sales'; data: PaidSalesDashboard }
   | { tab: 'monthly-report'; data: MonthlyReport }
+  | { tab: 'catalog-sales'; data: CatalogSalesReport }

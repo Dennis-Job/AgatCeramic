@@ -317,6 +317,14 @@ Immutable snapshot: nullable `product_id` (`nullOnDelete` сохраняет и�
 `product_name`, `product_sku`, `unit_price`, `quantity` и `line_total`. Коммерческие значения не
 меняются после checkout и не читаются повторно из каталога.
 
+Для отчёта TASK-113 новые позиции сохраняют `catalog_product_id`,
+`catalog_category_id`, `catalog_category_name`, `catalog_brand_id` и
+`catalog_brand_name`. Идентификаторы снимка хранятся без внешних ключей и
+сохраняются при удалении товара, категории или бренда. Отсутствие
+`catalog_product_id` обозначает старую позицию. Для неё категория и бренд
+определяются по текущей связи `product_id`, если она доступна. Индекс по
+`order_id` поддерживает выборку позиций заказов, отобранных по дате оплаты.
+
 ### order_status_history
 Append-only история фактических переходов статуса заказа: обязательные `from_status`, `to_status` и
 `occurred_at`, ссылка `actor_id` с `nullOnDelete` и `actor_snapshot` с именем сотрудника на момент

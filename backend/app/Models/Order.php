@@ -7,6 +7,8 @@ use Carbon\CarbonImmutable;
 use Database\Factories\OrderFactory;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -22,6 +24,14 @@ class Order extends Model
 {
     /** @use HasFactory<OrderFactory> */
     use HasFactory;
+
+    /** @param Builder<Order> $query */
+    #[Scope]
+    protected function fullyPaid(Builder $query): void
+    {
+        $query->where('orders.payment_status', PaymentStatus::Paid)
+            ->whereNotNull('orders.payment_amount');
+    }
 
     /** @return BelongsTo<User, $this> */
     public function assignee(): BelongsTo

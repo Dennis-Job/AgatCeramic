@@ -1,5 +1,7 @@
 import { apiData } from '../../../services/api'
+import { withPage } from '../../../services/pagination'
 import type {
+  CatalogSalesReport,
   DashboardData,
   DashboardQuery,
   MonthlyReport,
@@ -12,6 +14,18 @@ export async function getDashboardAnalytics(
   signal: AbortSignal,
 ): Promise<DashboardData> {
   const { tab } = query
+  if (tab === 'catalog-sales') {
+    const params = new URLSearchParams({
+      month: query.month,
+      dimension: query.dimension,
+    })
+    withPage(params, { page: query.page })
+    const data = await apiData<CatalogSalesReport>(
+      `/admin/analytics/catalog-sales?${params}`,
+      { signal, errorMessage: 'Не удалось загрузить продажи по каталогу.' },
+    )
+    return { tab, data }
+  }
   if (tab === 'monthly-report') {
     const data = await apiData<MonthlyReport>(
       `/admin/analytics/monthly-report?month=${encodeURIComponent(query.month)}`,

@@ -3,7 +3,9 @@
 namespace Tests\Feature\Api;
 
 use App\Enums\PaymentStatus;
+use App\Models\Brand;
 use App\Models\CartItem;
+use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -23,8 +25,10 @@ class OrderCreationTest extends TestCase
         config(['cart.checked_out_ttl_hours' => 2]);
         $resolved = $this->createGuestCart();
         $cart = $resolved->cart;
-        $firstProduct = Product::factory()->create(['name' => 'Белый мрамор', 'sku' => '11000001', 'price' => '1200.00', 'stock_quantity' => 10]);
-        $secondProduct = Product::factory()->create(['name' => 'Клей для плитки', 'sku' => '12000001', 'price' => '0.01', 'stock_quantity' => 4]);
+        $category = Category::factory()->create(['name' => 'Керамогранит']);
+        $brand = Brand::factory()->create(['name' => 'Мраморная коллекция']);
+        $firstProduct = Product::factory()->for($category)->for($brand)->create(['name' => 'Белый мрамор', 'sku' => '11000001', 'price' => '1200.00', 'stock_quantity' => 10]);
+        $secondProduct = Product::factory()->create(['name' => 'Клей для плитки', 'sku' => '12000001', 'price' => '0.01', 'stock_quantity' => 4, 'brand_id' => null]);
         $freeProduct = Product::factory()->create(['price' => '0.00', 'stock_quantity' => 1]);
         CartItem::query()->create(['cart_id' => $cart->id, 'product_id' => $firstProduct->id, 'quantity' => 2]);
         CartItem::query()->create(['cart_id' => $cart->id, 'product_id' => $secondProduct->id, 'quantity' => 3]);
@@ -52,6 +56,8 @@ class OrderCreationTest extends TestCase
             ->assertJsonPath('data.items.1.product_name', 'Клей для плитки')
             ->assertJsonPath('data.items.1.line_total', '0.03')
             ->assertJsonPath('data.items.2.line_total', '0.00')
+            ->assertJsonMissingPath('data.items.0.catalog_category_name')
+            ->assertJsonMissingPath('data.items.0.catalog_brand_name')
             ->assertJsonMissingPath('data.customer_phone')
             ->assertJsonMissingPath('data.customer_email')
             ->assertJsonMissingPath('data.delivery_address');
@@ -83,11 +89,33 @@ class OrderCreationTest extends TestCase
             ->postJson('/api/v1/cart/items', ['product_id' => $firstProduct->id, 'quantity' => 1])
             ->assertNotFound();
 
-        $firstProduct->update(['name' => 'Новое название', 'price' => '1.00']);
+        $firstProduct->update([
+            'name' => 'Новое название',
+            'price' => '1.00',
+            'category_id' => Category::factory()->create()->id,
+            'brand_id' => null,
+        ]);
+        $category->delete();
+        $secondProduct->update(['brand_id' => $brand->id]);
+        $brand->update(['name' => 'Новое имя бренда']);
+        $firstProduct->delete();
         $order = Order::query()->where('order_number', $number)->with('items')->sole();
         $this->assertSame(PaymentStatus::NotPaid, $order->payment_status);
-        $this->assertSame('Белый мрамор', $order->items->firstWhere('product_id', $firstProduct->id)->product_name);
-        $this->assertSame('1250.09', $order->items->firstWhere('product_id', $firstProduct->id)->unit_price);
+        $marble = $order->items->firstWhere('product_sku', '11000001');
+        $this->assertNull($marble->product_id);
+        $this->assertSame('Белый мрамор', $marble->product_name);
+        $this->assertSame('1250.09', $marble->unit_price);
+        $this->assertSame($firstProduct->id, $marble->catalog_product_id);
+        $this->assertSame($category->id, $marble->catalog_category_id);
+        $this->assertSame('Керамогранит', $marble->catalog_category_name);
+        $this->assertSame($brand->id, $marble->catalog_brand_id);
+        $this->assertSame('Мраморная коллекция', $marble->catalog_brand_name);
+
+        $glue = $order->items->firstWhere('product_id', $secondProduct->id);
+        $this->assertSame($secondProduct->id, $glue->catalog_product_id);
+        $this->assertSame($secondProduct->category_id, $glue->catalog_category_id);
+        $this->assertNull($glue->catalog_brand_id);
+        $this->assertNull($glue->catalog_brand_name);
     }
 
     public function test_postgres_preserves_the_last_cent_of_the_maximum_cart_line_in_checkout(): void

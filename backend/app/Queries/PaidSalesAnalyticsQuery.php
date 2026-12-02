@@ -3,7 +3,6 @@
 namespace App\Queries;
 
 use App\Enums\OrderAnalyticsPeriod;
-use App\Enums\PaymentStatus;
 use Brick\Math\BigDecimal;
 use Illuminate\Database\Query\Grammars\SQLiteGrammar;
 
@@ -55,8 +54,7 @@ class PaidSalesAnalyticsQuery
     private function paidSalesByDay(OrderAnalyticsCalendar $calendar): array
     {
         $query = $calendar->groupedOrders('paid_at')
-            ->where('payment_status', PaymentStatus::Paid)
-            ->whereNotNull('payment_amount')
+            ->fullyPaid()
             ->selectRaw('COUNT(*) AS paid_orders')
             ->toBase();
 

@@ -12,7 +12,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property-read numeric-string $unit_price
  * @property-read numeric-string $line_total
  */
-#[Fillable(['order_id', 'product_id', 'product_name', 'product_sku', 'unit_price', 'quantity', 'line_total'])]
+#[Fillable([
+    'order_id', 'product_id', 'product_name', 'product_sku', 'unit_price', 'quantity', 'line_total',
+    'catalog_product_id', 'catalog_category_id', 'catalog_category_name', 'catalog_brand_id', 'catalog_brand_name',
+])]
 class OrderItem extends Model
 {
     /** @use HasFactory<OrderItemFactory> */
@@ -38,6 +41,9 @@ class OrderItem extends Model
             'unit_price' => 'decimal:2',
             'quantity' => 'integer',
             'line_total' => 'decimal:2',
+            'catalog_product_id' => 'integer',
+            'catalog_category_id' => 'integer',
+            'catalog_brand_id' => 'integer',
         ];
     }
 }

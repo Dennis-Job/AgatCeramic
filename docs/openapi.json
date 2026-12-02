@@ -2,7 +2,7 @@
     "openapi": "3.1.1",
     "info": {
         "title": "AgatCeramic API",
-        "version": "v29.5",
+        "version": "v29.6",
         "description": "Р С™Р С•Р Р…РЎвЂљРЎР‚Р В°Р С”РЎвЂљ Р С—РЎС“Р В±Р В»Р С‘РЎвЂЎР Р…Р С•Р С–Р С• Р С‘ Р В°Р Т‘Р СР С‘Р Р…Р С‘РЎРѓРЎвЂљРЎР‚Р В°РЎвЂљР С‘Р Р†Р Р…Р С•Р С–Р С• API AgatCeramic. Р вЂ™ РЎРѓР С—Р ВµРЎвЂ Р С‘РЎвЂћР С‘Р С”Р В°РЎвЂ Р С‘РЎР‹ Р Р†Р С”Р В»РЎР‹РЎвЂЎР В°РЎР‹РЎвЂљРЎРѓРЎРЏ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎР‚Р ВµР В°Р В»Р С‘Р В·Р С•Р Р†Р В°Р Р…Р Р…РЎвЂ№Р Вµ Р СР В°РЎР‚РЎв‚¬РЎР‚РЎС“РЎвЂљРЎвЂ№."
     },
     "servers": [
@@ -3637,6 +3637,25 @@
                 "parameters": [{"name": "month", "in": "query", "required": true, "description": "Calendar month in YYYY-MM format, year 1900 through 9998 inclusive.", "schema": {"type": "string", "pattern": "^(?!9999)(19[0-9]{2}|[2-9][0-9]{3})-(0[1-9]|1[0-2])$", "example": "2026-11"}}],
                 "responses": {
                     "200": {"description": "Order and paid sales totals and one row for every date in the selected month", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MonthlyAnalyticsReportResponse"}}}},
+                    "401": {"$ref": "#/components/responses/Unauthenticated"},
+                    "403": {"$ref": "#/components/responses/Forbidden"},
+                    "422": {"$ref": "#/components/responses/ValidationFailed"}
+                }
+            }
+        },
+        "/admin/analytics/catalog-sales": {
+            "get": {
+                "operationId": "getCatalogSalesReport",
+                "summary": "Read paid sales by category, brand, or product for a calendar month",
+                "description": "Requires analytics.view. Groups line totals and distinct fully paid orders by the selected catalog dimension. The payment date determines the month in Europe/Moscow. New lines retain the category and brand captured at checkout. Older lines use the current catalog when available.",
+                "security": [{"sanctumSession": []}],
+                "parameters": [
+                    {"name": "month", "in": "query", "required": true, "description": "Calendar month in YYYY-MM format, year 1900 through 9998 inclusive.", "schema": {"type": "string", "pattern": "^(?!9999)(19[0-9]{2}|[2-9][0-9]{3})-(0[1-9]|1[0-2])$", "example": "2026-11"}},
+                    {"name": "dimension", "in": "query", "required": true, "schema": {"$ref": "#/components/schemas/CatalogSalesDimension"}},
+                    {"name": "page", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 2147483647, "default": 1}}
+                ],
+                "responses": {
+                    "200": {"description": "Ranked sales groups and pagination for the selected dimension and month", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CatalogSalesReportResponse"}}}},
                     "401": {"$ref": "#/components/responses/Unauthenticated"},
                     "403": {"$ref": "#/components/responses/Forbidden"},
                     "422": {"$ref": "#/components/responses/ValidationFailed"}
@@ -10758,6 +10777,57 @@
                     "date": {"type": "string", "format": "date"},
                     "orders": {"$ref": "#/components/schemas/OrderAnalyticsTotals"},
                     "paid_sales": {"$ref": "#/components/schemas/PaidSalesAnalyticsTotals"}
+                },
+                "additionalProperties": false
+            },
+            "CatalogSalesDimension": {
+                "type": "string",
+                "enum": ["category", "brand", "product"]
+            },
+            "CatalogSalesReportResponse": {
+                "type": "object",
+                "required": ["data"],
+                "properties": {
+                    "data": {
+                        "type": "object",
+                        "required": ["month", "timezone", "start_date", "end_date", "dimension", "rows", "pagination"],
+                        "properties": {
+                            "month": {"type": "string", "pattern": "^(?!9999)(19[0-9]{2}|[2-9][0-9]{3})-(0[1-9]|1[0-2])$"},
+                            "timezone": {"type": "string", "enum": ["Europe/Moscow"]},
+                            "start_date": {"type": "string", "format": "date"},
+                            "end_date": {"type": "string", "format": "date"},
+                            "dimension": {"$ref": "#/components/schemas/CatalogSalesDimension"},
+                            "rows": {"type": "array", "maxItems": 25, "description": "Sorted by sales amount descending, with a deterministic order for ties.", "items": {"$ref": "#/components/schemas/CatalogSalesReportRow"}},
+                            "pagination": {"$ref": "#/components/schemas/CatalogSalesPagination"}
+                        },
+                        "additionalProperties": false
+                    }
+                },
+                "additionalProperties": false
+            },
+            "CatalogSalesReportRow": {
+                "type": "object",
+                "required": ["id", "name", "sku", "orders_count", "quantity", "sales_amount"],
+                "properties": {
+                    "id": {"type": ["integer", "null"], "minimum": 1, "description": "Catalog identifier, possibly historical. Null for unknown groups, unbranded lines, or legacy products without a catalog identifier."},
+                    "name": {"type": "string", "description": "Product name from the order, category or brand label, or a label for missing attribution."},
+                    "sku": {"type": ["string", "null"], "description": "Product SKU from the order. Always null in other dimensions."},
+                    "orders_count": {"type": "integer", "minimum": 1, "description": "Distinct paid orders with a line in this group."},
+                    "quantity": {"type": ["integer", "null"], "minimum": 1, "description": "Sum of sold quantity for a product group. Always null in other dimensions."},
+                    "sales_amount": {"$ref": "#/components/schemas/PaidSalesAnalyticsAmount"}
+                },
+                "additionalProperties": false
+            },
+            "CatalogSalesPagination": {
+                "type": "object",
+                "required": ["current_page", "last_page", "per_page", "total", "from", "to"],
+                "properties": {
+                    "current_page": {"type": "integer", "minimum": 1},
+                    "last_page": {"type": "integer", "minimum": 1},
+                    "per_page": {"type": "integer", "enum": [25]},
+                    "total": {"type": "integer", "minimum": 0},
+                    "from": {"type": ["integer", "null"], "minimum": 1},
+                    "to": {"type": ["integer", "null"], "minimum": 1}
                 },
                 "additionalProperties": false
             },
