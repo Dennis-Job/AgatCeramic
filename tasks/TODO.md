@@ -4,10 +4,6 @@
 завершённые результаты — в [`DONE.md`](DONE.md); подробная история воспроизводима из Git, ADR,
 canonical documentation и audit reports.
 
-## Phase 9 — Analytics
-
-- [ ] TASK-114 Средний чек
-
 ## Phase 10 — Client
 
 - [ ] TASK-120 Catalog pages

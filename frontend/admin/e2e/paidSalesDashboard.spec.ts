@@ -6,7 +6,7 @@ import { paidSalesDashboardFixture } from './paidSalesDashboardFixtures'
 
 const endpoint = '/api/v1/admin/analytics/paid-sales'
 
-test('shows exact paid revenue and paid counts by payment day', async ({
+test('shows exact paid revenue, order counts and average order value by period', async ({
   page,
 }) => {
   await mockAdminBaseline(page)
@@ -33,6 +33,7 @@ test('shows exact paid revenue and paid counts by payment day', async ({
     exact: true,
   })
   const count = sales.getByRole('heading', { name: 'Оплачено заказов' })
+  const average = sales.getByRole('heading', { name: 'Средний чек' })
   await expect(sales.getByRole('radio', { name: 'Месяц' })).toBeChecked()
   await expect(revenue.locator('..')).toContainText(
     '2 000 000 000 000 000 000,01 ₽',
@@ -40,6 +41,10 @@ test('shows exact paid revenue and paid counts by payment day', async ({
   await expect(
     count.locator('..').getByText('2', { exact: true }),
   ).toBeVisible()
+  await expect(average.locator('..')).toContainText(
+    '1 000 000 000 000 000 000,01 ₽',
+  )
+  await expect(sales.locator('p[role="status"]')).toContainText('Средний чек')
   await expect(chart.getByRole('listitem')).toHaveCount(3)
   await expect(chart.getByRole('listitem').nth(1)).toContainText(
     '2 000 000 000 000 000 000,01 ₽',
@@ -54,6 +59,7 @@ test('shows exact paid revenue and paid counts by payment day', async ({
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width)
     await expect(chart).toBeVisible()
+    await expect(average).toBeVisible()
     const bar = chart
       .getByRole('listitem')
       .nth(1)
@@ -63,12 +69,20 @@ test('shows exact paid revenue and paid counts by payment day', async ({
       expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   }
 
-  await sales.getByRole('radio', { name: 'Месяц' }).press('Home')
+  await sales.getByRole('radio', { name: 'Месяц' }).press('ArrowLeft')
+  await expect(sales.getByRole('radio', { name: 'Неделя' })).toBeChecked()
+  await expect(average.locator('..')).toContainText(
+    '666 666 666 666 666 666,67 ₽',
+  )
+  await sales.getByRole('radio', { name: 'Неделя' }).press('Home')
   await expect(sales.getByRole('radio', { name: 'Сегодня' })).toBeChecked()
   await expect(
     sales.getByText('За этот период оплаченных заказов нет.'),
   ).toBeVisible()
   await expect(revenue.locator('..')).toContainText('0,00 ₽')
+  await expect(
+    average.locator('..').getByText('—', { exact: true }),
+  ).toBeVisible()
   await orderTab.click()
   await expect(
     page

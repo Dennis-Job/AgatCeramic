@@ -11,7 +11,10 @@ import UiLoadingState from '../../../components/ui/UiLoadingState.vue'
 import UiSegmentedControl from '../../../components/ui/UiSegmentedControl.vue'
 import UiTabs from '../../../components/ui/UiTabs.vue'
 import { useDashboardAnalytics } from '../composables/useDashboardAnalytics'
-import { formatDashboardAmount } from '../utils/formatDashboardAmount'
+import {
+  formatDashboardAmount,
+  formatDashboardAverageOrderValue,
+} from '../utils/formatDashboardAmount'
 import CatalogSalesPanel from './CatalogSalesPanel.vue'
 import DashboardDailyChart from './DashboardDailyChart.vue'
 import MonthlyReportPanel from './MonthlyReportPanel.vue'
@@ -95,11 +98,16 @@ const analytics = computed(() => {
   if (result.tab === 'paid-sales') {
     const { totals, days } = result.data
     const amount = formatDashboardAmount(totals.paid_amount)
+    const average = formatDashboardAverageOrderValue(
+      totals.paid_amount,
+      totals.paid_orders,
+    )
     return {
       dateRange,
       metrics: [
         { label: 'Сумма оплат', value: amount },
         { label: 'Оплачено заказов', value: counts.format(totals.paid_orders) },
+        { label: 'Средний чек', value: average },
       ],
       days: days.map((day) => ({
         date: day.date,
@@ -107,7 +115,7 @@ const analytics = computed(() => {
         label: formatDashboardAmount(day.paid_amount),
       })),
       empty: totals.paid_orders === 0,
-      announcement: `Статистика обновлена. Сумма оплат — ${amount}.`,
+      announcement: `Статистика обновлена. Сумма оплат — ${amount}. Средний чек — ${average}.`,
     }
   }
 
@@ -239,7 +247,7 @@ function retry() {
                 :class="
                   activeTab === 'orders'
                     ? 'grid-cols-2 lg:grid-cols-4'
-                    : 'sm:grid-cols-2'
+                    : 'sm:grid-cols-3'
                 "
               >
                 <UiCard v-for="metric in analytics.metrics" :key="metric.label">
