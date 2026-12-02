@@ -15,6 +15,7 @@ beforeEach(() => {
   writes = []
   server = {
     has_unpublished_changes: false,
+    filters: { visible_options_limit: null },
     header: {
       topbar_left: '',
       topbar_right: '',

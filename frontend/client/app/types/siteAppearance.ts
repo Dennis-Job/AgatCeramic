@@ -15,6 +15,7 @@ export type SiteNavigationItemDto =
   SiteLinkDto | { label: string; children: SiteLinkDto[] }
 
 export interface SiteAppearanceDto {
+  filters?: { visible_options_limit: number | null }
   header: {
     topbar_left: string
     topbar_right: string
@@ -41,6 +42,7 @@ export interface SiteAppearanceDto {
 }
 
 export interface SiteAppearance {
+  visibleFilterOptionsLimit: number | null
   header: {
     topbarLeft: string
     topbarRight: string

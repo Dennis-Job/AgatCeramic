@@ -2,7 +2,7 @@
     "openapi": "3.1.1",
     "info": {
         "title": "AgatCeramic API",
-        "version": "v29.6",
+        "version": "v30.0",
         "description": "Р С™Р С•Р Р…РЎвЂљРЎР‚Р В°Р С”РЎвЂљ Р С—РЎС“Р В±Р В»Р С‘РЎвЂЎР Р…Р С•Р С–Р С• Р С‘ Р В°Р Т‘Р СР С‘Р Р…Р С‘РЎРѓРЎвЂљРЎР‚Р В°РЎвЂљР С‘Р Р†Р Р…Р С•Р С–Р С• API AgatCeramic. Р вЂ™ РЎРѓР С—Р ВµРЎвЂ Р С‘РЎвЂћР С‘Р С”Р В°РЎвЂ Р С‘РЎР‹ Р Р†Р С”Р В»РЎР‹РЎвЂЎР В°РЎР‹РЎвЂљРЎРѓРЎРЏ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎР‚Р ВµР В°Р В»Р С‘Р В·Р С•Р Р†Р В°Р Р…Р Р…РЎвЂ№Р Вµ Р СР В°РЎР‚РЎв‚¬РЎР‚РЎС“РЎвЂљРЎвЂ№."
     },
     "servers": [
@@ -6403,7 +6403,7 @@
             "get": {
                 "operationId": "getPublicSiteAppearance",
                 "summary": "Get published global site appearance",
-                "description": "Shared header, navigation and footer. Independent of home page publication. Never exposes the appearance draft or page content.",
+                "description": "Published header, navigation, footer and catalog filter display settings. Independent of home page publication. Never exposes the appearance draft or page content.",
                 "responses": {
                     "200": {
                         "description": "Published global appearance",
@@ -6450,7 +6450,7 @@
             "patch": {
                 "operationId": "updateSiteAppearance",
                 "summary": "Save global appearance draft",
-                "description": "Requires content.manage. Saves header/footer independently of page content; does not publish. Referenced public image media remain protected in draft and publication.",
+                "description": "Requires content.manage. Saves header, footer or filter settings to the appearance draft independently of page content. Referenced public image media remain protected in draft and publication.",
                 "security": [
                     {
                         "sanctumSession": []
@@ -6493,7 +6493,7 @@
             "post": {
                 "operationId": "publishSiteAppearance",
                 "summary": "Publish saved global appearance",
-                "description": "Requires content.manage. Publishes only the saved header/footer, retaining home page content, SEO, publication timestamp/status and page draft state. Publication is audited.",
+                "description": "Requires content.manage. Publishes the saved header, footer and filter settings while retaining home page content, SEO, publication timestamp/status and page draft state. Publication is audited.",
                 "security": [
                     {
                         "sanctumSession": []
@@ -16327,9 +16327,30 @@
                 ],
                 "additionalProperties": false
             },
+            "CatalogFilterAppearance": {
+                "type": "object",
+                "properties": {
+                    "visible_options_limit": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "description": "Number of options initially displayed per catalog attribute filter. Null displays all options. On input, send a JSON integer without fractional or exponent notation, or explicit null to reset the limit."
+                    }
+                },
+                "required": [
+                    "visible_options_limit"
+                ],
+                "additionalProperties": false
+            },
             "SiteAppearance": {
                 "type": "object",
                 "properties": {
+                    "filters": {
+                        "$ref": "#/components/schemas/CatalogFilterAppearance"
+                    },
                     "header": {
                         "type": "object",
                         "properties": {
@@ -16500,13 +16521,17 @@
                 },
                 "required": [
                     "header",
-                    "footer"
+                    "footer",
+                    "filters"
                 ],
                 "additionalProperties": false
             },
             "AdminSiteAppearance": {
                 "type": "object",
                 "properties": {
+                    "filters": {
+                        "$ref": "#/components/schemas/CatalogFilterAppearance"
+                    },
                     "header": {
                         "type": "object",
                         "properties": {
@@ -16682,6 +16707,7 @@
                 "required": [
                     "header",
                     "footer",
+                    "filters",
                     "has_unpublished_changes"
                 ],
                 "additionalProperties": false
@@ -16689,6 +16715,9 @@
             "UpdateSiteAppearanceRequest": {
                 "type": "object",
                 "properties": {
+                    "filters": {
+                        "$ref": "#/components/schemas/CatalogFilterAppearance"
+                    },
                     "header": {
                         "type": "object",
                         "properties": {

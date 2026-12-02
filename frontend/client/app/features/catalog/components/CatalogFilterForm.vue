@@ -11,6 +11,7 @@ import type { CatalogDraft, CatalogFilters } from '../types/catalog'
 const props = defineProps<{
   filters: CatalogFilters
   collections: CatalogFilters['collections']
+  visibleOptionsLimit?: number | null
   busy?: boolean
   pending?: boolean
   error?: string
@@ -264,6 +265,7 @@ onBeforeUnmount(() => {
         :key="attribute.id"
         v-model="model.attributes[String(attribute.id)]"
         :attribute="attribute"
+        :visible-options-limit="visibleOptionsLimit"
         @change="queueApply($event ? 350 : 0)"
       />
       <div class="catalog-filter-form__actions">

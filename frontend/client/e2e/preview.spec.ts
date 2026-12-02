@@ -18,6 +18,25 @@ async function authenticate(
   ])
 }
 
+test('catalog preview uses the saved draft option limit instead of the published limit', async ({
+  context,
+  page,
+  request,
+}) => {
+  await authenticate(context)
+  await request.get(
+    'http://127.0.0.1:8015/__scenario?name=standalone-filter-appearance',
+  )
+  await page.goto('/preview/catalog?category=tile')
+  const group = page
+    .getByRole('complementary', { name: 'Фильтры каталога' })
+    .getByRole('group', { name: 'Длина · мм', exact: true })
+  await expect(group.getByRole('checkbox', { name: '600' })).toBeVisible()
+  await expect(group.getByRole('checkbox', { name: '800' })).toHaveCount(0)
+  await group.getByRole('button', { name: /^Показать ещё/ }).click()
+  await expect(group.getByRole('checkbox', { name: '800' })).toBeVisible()
+})
+
 test('preview HTML is private, contains no draft; unauthenticated preview is denied', async ({
   page,
   request,

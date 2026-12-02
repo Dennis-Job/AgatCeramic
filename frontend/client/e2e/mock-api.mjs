@@ -586,6 +586,9 @@ createServer(async (request, response) => {
             navigation: submenuNavigation() ?? home.header.navigation,
           },
           footer: scenarioFooter(),
+          ...(scenario === 'standalone-filter-appearance'
+            ? { filters: { visible_options_limit: 2 } }
+            : {}),
         },
       },
     })
@@ -631,6 +634,9 @@ createServer(async (request, response) => {
           navigation,
         },
         footer: scenarioFooter(),
+        ...(scenario === 'standalone-filter-appearance'
+          ? { filters: { visible_options_limit: 1 } }
+          : {}),
       },
     })
   }

@@ -35,6 +35,9 @@ export type SiteAppearance = {
     bottom_right: string
     bottom_right_url?: string
   }
+  filters: { visible_options_limit: number | null }
 }
-export type AppearanceSection = 'header' | 'footer'
-export type AppearancePanel = AppearanceSection | 'filters'
+export type AppearanceSection = 'header' | 'footer' | 'filters'
+export type AppearanceDraft = Omit<SiteAppearance, 'filters'> & {
+  filters: { visible_options_limit: string }
+}

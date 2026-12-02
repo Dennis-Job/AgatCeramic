@@ -146,7 +146,7 @@ test('footer links are independent, editable and published with social links and
 const appearancePath = '/admin/site-appearance'
 const emptyMeta = { current_page: 1, last_page: 1, per_page: 25, total: 0 }
 
-function appearanceFixture(): SiteAppearance {
+function appearanceFixture(): Omit<SiteAppearance, 'filters'> {
   return {
     has_unpublished_changes: false,
     header: {
@@ -787,9 +787,7 @@ test('appearance load retry remains available after the error notification times
   ).toBeVisible()
 })
 
-test('appearance media controls require media.manage and filters stay informational', async ({
-  page,
-}) => {
+test('appearance media controls require media.manage', async ({ page }) => {
   const api = await mockWorkspace(page)
   await page.goto('/content?section=appearance')
   await expect(
@@ -805,24 +803,87 @@ test('appearance media controls require media.manage and filters stay informatio
   await expect(
     page.getByRole('button', { name: 'Загрузить и выбрать' }),
   ).toHaveCount(0)
-  await page.getByRole('button', { name: 'Вид фильтров' }).click()
-  const filters = page.getByRole('region', {
-    name: 'Представление фильтров',
-    exact: true,
-  })
-  await expect(filters.getByRole('status')).toContainText(
-    'Каталог товаров работает независимо от блоков страниц',
-  )
-  await expect(filters).toContainText('Использовать в фильтре')
-  await expect(filters).toContainText('назначенные выбранной категории')
-  await expect(filters.getByRole('textbox')).toHaveCount(0)
-  await expect(
-    page.getByRole('button', { name: 'Сохранить черновик раздела' }),
-  ).toHaveCount(0)
   expect(
     api.requests.filter((request) => request.includes('/admin/media')),
   ).toEqual([])
   expect(api.mutations).toEqual([])
+})
+
+test('filter option limit is saved separately and previewed in the catalog before publication', async ({
+  page,
+}, testInfo) => {
+  const api = await mockWorkspace(page)
+  await page.route('**/preview/*', (route) =>
+    route.fulfill({ body: 'Preview' }),
+  )
+  await page.goto('/content?section=appearance&panel=filters')
+
+  const limit = page.getByLabel('Число вариантов до «Показать ещё»')
+  const save = page.getByRole('button', { name: 'Сохранить черновик раздела' })
+  const publish = page.getByRole('button', { name: 'Опубликовать оформление' })
+  const preview = page.getByTitle('Сохранённый черновик: catalog')
+  await expect(limit).toHaveValue('')
+  await expect(limit).toHaveAccessibleDescription(
+    /Пустое поле показывает все варианты/,
+  )
+  await expect(save).toBeDisabled()
+  await expect(preview).toHaveAttribute('src', /\/preview\/catalog$/)
+
+  for (const invalid of ['2.5', '0', '9007199254740992']) {
+    await limit.fill(invalid)
+    await save.click()
+    await expect(page.getByRole('alert')).toContainText('целое число')
+    await expect(limit).toHaveAttribute('aria-invalid', 'true')
+    expect(api.patches).toHaveLength(0)
+  }
+  await page.screenshot({
+    path: testInfo.outputPath('filter-limit-invalid.png'),
+    fullPage: true,
+  })
+  await limit.fill('7')
+  await expect(
+    page.getByText('Несохранённые изменения ещё не вошли в предпросмотр.'),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Подвал', exact: true }).click()
+  await expect(page.getByTitle('Сохранённый черновик: home')).toHaveAttribute(
+    'src',
+    /\/preview\/home$/,
+  )
+  const tagline = page.getByLabel('Слоган под логотипом')
+  await tagline.fill('Несохранённый слоган')
+  await page.getByRole('button', { name: /^Вид фильтров/ }).click()
+  await expect(limit).toHaveValue('7')
+
+  const refreshed = page.waitForRequest(
+    (request) => new URL(request.url()).pathname === '/preview/catalog',
+  )
+  await save.click()
+  await refreshed
+  await expect(page.getByText('Черновик раздела сохранён.')).toBeVisible()
+  expect(api.patches[0]).toEqual({ filters: { visible_options_limit: 7 } })
+  await page.screenshot({
+    path: testInfo.outputPath('filter-limit-saved.png'),
+    fullPage: true,
+  })
+  await expect(publish).toBeDisabled()
+  await limit.fill('8')
+  await page.getByRole('button', { name: /^Подвал/ }).click()
+  await expect(tagline).toHaveValue('Несохранённый слоган')
+  await save.click()
+  await expect(publish).toBeDisabled()
+  await page.getByRole('button', { name: /^Вид фильтров/ }).click()
+  await expect(limit).toHaveValue('8')
+  await limit.fill('7')
+  await expect(publish).toBeEnabled()
+  await publish.click()
+  await expect(page.getByText('Общее оформление опубликовано.')).toBeVisible()
+
+  await page.reload()
+  await expect(limit).toHaveValue('7')
+  await limit.fill('')
+  await save.click()
+  await expect(publish).toBeEnabled()
+  expect(api.patches[2]).toEqual({ filters: { visible_options_limit: null } })
 })
 
 test('appearance exposes media selection and upload for a media manager', async ({

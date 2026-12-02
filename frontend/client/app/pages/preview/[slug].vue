@@ -31,6 +31,7 @@ useHead({ meta: [{ name: 'referrer', content: 'no-referrer' }] })
       <CatalogPageBody
         v-else-if="data.page.slug === 'catalog'"
         :content="data.page"
+        :draft-visible-options-limit="data.appearance.visibleFilterOptionsLimit"
         preview
       />
       <ContentPageBody v-else :content="data.page" />

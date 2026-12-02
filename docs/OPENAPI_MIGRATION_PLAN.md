@@ -1,5 +1,24 @@
 # OpenAPI migration plan — version history
 
+## v30.0 — Catalog filter display limit
+
+Date 2026-12-02. TASK-120 adds a saved appearance setting for the initial
+number of options shown per catalog attribute filter.
+
+### Breaking change
+
+Closed public and admin `/site-appearance` responses include `data.filters`.
+The saved-draft `/admin/content-preview/{slug}` response includes `data.appearance.filters`.
+Regenerate strict v29.6 validators and clients for these responses. The base path stays `/api/v1`.
+
+### Rollout and rollback
+
+Deploy the API and regenerated validators before enabling editing in Admin.
+The optional admin PATCH `filters` object accepts a nullable `visible_options_limit`.
+Existing appearance drafts and snapshots resolve to `null` and show all options.
+Storage uses the existing home appearance JSON. Older API releases ignore the setting
+and can remove it from the draft when saving through the legacy home editor.
+
 ## v29.6 — Catalog sales report
 
 Date 2026-12-02. TASK-113 adds `GET /admin/analytics/catalog-sales` under

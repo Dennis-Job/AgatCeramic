@@ -17,6 +17,7 @@ import { useCatalogLoadMore } from '../composables/useCatalogLoadMore'
 import { useStickyCatalogNavigation } from '../composables/useStickyCatalogNavigation'
 import type { PublicCategory } from '../types/catalog'
 import type { ContentPage } from '~/types/contentPage'
+import type { SiteAppearance } from '~/types/siteAppearance'
 import {
   categoryPath,
   collectionPath,
@@ -38,9 +39,16 @@ const props = defineProps<{
   brand?: PublicBrand
   category?: PublicCategory
   collection?: PublicCollection
+  draftVisibleOptionsLimit?: number | null
 }>()
 const route = useRoute()
 const router = useRouter()
+const { data: appearance } = useNuxtData<SiteAppearance>('site-appearance')
+const visibleOptionsLimit = computed(() =>
+  props.preview
+    ? props.draftVisibleOptionsLimit
+    : appearance.value?.visibleFilterOptionsLimit,
+)
 const { navigation, headerHeight, pinned, revealFocusedControl } =
   useStickyCatalogNavigation()
 const {
@@ -442,6 +450,7 @@ if (!props.preview) {
             v-model="draft"
             auto-apply
             :filters="draftFilters"
+            :visible-options-limit="visibleOptionsLimit"
             :collections="collections"
             :pending="draftFiltersPending"
             :error="draftFiltersError"
@@ -596,6 +605,7 @@ if (!props.preview) {
         <CatalogFilterForm
           v-model="draft"
           :filters="draftFilters"
+          :visible-options-limit="visibleOptionsLimit"
           :collections="collections"
           :pending="draftFiltersPending"
           :error="draftFiltersError"

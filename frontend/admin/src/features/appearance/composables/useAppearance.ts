@@ -1,10 +1,11 @@
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import {
   getAppearance,
   publishAppearance,
   saveAppearanceSection,
 } from '../services/appearance'
 import type {
+  AppearanceDraft,
   AppearanceSection,
   NavigationEditorDraft,
   SiteAppearance,
@@ -12,16 +13,34 @@ import type {
 import { navigationError } from '../validation/navigation'
 import { footerError } from '../validation/footer'
 
-const sections: AppearanceSection[] = ['header', 'footer']
+const sections: AppearanceSection[] = ['header', 'footer', 'filters']
+
+function toDraft(result: SiteAppearance): AppearanceDraft {
+  return {
+    ...result,
+    filters: {
+      visible_options_limit:
+        result.filters.visible_options_limit?.toString() ?? '',
+    },
+  }
+}
+
 export function useAppearance() {
-  const content = ref<SiteAppearance | null>(null)
-  const saved = ref<SiteAppearance | null>(null)
+  const content = ref<AppearanceDraft | null>(null)
+  const saved = ref<AppearanceDraft | null>(null)
   const navigationDraft = ref<NavigationEditorDraft>({ rows: [] })
   const loading = ref(false)
   const saving = ref(false)
   const publishing = ref(false)
   const error = ref('')
   const success = ref('')
+  const filterLimitError = ref('')
+  watch(
+    () => content.value?.filters.visible_options_limit,
+    () => {
+      filterLimitError.value = ''
+    },
+  )
   const busy = computed(() => saving.value || publishing.value || loading.value)
   function isDirty(section: AppearanceSection): boolean {
     return Boolean(
@@ -37,7 +56,7 @@ export function useAppearance() {
     loading.value = true
     error.value = ''
     try {
-      const result = await getAppearance()
+      const result = toDraft(await getAppearance())
       navigationDraft.value.rows = []
       content.value = structuredClone(result)
       saved.value = result
@@ -51,9 +70,10 @@ export function useAppearance() {
     }
   }
   async function save(section: AppearanceSection): Promise<void> {
-    if (!content.value || busy.value) return
+    const draft = content.value
+    if (!draft || busy.value) return
     if (section === 'footer') {
-      const invalid = footerError(content.value.footer)
+      const invalid = footerError(draft.footer)
       if (invalid) {
         error.value = invalid
         success.value = ''
@@ -61,52 +81,56 @@ export function useAppearance() {
       }
     }
     if (section === 'header') {
-      if ((content.value.header.menu_note?.length ?? 0) > 1000) {
+      if ((draft.header.menu_note?.length ?? 0) > 1000) {
         error.value = 'Текст под контактами: допустимо до 1000 символов.'
         success.value = ''
         return
       }
-      const invalid = navigationError(content.value.header.navigation)
+      const invalid = navigationError(draft.header.navigation)
       if (invalid) {
         error.value = invalid
         success.value = ''
         return
       }
     }
+    let submitted: SiteAppearance[AppearanceSection]
+    if (section === 'filters') {
+      error.value = ''
+      success.value = ''
+      const rawLimit = draft.filters.visible_options_limit.trim()
+      const limit = rawLimit ? Number(rawLimit) : null
+      if (
+        limit !== null &&
+        (!/^\d+$/.test(rawLimit) || !Number.isSafeInteger(limit) || limit < 1)
+      ) {
+        filterLimitError.value =
+          'Введите целое число от 1 до 9 007 199 254 740 991.'
+        return
+      }
+      filterLimitError.value = ''
+      submitted = { visible_options_limit: limit }
+    } else {
+      submitted = draft[section]
+    }
     saving.value = true
     error.value = ''
     success.value = ''
     try {
-      const submitted = JSON.parse(
-        JSON.stringify(content.value[section]),
-      ) as SiteAppearance[AppearanceSection]
-      const footerBeforeSave = JSON.stringify(content.value.footer)
-      const footerWasDirty = isDirty('footer')
-      const headerBeforeSave = JSON.stringify(content.value.header)
-      const headerWasDirty = isDirty('header')
-      const result = await saveAppearanceSection(section, submitted)
-      const editedDuringSave =
-        JSON.stringify(content.value[section]) !== JSON.stringify(submitted)
+      const beforeSave = sections.map((name) => ({
+        name,
+        value: JSON.stringify(draft[name]),
+        unsaved: name !== section && isDirty(name),
+      }))
+      const result = toDraft(await saveAppearanceSection(section, submitted))
+      const stillLocal = beforeSave.filter(
+        ({ name, value, unsaved }) =>
+          unsaved || JSON.stringify(draft[name]) !== value,
+      )
       content.value = {
-        ...content.value,
-        [section]: editedDuringSave
-          ? content.value[section]
-          : structuredClone(result[section]),
-        has_unpublished_changes: result.has_unpublished_changes,
-      }
-      if (
-        section === 'footer' &&
-        !headerWasDirty &&
-        JSON.stringify(content.value.header) === headerBeforeSave
-      ) {
-        content.value.header = structuredClone(result.header)
-      }
-      if (
-        section === 'header' &&
-        !footerWasDirty &&
-        JSON.stringify(content.value.footer) === footerBeforeSave
-      ) {
-        content.value.footer = structuredClone(result.footer)
+        ...structuredClone(result),
+        ...Object.fromEntries(
+          stillLocal.map(({ name }) => [name, draft[name]]),
+        ),
       }
       content.value.footer.bottom_left = result.footer.bottom_left
       saved.value = result
@@ -133,7 +157,7 @@ export function useAppearance() {
     error.value = ''
     success.value = ''
     try {
-      const result = await publishAppearance()
+      const result = toDraft(await publishAppearance())
       content.value = structuredClone(result)
       saved.value = result
       success.value = 'Общее оформление опубликовано.'
@@ -155,6 +179,7 @@ export function useAppearance() {
     publishing,
     busy,
     error,
+    filterLimitError,
     success,
     dirty,
     isDirty,

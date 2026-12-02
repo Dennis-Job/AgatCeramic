@@ -11,9 +11,11 @@ import AdminStickyActions from '../../../components/shared/AdminStickyActions.vu
 import UiNotification from '../../../components/ui/UiNotification.vue'
 import UiBadge from '../../../components/ui/UiBadge.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
+import UiField from '../../../components/ui/UiField.vue'
+import UiInput from '../../../components/ui/UiInput.vue'
 import UiLoadingState from '../../../components/ui/UiLoadingState.vue'
 import { useAppearance } from '../composables/useAppearance'
-import type { AppearancePanel } from '../types/appearance.types'
+import type { AppearanceSection } from '../types/appearance.types'
 import SiteChromeEditor from './SiteChromeEditor.vue'
 import { useAuthStore } from '../../../stores/auth'
 import DraftPreview from '../../content-preview/components/DraftPreview.vue'
@@ -29,12 +31,12 @@ watch(
   () => workspace.content.value,
   () => previewRevision.value++,
 )
-const panels: { key: AppearancePanel; label: string }[] = [
+const panels: { key: AppearanceSection; label: string }[] = [
   { key: 'header', label: 'Шапка и навигация' },
   { key: 'footer', label: 'Подвал' },
   { key: 'filters', label: 'Вид фильтров' },
 ]
-const panel = computed<AppearancePanel>(() =>
+const panel = computed<AppearanceSection>(() =>
   route.query.panel === 'footer' || route.query.panel === 'filters'
     ? route.query.panel
     : 'header',
@@ -45,7 +47,7 @@ function dismissError(): void {
   // An initial load failure must retain its recovery action after the toast closes.
   if (workspace.content.value) workspace.error.value = ''
 }
-function selectPanel(value: AppearancePanel): void {
+function selectPanel(value: AppearanceSection): void {
   if (busy.value || mediaPending.value) return
   void router.push({ query: { ...route.query, panel: value } })
 }
@@ -99,7 +101,6 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
         </div>
         <AdminStickyActions v-if="workspace.content.value">
           <UiButton
-            v-if="panel !== 'filters'"
             variant="secondary"
             aria-label="Сохранить черновик раздела"
             :loading="workspace.saving.value"
@@ -133,7 +134,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
             @click="selectPanel(item.key)"
             >{{ item.label
             }}<span
-              v-if="item.key !== 'filters' && workspace.isDirty(item.key)"
+              v-if="workspace.isDirty(item.key)"
               class="ml-auto"
               aria-label="Есть несохранённые изменения"
               >•</span
@@ -173,21 +174,28 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
             <h2 id="appearance-filters-title" class="mb-4 font-semibold">
               Представление фильтров
             </h2>
-            <p class="text-sm text-gray-500" role="status">
-              Каталог товаров работает независимо от блоков страниц. На широком
-              экране фильтры расположены слева, на телефоне открываются
-              отдельной панелью.
+            <UiField
+              label="Число вариантов до «Показать ещё»"
+              :error="workspace.filterLimitError.value"
+            >
+              <UiInput
+                v-model="workspace.content.value.filters.visible_options_limit"
+                inputmode="numeric"
+                :disabled="busy"
+                :aria-invalid="
+                  workspace.filterLimitError.value ? true : undefined
+                "
+                aria-describedby="filter-option-limit-help"
+              />
+            </UiField>
+            <p id="filter-option-limit-help" class="mt-2 text-sm text-gray-500">
+              Пустое поле показывает все варианты. Для проверки выберите
+              категорию в предпросмотре.
             </p>
             <p class="mt-3 text-sm text-gray-500">
               В фильтрах участвуют только характеристики с признаком
-              «Использовать в фильтре», назначенные выбранной категории.
-              Характеристики других категорий не подмешиваются.
-            </p>
-            <p class="mt-3 text-sm text-gray-500">
-              Порядок категорий задаётся полем «Порядок сортировки» в
-              справочнике категорий: меньшее число показывается раньше. Данные
-              товаров, характеристики и их значения управляются в товарном
-              каталоге.
+              «Использовать в фильтре», назначенные выбранной категории. Порядок
+              категорий задаётся в справочнике категорий.
             </p>
             <div
               v-if="auth.hasPermission('catalog.manage')"
@@ -239,7 +247,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
       <template #preview>
         <DraftPreview
           v-if="workspace.content.value"
-          slug="home"
+          :slug="panel === 'filters' ? 'catalog' : 'home'"
           :revision="previewRevision"
           :pending="pending"
         />

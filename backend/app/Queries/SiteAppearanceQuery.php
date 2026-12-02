@@ -11,7 +11,7 @@ class SiteAppearanceQuery
 {
     public function __construct(private readonly PageBlockContentQuery $content) {}
 
-    /** @return array<string, mixed> */
+    /** @return array{header: array<string, mixed>, footer: array<string, mixed>, filters: array{visible_options_limit: int|null}, has_unpublished_changes?: bool} */
     public function get(bool $admin = false): array
     {
         // The legacy home row hosts one global draft and publication, independently
@@ -29,7 +29,9 @@ class SiteAppearanceQuery
         $header = SiteHeader::resolve($header, $footer);
         $footer = SiteFooter::resolve($footer, $header);
         $footer['bottom_left'] = SiteCopyright::text();
-        $result = ['header' => $header, 'footer' => $footer];
+        /** @var array{visible_options_limit: int}|null $filters */
+        $filters = $layout['filters'] ?? null;
+        $result = ['header' => $header, 'footer' => $footer, 'filters' => ['visible_options_limit' => $filters['visible_options_limit'] ?? null]];
 
         return $admin ? [...$result, 'has_unpublished_changes' => $page->site_layout !== $published] : $result;
     }

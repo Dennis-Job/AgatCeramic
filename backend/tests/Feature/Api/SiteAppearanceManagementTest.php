@@ -139,6 +139,70 @@ class SiteAppearanceManagementTest extends TestCase
         self::assertTrue($publishedAt->equalTo($home->published_at));
     }
 
+    public function test_filter_option_limit_has_an_independent_draft_and_publication(): void
+    {
+        $actor = $this->userWithRole('content-manager');
+        $home = Page::query()->where('slug', 'home')->firstOrFail();
+        $layout = $home->site_layout;
+        $legacy = HomePage::query()->findOrFail(1);
+        $legacyContent = $legacy->content;
+        $field = 'data.filters.visible_options_limit';
+
+        $this->getJson('/api/v1/site-appearance')->assertOk()
+            ->assertJsonStructure(['data' => ['filters' => ['visible_options_limit']]])->assertJsonPath($field, null);
+        $this->actingAs($actor)->getJson('/api/v1/admin/site-appearance')->assertOk()
+            ->assertJsonPath($field, null)->assertJsonPath('data.has_unpublished_changes', false);
+
+        $this->patchJson('/api/v1/admin/site-appearance', ['filters' => ['visible_options_limit' => 6]])
+            ->assertOk()->assertJsonPath($field, 6)->assertJsonPath('data.has_unpublished_changes', true);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'site-appearance.updated', 'entity_id' => 1]);
+        self::assertSame($legacyContent, $legacy->refresh()->content);
+        self::assertSame($layout['header'], $home->refresh()->site_layout['header']);
+        self::assertSame($layout['footer'], $home->site_layout['footer']);
+
+        $header = $layout['header'];
+        $header['topbar_left'] = 'Совместимый редактор';
+        $this->patchJson('/api/v1/admin/home-page', [
+            'header' => $header,
+            'filters' => ['visible_options_limit' => 2],
+        ])->assertOk()->assertJsonMissingPath('data.filters');
+        $this->postJson('/api/v1/admin/home-page/publish')->assertOk()->assertJsonMissingPath('data.filters');
+        $this->getJson('/api/v1/home-page')->assertOk()->assertJsonMissingPath('data.filters');
+        $this->getJson('/api/v1/site-appearance')->assertOk()->assertJsonPath($field, null);
+        $this->getJson('/api/v1/admin/content-preview/catalog')->assertOk()
+            ->assertJsonPath('data.appearance.filters.visible_options_limit', 6);
+
+        $this->postJson('/api/v1/admin/site-appearance/publish')->assertOk()
+            ->assertJsonPath($field, 6)->assertJsonPath('data.has_unpublished_changes', false);
+        $this->getJson('/api/v1/site-appearance')->assertOk()->assertJsonPath($field, 6);
+
+        $this->patchJson('/api/v1/admin/site-appearance', ['filters' => ['visible_options_limit' => null]])
+            ->assertOk()->assertJsonPath($field, null)->assertJsonPath('data.has_unpublished_changes', true);
+        $this->getJson('/api/v1/site-appearance')->assertOk()->assertJsonPath($field, 6);
+        $this->postJson('/api/v1/admin/site-appearance/publish')->assertOk()
+            ->assertJsonPath($field, null)->assertJsonPath('data.has_unpublished_changes', false);
+        $this->getJson('/api/v1/site-appearance')->assertOk()->assertJsonPath($field, null);
+    }
+
+    public function test_filter_option_limit_validates_the_shape_and_json_integer(): void
+    {
+        $path = '/api/v1/admin/site-appearance';
+        $this->actingAs($this->userWithRole('content-manager'));
+        foreach ([null, [], ['visible_options_limit' => 5, 'attributes' => []]] as $invalid) {
+            $this->patchJson($path, ['filters' => $invalid])->assertUnprocessable()
+                ->assertJsonStructure(['error' => ['details' => ['filters']]]);
+        }
+        foreach ([0, -1, 1.0, 2.5, '2', '', '  ', false, [], 9007199254740992] as $invalid) {
+            $this->patchJson($path, ['filters' => ['visible_options_limit' => $invalid]], [], JSON_PRESERVE_ZERO_FRACTION)
+                ->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['filters.visible_options_limit']]]);
+        }
+
+        $this->patchJson($path, ['filters' => ['visible_options_limit' => null]])->assertOk()
+            ->assertJsonPath('data.has_unpublished_changes', false);
+        $this->patchJson($path, ['filters' => ['visible_options_limit' => 9007199254740991]])->assertOk()
+            ->assertJsonPath('data.filters.visible_options_limit', 9007199254740991);
+    }
+
     public function test_authorization_and_safe_layout_validation_are_enforced(): void
     {
         $this->getJson('/api/v1/admin/site-appearance')->assertUnauthorized();
@@ -217,7 +281,10 @@ class SiteAppearanceManagementTest extends TestCase
         });
 
         try {
-            app(SiteAppearanceManagementService::class)->update($actor, ['header' => $header]);
+            app(SiteAppearanceManagementService::class)->update($actor, [
+                'header' => $header,
+                'filters' => ['visible_options_limit' => 6],
+            ]);
             self::fail('Appearance update must fail when audit persistence fails.');
         } catch (\RuntimeException $exception) {
             self::assertSame('Audit unavailable', $exception->getMessage());

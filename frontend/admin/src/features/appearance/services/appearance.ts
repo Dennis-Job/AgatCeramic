@@ -26,6 +26,7 @@ async function decode(response: Response): Promise<SiteAppearance> {
   )
   result.footer.social_links ??= []
   result.footer.bottom_right_url ??= ''
+  result.filters ??= { visible_options_limit: null }
   return result
 }
 
@@ -37,7 +38,11 @@ export async function saveAppearanceSection<K extends AppearanceSection>(
   section: K,
   value: SiteAppearance[K],
 ): Promise<SiteAppearance> {
-  const readOnlyKey = section === 'header' ? 'logo_url' : 'bottom_left'
+  const readOnlyKey = {
+    header: 'logo_url',
+    footer: 'bottom_left',
+    filters: null,
+  }[section]
   const sectionValue = Object.fromEntries(
     Object.entries(value).filter(([key]) => key !== readOnlyKey),
   )

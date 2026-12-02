@@ -14,6 +14,7 @@ vi.mock('../src/services/api', () => transport)
 function appearance(): SiteAppearance {
   return {
     has_unpublished_changes: false,
+    filters: { visible_options_limit: null },
     header: {
       topbar_left: '',
       topbar_right: '',

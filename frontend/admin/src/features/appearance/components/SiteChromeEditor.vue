@@ -14,7 +14,7 @@ import type {
 
 withDefaults(
   defineProps<{
-    content: SiteAppearance
+    content: Pick<SiteAppearance, 'header' | 'footer'>
     section: 'header' | 'footer'
     disabled?: boolean
     navigationDraft?: NavigationEditorDraft

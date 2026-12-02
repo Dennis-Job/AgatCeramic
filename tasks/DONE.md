@@ -1,5 +1,45 @@
 # DONE
 
+2026-12-02 — Phase 10, TASK-120. В разделе «Контент → Общее оформление → Вид
+фильтров» настраивается число видимых вариантов каждой характеристики до
+«Показать ещё». Пустое поле показывает все варианты. Отмеченные значения
+остаются видимыми после сворачивания, включая восстановленные из URL. Сохранённый
+черновик используется в защищённом предпросмотре каталога. Публикация применяет
+лимит на витрине, в том числе в мобильной панели.
+
+Прошли 1002 теста SQLite при 11 пропусках, 23 проверки на изолированной
+PostgreSQL, 361 Admin unit-тест, 29 браузерных тестов Admin и 63 Client E2E.
+Прошли сборки, typecheck Client, Prettier, ESLint с исключением локальных
+артефактов `.tmp`, Pint, PHPStan, проверка архитектуры и OpenAPI v30.0.
+UI Design Guard проверил оба интерфейса на пяти ширинах и подтвердил сохранение
+фокуса при снятии отметки с варианта. Контраст текста ошибки существующего
+`UiField` составляет 3,76:1 при требуемых 4,5:1. Composer audit сообщил о шести
+advisories в действующих зависимостях.
+[Панель Admin](../docs/CONTENT_WORKSPACE_UX.md#общее-оформление-и-магазины-task-c004)
+· [Витрина](../docs/CLIENT_UI_KIT.md#число-видимых-вариантов-характеристики)
+· [OpenAPI v30.0](../docs/OPENAPI_MIGRATION_PLAN.md#v300--catalog-filter-display-limit).
+
+<details>
+<summary>Изменённые файлы TASK-120</summary>
+
+- **Backend.** `backend/app/Http/Requests/Api/V1/Admin/UpdateSiteAppearanceRequest.php`,
+  `backend/app/Queries/ContentPreviewQuery.php`, `backend/app/Queries/SiteAppearanceQuery.php`,
+  `backend/app/Services/HomePageManagementService.php`, `backend/tests/Feature/Api/SiteAppearanceManagementTest.php`.
+- **Admin.** В `frontend/admin/src/features/appearance/` изменены
+  `components/AppearanceWorkspace.vue`, `components/SiteChromeEditor.vue`,
+  `composables/useAppearance.ts`, `services/appearance.ts`, `types/appearance.types.ts`.
+  Проверки в `frontend/admin/e2e/appearance.spec.ts`, `frontend/admin/tests/appearanceCopyright.test.ts`,
+  `frontend/admin/tests/footerLinks.test.ts` и `frontend/admin/tests/navigationAppearance.test.ts`.
+- **Client.** В `frontend/client/app/` изменены `features/catalog/components/CatalogAttributeFilter.vue`,
+  `features/catalog/components/CatalogFilterForm.vue`, `features/catalog/components/CatalogPageBody.vue`,
+  `pages/preview/[slug].vue`, `services/siteAppearance.ts`, `types/siteAppearance.ts`.
+  Проверки в `frontend/client/e2e/catalog-filter-controls.spec.ts`, `frontend/client/e2e/mock-api.mjs`
+  и `frontend/client/e2e/preview.spec.ts`.
+- **Документация.** `docs/API.md`, `docs/CONTENT_WORKSPACE_UX.md`, `docs/CLIENT_UI_KIT.md`,
+  `docs/OPENAPI_MIGRATION_PLAN.md`, `docs/openapi.json`, `tasks/TODO.md`, `tasks/DONE.md`.
+
+</details>
+
 2026-11-26 — TASK-A085 (P2). Типизированные Query-компоненты выбирают заказы
 и обращения, а единая проверка legal hold используется при подсчёте, выборке
 и replay. Сервисы сохраняют транзакции, границы сроков, пакетные счётчики,

@@ -20,6 +20,9 @@ class HomePageManagementService
             $page = HomePage::query()->lockForUpdate()->findOrFail(1);
             $content = $page->content;
             foreach ($attributes as $key => $value) {
+                if ($key === 'filters') {
+                    continue;
+                }
                 if ($key === 'hero_slider_id') {
                     if (! is_int($value) && $value !== null) {
                         throw new \LogicException('Validated hero_slider_id must be an integer or null.');
@@ -78,7 +81,7 @@ class HomePageManagementService
                 }
             }
             $draft->blocks = $blocks;
-            $draft->site_layout = ['header' => $content['header'], 'footer' => $content['footer']];
+            $this->updateSiteLayout($draft, $content, $attributes);
             if (isset($attributes['seo'])) {
                 $draft->setAttribute('seo', $attributes['seo']);
             }
@@ -88,5 +91,30 @@ class HomePageManagementService
 
             return $page;
         });
+    }
+
+    /**
+     * @param  array<string, mixed>  $content
+     * @param  array<string, mixed>  $attributes
+     */
+    private function updateSiteLayout(Page $draft, array $content, array $attributes): void
+    {
+        $layout = $draft->site_layout ?? ['header' => $content['header'], 'footer' => $content['footer']];
+        foreach (['header', 'footer'] as $section) {
+            if (array_key_exists($section, $attributes)) {
+                $layout[$section] = $content[$section];
+            }
+        }
+
+        $filters = $attributes['filters'] ?? null;
+        if (is_array($filters)) {
+            // Older drafts omit the default. Keep the same representation after a reset.
+            if ($filters['visible_options_limit'] === null) {
+                unset($layout['filters']);
+            } else {
+                $layout['filters'] = $filters;
+            }
+        }
+        $draft->site_layout = $layout;
     }
 }

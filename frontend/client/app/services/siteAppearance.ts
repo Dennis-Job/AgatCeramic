@@ -34,7 +34,12 @@ export function mapSiteAppearance(
   dto: SiteAppearanceDto,
   apiBase: string,
 ): SiteAppearance {
+  const limit = dto.filters?.visible_options_limit
   return {
+    visibleFilterOptionsLimit:
+      typeof limit === 'number' && Number.isSafeInteger(limit) && limit > 0
+        ? limit
+        : null,
     header: {
       topbarLeft: dto.header.topbar_left,
       topbarRight: dto.header.topbar_right,
