@@ -77,6 +77,22 @@ For an existing local Laravel installation, include `http://localhost:3000` and
 the backend process. The updated `backend/.env.example` contains both origins.
 If Laravel is unavailable, the homepage shows a visible retryable error instead of stale content.
 
+## Storefront performance
+
+Public SSR starts seller contacts alongside site appearance. The header,
+contacts page and partnership block share the result within each server render.
+The contacts block starts loading published stores while seller details are pending.
+
+The bundled porcelain slide has 768 and 1024 px WebP versions alongside the
+1280 px original. `HomeHero` supplies `srcset` in SSR and accounts for the crop
+created by `object-fit: cover` in `sizes`. Images selected in the media library
+use their published URLs. The first slide of a hero on the first screen has
+high fetch priority. Heroes further down the page load their images lazily.
+
+`e2e/ssr-performance.spec.ts` holds synthetic API responses to check request
+ordering and reuse. `e2e/image-performance.spec.ts` checks the image downloaded
+by Chromium with JavaScript disabled and the priority of sliders in CMS content.
+
 ## Storefront structured data
 
 Nuxt emits Schema.org JSON-LD in the SSR head of successful, indexable home, CMS and

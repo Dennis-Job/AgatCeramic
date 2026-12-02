@@ -347,6 +347,8 @@ function bannerBlocks() {
   }
   return blocks
 }
+let ssrRequests = null
+const heldSsrRequests = new Map()
 createServer(async (request, response) => {
   response.setHeader('Content-Type', 'application/json; charset=utf-8')
   response.setHeader(
@@ -367,6 +369,28 @@ createServer(async (request, response) => {
     return
   }
   const url = new URL(request.url, 'http://127.0.0.1:8015')
+  if (url.pathname === '/__ssr-performance') {
+    const hold = url.searchParams.get('hold')
+    if (hold !== null) {
+      for (const gate of heldSsrRequests.values()) gate.resolve()
+      heldSsrRequests.clear()
+      ssrRequests = []
+      for (const endpoint of hold.split(','))
+        heldSsrRequests.set(endpoint, Promise.withResolvers())
+    }
+    const release = url.searchParams.get('release')
+    if (release !== null) {
+      heldSsrRequests.get(release)?.resolve()
+      heldSsrRequests.delete(release)
+    }
+    response.end(JSON.stringify(ssrRequests))
+    return
+  }
+  if (ssrRequests && url.pathname.startsWith('/api/v1/')) {
+    const endpoint = url.pathname.slice('/api/v1/'.length)
+    ssrRequests.push(endpoint)
+    await heldSsrRequests.get(endpoint)?.promise
+  }
   if (await handleCart(request, response, url)) return
   if (handleBrands(request, response, url, scenario)) return
   if (handleCollections(response, url, scenario)) return
@@ -384,6 +408,9 @@ createServer(async (request, response) => {
   }
   if (url.pathname === '/__scenario') {
     scenario = url.searchParams.get('name') || 'default'
+    for (const gate of heldSsrRequests.values()) gate.resolve()
+    heldSsrRequests.clear()
+    ssrRequests = null
     response.end('{}')
     return
   }
@@ -650,6 +677,21 @@ createServer(async (request, response) => {
   if (url.pathname === '/api/v1/home-page') {
     if (scenario.startsWith('banners-'))
       return send({ data: { ...home, blocks: bannerBlocks() } })
+    if (scenario === 'hero-after-empty-materials')
+      return send({
+        data: {
+          ...home,
+          blocks: [
+            {
+              id: 'empty-materials',
+              type: 'materials',
+              enabled: true,
+              data: home.materials,
+            },
+            ...home.blocks,
+          ],
+        },
+      })
     if (scenario === 'missing') return fail(404)
     if (scenario === 'error') return fail(503)
     if (scenario === 'noindex')

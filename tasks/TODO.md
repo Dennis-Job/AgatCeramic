@@ -4,10 +4,6 @@
 завершённые результаты — в [`DONE.md`](DONE.md); подробная история воспроизводима из Git, ADR,
 canonical documentation и audit reports.
 
-## Phase 10 — Client
-
-- [ ] TASK-128 Оптимизация производительности
-
 ## Phase 11 — Production
 
 - [ ] TASK-140 Production Docker

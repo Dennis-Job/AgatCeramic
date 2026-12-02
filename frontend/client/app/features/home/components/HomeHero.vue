@@ -4,6 +4,18 @@ import UiButton from '~/components/ui/UiButton.vue'
 import type { HomeSlide } from '~/types/contentPage'
 
 const SLIDE_DURATION = 6500
+const bundledImage = '/images/home/hero-porcelain.webp'
+const bundledSrcset = [
+  '/images/home/hero-porcelain-768.webp 768w',
+  '/images/home/hero-porcelain-1024.webp 1024w',
+  `${bundledImage} 1280w`,
+].join(', ')
+// Cover may scale the image to the container's height before cropping its sides.
+const bundledSizes = [
+  '(max-width: 520px) max(100vw, 405px, 60vh)',
+  '(max-width: 900px) max(100vw, clamp(450px, 69vh, 780px))',
+  'max(49vw, 930px, calc(150svh - 180px))',
+].join(', ')
 
 const props = withDefaults(
   defineProps<{
@@ -11,6 +23,7 @@ const props = withDefaults(
     emptyTitle: string
     emptyDescription: string
     headingTag?: 'h1' | 'h2'
+    leading: boolean
   }>(),
   { headingTag: 'h1' },
 )
@@ -22,6 +35,7 @@ const isPageVisible = ref(true)
 const isReducedMotion = ref(false)
 const progressFill = ref<HTMLElement | null>(null)
 const activeSlide = computed(() => props.slides[activeIndex.value])
+const isBundledImage = computed(() => activeSlide.value?.image === bundledImage)
 const canPlay = computed(
   () =>
     isReady.value &&
@@ -206,10 +220,13 @@ onUnmounted(() => {
           <img
             v-if="activeSlide.image"
             :src="activeSlide.image"
+            :srcset="isBundledImage ? bundledSrcset : undefined"
+            :sizes="isBundledImage ? bundledSizes : undefined"
             :alt="activeSlide.imageAlt"
             width="1280"
-            height="853"
-            fetchpriority="high"
+            height="854"
+            :loading="leading ? undefined : 'lazy'"
+            :fetchpriority="leading && activeIndex === 0 ? 'high' : undefined"
           />
         </div>
       </div>

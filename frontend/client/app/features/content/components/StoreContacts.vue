@@ -1,25 +1,24 @@
 <script setup lang="ts">
-import { fetchSellerContacts, fetchStores } from '~/services/contentPages'
+import { fetchStores } from '~/services/contentPages'
+import { useSellerContacts } from '~/composables/useSellerContacts'
 import PageState from '~/components/shared/PageState.vue'
 import SectionHeading from '~/components/shared/SectionHeading.vue'
 import { formatPhone, normalizePhoneInput } from '~/utils/phone'
 
 defineProps<{ title: string }>()
 const { requestBase } = usePublicApiConfig()
+const sellerContacts = useSellerContacts()
+const publishedStores = useAsyncData('published-stores', () =>
+  fetchStores(requestBase),
+)
 const {
   data: seller,
   status: sellerStatus,
   error: sellerError,
   refresh: refreshSeller,
-} = await useAsyncData('seller-contacts', () =>
-  fetchSellerContacts(requestBase),
-)
-const {
-  data: stores,
-  status,
-  error,
-  refresh,
-} = await useAsyncData('published-stores', () => fetchStores(requestBase))
+} = sellerContacts
+const { data: stores, status, error, refresh } = publishedStores
+await Promise.all([sellerContacts, publishedStores])
 const weekdays = [
   'Понедельник',
   'Вторник',

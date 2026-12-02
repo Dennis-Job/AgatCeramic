@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import SiteHeader from '~/components/shared/SiteHeader.vue'
 import CallbackRequestDialog from './CallbackRequestDialog.vue'
-import { fetchSellerContacts } from '~/services/contentPages'
+import { useSellerContacts } from '~/composables/useSellerContacts'
 import type { SiteAppearance, SiteLink } from '~/types/siteAppearance'
 import { formatPhone, normalizePhoneInput } from '~/utils/phone'
 import { useCart } from '~/features/cart/composables/useCart'
@@ -12,10 +12,7 @@ defineProps<{
   currentPath?: string
   navigationLabel?: string
 }>()
-const { requestBase } = usePublicApiConfig()
-const { data: seller } = await useAsyncData('seller-contacts', () =>
-  fetchSellerContacts(requestBase),
-)
+const { data: seller } = await useSellerContacts()
 const phone = computed(() => seller.value?.phones[0])
 const phoneHref = computed(() =>
   phone.value && /^\+7\d{10}$/.test(normalizePhoneInput(phone.value) ?? '')

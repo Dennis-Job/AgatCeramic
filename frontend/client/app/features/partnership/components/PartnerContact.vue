@@ -1,16 +1,8 @@
 <script setup lang="ts">
-import { fetchSellerContacts } from '~/services/contentPages'
+import { useSellerContacts } from '~/composables/useSellerContacts'
 import PageState from '~/components/shared/PageState.vue'
 
-const { requestBase } = usePublicApiConfig()
-const {
-  data: seller,
-  status,
-  error,
-  refresh,
-} = await useAsyncData('seller-contacts', () =>
-  fetchSellerContacts(requestBase),
-)
+const { data: seller, status, error, refresh } = await useSellerContacts()
 </script>
 
 <template>

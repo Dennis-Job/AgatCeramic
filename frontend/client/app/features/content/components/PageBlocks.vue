@@ -16,36 +16,48 @@ const props = defineProps<{
   description?: string
   heroHeadingTag?: 'h1' | 'h2'
 }>()
-const blocks = computed(() => props.blocks.filter((block) => block.enabled))
+const blocks = computed(() =>
+  props.blocks.filter((block) => {
+    if (!block.enabled) return false
+    switch (block.type) {
+      case 'marquee':
+        return block.data.topics.length > 0
+      case 'categories':
+      case 'materials':
+      case 'guide':
+        return block.data.items.length > 0
+      default:
+        return true
+    }
+  }),
+)
 </script>
 
 <template>
-  <template v-for="block in blocks" :key="block.id">
+  <template v-for="(block, index) in blocks" :key="block.id">
     <HomeHero
       v-if="block.type === 'hero'"
       :slides="block.data.slides"
       :empty-title="title"
       :empty-description="description || ''"
       :heading-tag="heroHeadingTag"
+      :leading="index === 0 && heroHeadingTag !== 'h2'"
     />
     <HomeMarquee
-      v-else-if="block.type === 'marquee' && block.data.topics.length"
+      v-else-if="block.type === 'marquee'"
       :topics="block.data.topics"
     />
     <HomeCategories
-      v-else-if="block.type === 'categories' && block.data.items.length"
+      v-else-if="block.type === 'categories'"
       :content="block.data"
     />
     <HomeMaterialShowcase
-      v-else-if="block.type === 'materials' && block.data.items.length"
+      v-else-if="block.type === 'materials'"
       :content="block.data"
     />
     <HomePromo v-else-if="block.type === 'promo'" :content="block.data" />
     <HomeAbout v-else-if="block.type === 'about'" :content="block.data" />
-    <HomeGuide
-      v-else-if="block.type === 'guide' && block.data.items.length"
-      :content="block.data"
-    />
+    <HomeGuide v-else-if="block.type === 'guide'" :content="block.data" />
     <section v-else-if="block.type === 'text'" class="section">
       <div class="container text-block">
         <h2 v-if="block.data.title">{{ block.data.title }}</h2>

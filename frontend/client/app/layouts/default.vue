@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import StorefrontHeader from '~/features/callback/components/StorefrontHeader.vue'
 import SiteFooter from '~/components/shared/SiteFooter.vue'
+import { prefetchSellerContacts } from '~/composables/useSellerContacts'
+
+prefetchSellerContacts()
 const { data: appearance } = await useSiteAppearance()
 </script>
 
