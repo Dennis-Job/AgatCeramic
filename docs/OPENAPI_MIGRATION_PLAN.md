@@ -4,6 +4,13 @@
 и порядок перехода. Машиночитаемый контракт находится в [openapi.json](openapi.json),
 пояснения к действующим операциям — в [API.md](API.md).
 
+## v30.1 — Guest cart and checkout cache control
+
+2026-12-03. Успешные `GET /cart` и `POST /orders`, включая идемпотентный повтор,
+передают `Cache-Control: private, no-store`. Обновление совместимо с HTTP-клиентами
+v30.0 и не требует миграций данных. При развёртывании проверить, что прокси и CDN
+соблюдают заголовок и исключают эти операции из принудительного кеширования.
+
 ## v30.0 — Catalog filter display limit
 
 Date 2026-12-02. TASK-120 adds a saved appearance setting for the initial

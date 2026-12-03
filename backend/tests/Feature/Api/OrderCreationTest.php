@@ -268,11 +268,13 @@ class OrderCreationTest extends TestCase
         $first = $this->withHeader('X-Cart-Token', $resolved->token)
             ->withHeader('Idempotency-Key', $key)
             ->postJson('/api/v1/orders', $this->checkoutPayload())
-            ->assertCreated();
+            ->assertCreated()
+            ->assertHeaderContains('Cache-Control', 'no-store');
         $second = $this->withHeader('X-Cart-Token', $resolved->token)
             ->withHeader('Idempotency-Key', $key)
             ->postJson('/api/v1/orders', $this->checkoutPayload(['customer_phone' => '9991234567']))
             ->assertOk()
+            ->assertHeaderContains('Cache-Control', 'no-store')
             ->assertHeader('Idempotent-Replayed', 'true');
 
         $this->assertSame($first->json('data.order_number'), $second->json('data.order_number'));

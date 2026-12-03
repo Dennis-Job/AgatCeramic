@@ -21,6 +21,7 @@ class GuestCartTest extends TestCase
     {
         $response = $this->getJson('/api/v1/cart')
             ->assertOk()
+            ->assertHeaderContains('Cache-Control', 'no-store')
             ->assertJsonStructure(['data' => ['identifier', 'created_at', 'updated_at']]);
 
         $identifier = $response->json('data.identifier');
@@ -39,6 +40,7 @@ class GuestCartTest extends TestCase
         $this->withHeader('X-Cart-Token', $resolved->token)
             ->getJson('/api/v1/cart')
             ->assertOk()
+            ->assertHeaderContains('Cache-Control', 'no-store')
             ->assertJsonPath('data.identifier', $resolved->token);
 
         $this->assertSame(1, Cart::query()->count());

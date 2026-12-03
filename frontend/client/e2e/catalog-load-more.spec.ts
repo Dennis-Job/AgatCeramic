@@ -27,7 +27,16 @@ test('SSR next link appends products once, reports progress and resets on sortin
   await expect(more).toHaveCSS('background-color', 'rgb(20, 20, 20)')
   await page.screenshot({ path: testInfo.outputPath('load-more-hover.png') })
   const scroll = await page.evaluate(() => scrollY)
+  const nextRequest = page.waitForRequest((request) => {
+    const url = new URL(request.url())
+    return (
+      url.pathname === '/api/v1/catalog' && url.searchParams.get('page') === '2'
+    )
+  })
   await more.click()
+  const query = new URL((await nextRequest).url()).searchParams
+  expect(query.has('include_filters')).toBe(false)
+  expect(query.get('category_descendants')).toBe('1')
   await expect(products).toHaveCount(27)
   await expect(products.first().locator('h3')).toHaveText(first)
   await expect(page.locator('.catalog-load-more [role=status]')).toBeFocused()

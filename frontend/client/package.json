@@ -9,6 +9,7 @@
     "build": "nuxt build",
     "dev": "nuxt dev",
     "typecheck": "nuxt typecheck",
+    "test:unit": "node --test \"e2e/*.test.mjs\"",
     "test:e2e": "playwright test",
     "test:e2e:dev": "playwright test --config playwright.dev.config.ts",
     "format": "prettier --write \"app/**/*.{vue,ts,css}\" nuxt.config.ts",

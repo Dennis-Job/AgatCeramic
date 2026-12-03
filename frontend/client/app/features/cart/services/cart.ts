@@ -28,6 +28,7 @@ async function request<T>(
       ...options,
       ...(token ? { headers: { 'X-Cart-Token': token } } : {}),
       credentials: 'omit',
+      cache: 'no-store',
       retry: 0,
       timeout: 10_000,
     })) as T

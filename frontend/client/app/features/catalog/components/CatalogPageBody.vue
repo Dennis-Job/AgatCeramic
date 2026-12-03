@@ -52,6 +52,7 @@ const visibleOptionsLimit = computed(() =>
 )
 const { navigation, headerHeight, pinned, revealFocusedControl } =
   useStickyCatalogNavigation()
+const drawer = ref(false)
 const {
   data: responseCatalog,
   status,
@@ -75,11 +76,14 @@ const {
   sort,
   pageLink,
   ready,
-} = useCatalog({
-  brand: props.collection?.brand_slug ?? props.brand?.slug,
-  category: props.category?.slug,
-  collectionSlug: props.collection?.slug,
-})
+} = useCatalog(
+  {
+    brand: props.collection?.brand_slug ?? props.brand?.slug,
+    category: props.category?.slug,
+    collectionSlug: props.collection?.slug,
+  },
+  () => drawer.value,
+)
 await ready
 const previousCatalog = shallowRef(responseCatalog.value)
 watch(responseCatalog, (value) => {
@@ -144,7 +148,6 @@ function loadNext(event: MouseEvent) {
 }
 const event = useRequestEvent()
 if (event && error.value && !props.preview) setResponseStatus(event, 503)
-const drawer = ref(false)
 const usesScopedCategories = computed(
   () => !!(props.brand || props.collection || props.preview),
 )

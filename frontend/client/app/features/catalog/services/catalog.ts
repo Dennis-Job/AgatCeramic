@@ -6,12 +6,19 @@ export async function fetchStandaloneCatalog(
   requestBase: string,
   publicBase: string,
   query: CatalogQuery,
-  signal?: AbortSignal,
+  {
+    signal,
+    includeFilters = true,
+  }: { signal?: AbortSignal; includeFilters?: boolean } = {},
 ): Promise<StandaloneCatalog> {
   const response = await $fetch<StandaloneCatalog<ManagedSeoDto>>(
     new URL('catalog', requestBase.replace(/\/?$/, '/')).toString(),
     {
-      query: { ...query, include_filters: 1, category_descendants: 1 },
+      query: {
+        ...query,
+        category_descendants: 1,
+        ...(includeFilters ? { include_filters: 1 } : {}),
+      },
       signal,
       retry: 0,
     },

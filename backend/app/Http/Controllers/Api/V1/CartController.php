@@ -25,6 +25,8 @@ class CartController extends Controller
             $resolved->cart,
             $resolved->token,
             $this->managementService->items($resolved->cart),
-        ))->response()->setStatusCode(Response::HTTP_OK);
+        ))->response()
+            ->setStatusCode(Response::HTTP_OK)
+            ->header('Cache-Control', 'private, no-store');
     }
 }

@@ -15,7 +15,7 @@ Client в шагах `actions/setup-node` закреплён Node 24.19.0.
 | Redis queue delivery | Реальные import, storage cleanup и order confirmation jobs через отдельный Redis worker и PostgreSQL 17 |
 | Admin full-stack smoke | Production build Admin, реальный Sanctum session/CSRF flow, Laravel, PostgreSQL 17 и Redis 7.4 без browser API mocks |
 | Admin checks | `npm ci`, audit production-зависимостей, ESLint без warnings, Prettier format check, Vitest component/unit-тесты, TypeScript/Vite build, Playwright E2E в Chromium и axe accessibility scan |
-| Client checks | `npm ci`, audit production-зависимостей, Prettier format check, Nuxt typecheck, SSR build и production Playwright E2E в Chromium, включая content, preview и axe |
+| Client checks | `npm ci`, audit production-зависимостей, Prettier format check, Nuxt typecheck, unit-тесты вариантов товара, SSR build и production Playwright E2E в Chromium, включая content, preview и axe |
 | Compose bootstrap | Валидация `compose.yaml`, проверка зависимостей запуска Admin smoke, clean-volume и stale-volume smoke для общего Composer volume и отдельных Admin/Client npm volumes |
 
 ### Проверки Admin на Windows
@@ -49,6 +49,7 @@ npm ci
 npm audit --omit=dev --audit-level=high
 npm run format:check
 npm exec nuxi typecheck
+npm run test:unit
 npm run build
 npx playwright install --with-deps chromium
 CI=true npm run test:e2e

@@ -67,3 +67,28 @@ test('SSR starts stores while seller contacts are pending and fetches seller con
     (await apiRequests(request)).filter((path) => path === 'site-settings'),
   ).toHaveLength(2)
 })
+
+test('parallel sitemap requests share one scan and later requests read current data', async ({
+  request,
+}) => {
+  await apiRequests(request, { hold: 'pages' })
+  const responses = Promise.all([
+    request.get('/sitemap.xml'),
+    request.get('/sitemap.xml'),
+  ])
+  try {
+    await expect.poll(() => apiRequests(request)).toContain('pages')
+  } finally {
+    await apiRequests(request, { release: 'pages' })
+  }
+  const [first, second] = await responses
+  expect(first.status()).toBe(200)
+  expect(second.status()).toBe(200)
+  expect(second.headers()['cache-control']).toContain('no-store')
+  expect(await second.text()).toBe(await first.text())
+  const scan = await apiRequests(request)
+  expect(scan.filter((path) => path === 'pages')).toHaveLength(2)
+
+  expect((await request.get('/sitemap.xml')).status()).toBe(200)
+  expect(await apiRequests(request)).toEqual([...scan, ...scan])
+})

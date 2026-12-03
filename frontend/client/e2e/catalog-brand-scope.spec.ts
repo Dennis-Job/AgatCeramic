@@ -59,6 +59,16 @@ test('category entry refines by brand and history restores the previous page', a
   const form = page.getByRole('complementary', { name: 'Фильтры каталога' })
   // Wait for the tile filter options before driving the brand picker by keyboard.
   await expect(form.getByText('Цвет', { exact: true })).toBeVisible()
+  const brandRequests: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (
+      url.pathname === '/api/v1/catalog' &&
+      url.searchParams.get('category') === 'tile' &&
+      url.searchParams.has('brand')
+    )
+      brandRequests.push(url.searchParams.get('brand')!)
+  })
   const brand = form.getByRole('combobox', { name: 'Бренд', exact: true })
   await brand.focus()
   await brand.press('Enter')
@@ -73,6 +83,7 @@ test('category entry refines by brand and history restores the previous page', a
     'aria-busy',
     'false',
   )
+  expect(brandRequests).toEqual(['atlas'])
   await expect(brand).toBeFocused()
   await expect(
     page.getByRole('heading', { name: 'Каталог', level: 1 }),

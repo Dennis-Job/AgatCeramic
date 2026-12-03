@@ -62,7 +62,7 @@ export function useCatalogLoadMore(
         requestBase,
         publicBase,
         { ...query.value, page: String(nextPage.value) },
-        request.signal,
+        { signal: request.signal, includeFilters: false },
       )
       if (request.signal.aborted || key.value !== scope) return
       const ids = new Set(products.value.map((product) => product.id))

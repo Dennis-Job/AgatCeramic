@@ -21,6 +21,17 @@ interface PageCollection {
   meta: { current_page: number; last_page: number }
 }
 
+const sitemapResources = [
+  'pages',
+  'catalog',
+  'categories',
+  'brands',
+  'collections',
+] as const
+type SitemapResource = (typeof sitemapResources)[number]
+type SitemapEntries = Map<string, string>
+
+const pendingScans = new Map<string, Promise<SitemapEntries>>()
 const pathsOutsideCms = new Set([
   '/cart',
   '/checkout',
@@ -50,11 +61,12 @@ function validSlug(value: unknown): value is string {
   )
 }
 
-function catalogEntryPath(
-  resource: 'catalog' | 'categories' | 'brands' | 'collections',
+function sitemapPath(
+  resource: SitemapResource,
   entry: PageSummary,
 ): string | null {
   const { slug, brand_slug: brand } = entry
+  if (resource === 'pages') return contentPagePath(slug)
   if (!validSlug(slug)) return null
   if (resource === 'collections')
     return validSlug(brand) ? collectionPath(brand, slug) : null
@@ -62,86 +74,104 @@ function catalogEntryPath(
   return `${resource === 'brands' ? '/brand/' : '/products/'}${slug}`
 }
 
+async function* readResourcePages(base: string, resource: SitemapResource) {
+  const endpoint = new URL(
+    resource,
+    base.endsWith('/') ? base : `${base}/`,
+  ).toString()
+  let lastPage = 1
+  for (let page = 1; page <= lastPage; page++) {
+    const response = await $fetch<PageCollection>(endpoint, {
+      query: { page },
+      retry: 0,
+      timeout: 10_000,
+    })
+    if (
+      !Array.isArray(response?.data) ||
+      response.meta?.current_page !== page ||
+      !Number.isInteger(response.meta?.last_page) ||
+      response.meta.last_page < page ||
+      response.meta.last_page > 10_000 ||
+      (page > 1 && response.meta.last_page !== lastPage)
+    )
+      throw new Error('Invalid sitemap collection')
+    lastPage = response.meta.last_page
+    yield response.data
+  }
+}
+
+async function scanSitemap(base: string): Promise<SitemapEntries> {
+  const entries: SitemapEntries = new Map()
+  let hasPublishedCatalogSettings = false
+  for (const resource of sitemapResources) {
+    for await (const page of readResourcePages(base, resource)) {
+      for (const entry of page) {
+        if (!entry || typeof entry.slug !== 'string')
+          throw new Error('Invalid sitemap summary')
+        const path = sitemapPath(resource, entry)
+        if (path === '/catalog') hasPublishedCatalogSettings = true
+        if (
+          !path ||
+          (resource === 'pages' &&
+            (entry.is_indexable === false || pathsOutsideCms.has(path)))
+        )
+          continue
+        if (
+          resource === 'catalog' ||
+          resource === 'categories' ||
+          resource === 'brands'
+        ) {
+          if (catalogRobots(entry.robots)?.startsWith('noindex,')) continue
+          const preferredPath = canonicalPath(entry.canonical_path)
+          if (preferredPath && preferredPath !== path) continue
+        }
+        const lastmod =
+          resource === 'pages' &&
+          typeof entry.published_at === 'string' &&
+          Number.isFinite(Date.parse(entry.published_at))
+            ? entry.published_at
+            : ''
+        entries.set(path, lastmod)
+      }
+    }
+  }
+  // The catalog has its own public route even when its CMS page is unpublished.
+  if (!hasPublishedCatalogSettings) entries.set('/catalog', '')
+  return entries
+}
+
+function getSitemapEntries(base: string): Promise<SitemapEntries> {
+  const pending = pendingScans.get(base)
+  if (pending) return pending
+  // Share work during the scan only. Each subsequent scan rechecks publication and indexing.
+  const scan = scanSitemap(base).finally(() => pendingScans.delete(base))
+  pendingScans.set(base, scan)
+  return scan
+}
+
+function renderSitemap(entries: SitemapEntries, origin: string): string {
+  const urls = Array.from(entries, ([path, publishedAt]) => {
+    const url = escapeXml(new URL(path, origin).toString())
+    const lastmod = publishedAt
+      ? `<lastmod>${escapeXml(publishedAt)}</lastmod>`
+      : ''
+    return `<url><loc>${url}</loc>${lastmod}</url>`
+  })
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.join('')}</urlset>`
+}
+
 export default defineEventHandler(async (event) => {
-  // Publication and indexing can change at any time. Never serve a stale/partial list.
   setHeader(event, 'Cache-Control', 'no-store')
   try {
     const config = useRuntimeConfig(event)
     const origin = siteOrigin(
       config.public.siteUrl || getRequestURL(event).origin,
     )
-    const base = config.apiBaseInternal || config.public.apiBase
-    const entries = new Map<string, string>()
-    let hasPublishedCatalogSettings = false
-    for (const resource of [
-      'pages',
-      'catalog',
-      'categories',
-      'brands',
-      'collections',
-    ] as const) {
-      const endpoint = new URL(
-        resource,
-        base.endsWith('/') ? base : `${base}/`,
-      ).toString()
-      let lastPage = 1
-      for (let page = 1; page <= lastPage; page++) {
-        const response = await $fetch<PageCollection>(endpoint, {
-          query: { page },
-          retry: 0,
-          timeout: 10_000,
-        })
-        if (
-          !Array.isArray(response?.data) ||
-          response.meta?.current_page !== page ||
-          !Number.isInteger(response.meta?.last_page) ||
-          response.meta.last_page < page ||
-          response.meta.last_page > 10_000 ||
-          (page > 1 && response.meta.last_page !== lastPage)
-        )
-          throw new Error('Invalid sitemap collection')
-        lastPage = response.meta.last_page
-        for (const entry of response.data) {
-          if (!entry || typeof entry.slug !== 'string')
-            throw new Error('Invalid sitemap summary')
-          const path =
-            resource === 'pages'
-              ? contentPagePath(entry.slug)
-              : catalogEntryPath(resource, entry)
-          if (path === '/catalog') hasPublishedCatalogSettings = true
-          if (
-            !path ||
-            (resource === 'pages' &&
-              (entry.is_indexable === false || pathsOutsideCms.has(path)))
-          )
-            continue
-          if (
-            resource === 'catalog' ||
-            resource === 'categories' ||
-            resource === 'brands'
-          ) {
-            if (catalogRobots(entry.robots)?.startsWith('noindex,')) continue
-            const preferredPath = canonicalPath(entry.canonical_path)
-            if (preferredPath && preferredPath !== path) continue
-          }
-          const url = new URL(path, origin).toString()
-          const lastmod =
-            resource === 'pages' &&
-            typeof entry.published_at === 'string' &&
-            Number.isFinite(Date.parse(entry.published_at))
-              ? `<lastmod>${escapeXml(entry.published_at)}</lastmod>`
-              : ''
-          entries.set(url, `<url><loc>${escapeXml(url)}</loc>${lastmod}</url>`)
-        }
-      }
-    }
-    // The catalog has its own public route even when its CMS page is unpublished.
-    if (!hasPublishedCatalogSettings) {
-      const url = new URL('/catalog', origin).toString()
-      entries.set(url, `<url><loc>${escapeXml(url)}</loc></url>`)
-    }
+    const entries = await getSitemapEntries(
+      config.apiBaseInternal || config.public.apiBase,
+    )
     setHeader(event, 'Content-Type', 'application/xml; charset=utf-8')
-    return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${[...entries.values()].join('')}</urlset>`
+    return renderSitemap(entries, origin)
   } catch {
     throw createError({
       statusCode: 503,

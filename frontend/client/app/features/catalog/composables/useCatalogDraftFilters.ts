@@ -14,6 +14,7 @@ export function useCatalogDraftFilters(
   query: ComputedRef<CatalogQuery>,
   catalog: Ref<StandaloneCatalog | null | undefined>,
   syncing: () => boolean,
+  isEditingDraft: () => boolean,
 ) {
   const { requestBase, publicBase } = usePublicApiConfig()
   const pending = ref(false)
@@ -73,7 +74,7 @@ export function useCatalogDraftFilters(
             ? { collection_slug: query.value.collection_slug }
             : {}),
         },
-        lookup.signal,
+        { signal: lookup.signal },
       )
       if (!lookup.signal.aborted && requestScope === scope())
         choices.value = {
@@ -99,7 +100,8 @@ export function useCatalogDraftFilters(
       if (category === previous[0] && brand === previous[1]) return
       if (category !== previous[0]) draft.value.attributes = {}
       draft.value.collection = ''
-      void refresh()
+      // Desktop filters receive their choices with the automatic listing request.
+      if (isEditingDraft()) void refresh()
     },
     { flush: 'sync' },
   )

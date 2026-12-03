@@ -63,11 +63,10 @@ function draftFrom(query: CatalogQuery): CatalogDraft {
   }
 }
 
-export function useCatalog(scope: {
-  brand?: string
-  category?: string
-  collectionSlug?: string
-}) {
+export function useCatalog(
+  scope: { brand?: string; category?: string; collectionSlug?: string },
+  isEditingDraft: () => boolean,
+) {
   const route = useRoute()
   const editableKeys = keys.filter(
     (key) =>
@@ -100,12 +99,9 @@ export function useCatalog(scope: {
     (_app, { signal }) => {
       if (invalidQuery.value)
         throw createError({ statusCode: 422, message: 'Invalid catalog link' })
-      return fetchStandaloneCatalog(
-        requestBase,
-        publicBase,
-        query.value,
+      return fetchStandaloneCatalog(requestBase, publicBase, query.value, {
         signal,
-      )
+      })
     },
   )
   let syncingDraft = false
@@ -134,6 +130,7 @@ export function useCatalog(scope: {
     query,
     metadata,
     () => syncingDraft,
+    isEditingDraft,
   )
   watch(query, (value) => {
     draftChoices.clear()

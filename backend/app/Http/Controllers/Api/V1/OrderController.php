@@ -27,6 +27,7 @@ class OrderController extends Controller
 
         return (new OrderResource($result->order))->response()
             ->setStatusCode($result->replayed ? Response::HTTP_OK : Response::HTTP_CREATED)
+            ->header('Cache-Control', 'private, no-store')
             ->header('Idempotent-Replayed', $result->replayed ? 'true' : 'false');
     }
 }

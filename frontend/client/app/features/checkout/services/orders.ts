@@ -39,6 +39,7 @@ export async function createGuestOrder(
       headers: { 'X-Cart-Token': token, 'Idempotency-Key': key },
       body,
       credentials: 'omit',
+      cache: 'no-store',
       retry: 0,
       timeout: 15000,
     })

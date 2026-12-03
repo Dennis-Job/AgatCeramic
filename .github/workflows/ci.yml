@@ -414,6 +414,9 @@ jobs:
       - name: Check TypeScript
         run: npm exec nuxi typecheck
 
+      - name: Run Client unit tests
+        run: npm run test:unit
+
       - name: Build Nuxt client
         run: npm run build
 

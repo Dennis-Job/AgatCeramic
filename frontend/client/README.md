@@ -5,10 +5,11 @@ Nuxt 4 storefront with SSR enabled by default. This project is the public, SEO-f
 ## Local commands
 
 ```powershell
-npm install
+npm ci
 npm run dev -- --host 127.0.0.1
 npm run typecheck
 npm run format:check
+npm run test:unit
 npm run build
 ```
 
@@ -71,6 +72,8 @@ settings are unpublished. Published `is_indexable: false` excludes it. Any upstr
 or pagination failure returns 503 without a partial sitemap. The response
 uses `Cache-Control: no-store`. `/robots.txt` advertises this sitemap and blocks
 `/preview` and its descendants. Crawlers can read the robots meta tag on public pages.
+Within one Nitro process, overlapping sitemap requests share the same in-progress API scan.
+The next request after that scan starts a fresh one.
 
 ## Runtime configuration
 
@@ -90,6 +93,10 @@ If Laravel is unavailable, the homepage shows a visible retryable error instead 
 Public SSR starts seller contacts alongside site appearance. The header,
 contacts page and partnership block share the result within each server render.
 The contacts block starts loading published stores while seller details are pending.
+
+Desktop catalog filters load choices with the applied result. The mobile drawer
+can fetch choices for its draft before the visitor applies changes. “Показать ещё”
+requests the next page without recalculating available filter choices.
 
 The bundled porcelain slide has 768 and 1024 px WebP versions alongside the
 1280 px original. `HomeHero` supplies `srcset` in SSR and accounts for the crop
@@ -149,8 +156,9 @@ Shared primitives own presentation and keyboard behavior; domain requests stay i
 `app/features/cart/` connects the existing server cart API. `CartHost` in `app.vue` hosts
 its `UiDialog`; `StorefrontHeader` supplies cart state/actions to the presentational `SiteHeader`.
 `useCart()` exposes items, line count, loading/error/open state, and add/update/remove/load
-actions. Cart creation and browser storage access occur on client interaction, without eager
-SSR or page-load requests. The bearer token is kept in browser storage under
+actions. The browser restores an existing cart on mount to populate the header counter.
+Without a saved token it waits for a cart action or a visit to `/cart` or `/checkout`.
+The bearer token is kept in browser storage under
 `agatceramic.cart.token` and sent only in `X-Cart-Token`; it never enters URLs or request bodies.
 Confirmed expired reads can create a new cart; failed mutations are not automatically replayed.
 The basket shows authoritative server prices and line totals; totals are summed in integer
@@ -160,11 +168,15 @@ The owner chose integer sale quantities from 1 to 9999, with step 1, for every d
 unit, including m². Quantities are always integers; fractional quantities are excluded
 from further development by the owner's decision of 2026-10-30.
 Cart supports loading, empty, unavailable-product, validation and network-error states,
-quantity updates and removal. “Продолжить выбор” closes it; checkout is not implemented here.
+quantity updates and removal. “Продолжить выбор” closes the cart drawer. `/checkout`
+collects contact and delivery details and sends `POST /orders`. It reuses the
+idempotency key when retrying the same submission. Successful cart reads and order
+responses use `Cache-Control: private, no-store`.
 
 The synthetic fixture modules in `e2e/fixtures/` are connected by `e2e/mock-api.mjs`.
 `product-pages.spec.ts` and `cart.spec.ts` cover product/cart behavior without the development
-database. Acceptance requires the current build, browser suite and independent UI Design Guard
+database. `checkout.spec.ts` covers checkout and `npm run test:unit` runs the product
+variant label and choice tests. Acceptance requires the current build, browser suite and independent UI Design Guard
 review; test names in this document are coverage references, not a claim that a run passed.
 
 ## Saved draft preview
@@ -205,5 +217,5 @@ if a fresh CLI config check already shows the updated values. For Docker use
 
 The client uses Nuxt 4.6.4. It requires Node `^22.22.3 || ^24.15.0 || >=26.0.0`;
 the supported Node version must be used in development, CI, and production.
-CI uses Node 24.19.0. The dependency audit and remaining upstream findings are
-documented in [the November follow-up](../../docs/CI_FOLLOWUP_2026-11-09.md).
+CI uses Node 24.19.0. The dependency audit and remaining upstream findings are documented in
+[the storefront audit](../../docs/CLIENT_2026-12-03_AUDIT.md#безопасность).
