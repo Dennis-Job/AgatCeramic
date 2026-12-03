@@ -15,17 +15,18 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 
 class PublicCatalogQuery
 {
+    public function __construct(private readonly PublicCatalogAttributeQuery $attributeQuery) {}
+
     /**
      * @param  array<string, mixed>  $filters
+     * @param  Collection<int, Attribute>|null  $attributeDefinitions
      * @return LengthAwarePaginator<int, Product>
      */
-    public function products(array $filters = []): LengthAwarePaginator
+    public function products(array $filters = [], ?Collection $attributeDefinitions = null): LengthAwarePaginator
     {
         $query = $this->scope($filters);
-        foreach (['brand'] as $relation) {
-            if (is_string($filters[$relation] ?? null) && $filters[$relation] !== '') {
-                $query->whereHas($relation, fn ($related) => $related->where('slug', $filters[$relation]));
-            }
+        if (is_string($filters['brand'] ?? null) && $filters['brand'] !== '') {
+            $query->whereHas('brand', fn ($brand) => $brand->where('slug', $filters['brand']));
         }
         if (is_string($filters['collection'] ?? null) && $filters['collection'] !== '') {
             $query->whereHas('collection', fn ($collection) => $collection->where('is_active', true)->where('name', $filters['collection']));
@@ -43,17 +44,9 @@ class PublicCatalogQuery
         }
         $raw = $filters['attributes'] ?? null;
         if (is_string($raw)) {
-            $attributes = json_decode($raw, true, 32, JSON_THROW_ON_ERROR);
             $category = $filters['category'] ?? null;
-            $definitions = $this->filterAttributes(is_string($category) ? $category : null)->keyBy('id');
-            if (is_array($attributes)) {
-                foreach ($attributes as $id => $filter) {
-                    $attribute = $definitions->get((int) $id);
-                    if ($attribute !== null && is_array($filter)) {
-                        (new PublicCatalogAttributeQuery)->apply($query, $attribute, $filter);
-                    }
-                }
-            }
+            $definitions = $attributeDefinitions ?? $this->filterAttributes(is_string($category) ? $category : null);
+            $this->applyAttributeFilters($query, $raw, $definitions);
         }
         match ($filters['sort'] ?? 'name_asc') {
             'price_asc' => $query->orderByRaw('CASE WHEN price IS NULL THEN 1 ELSE 0 END')->orderBy('price'),
@@ -70,6 +63,26 @@ class PublicCatalogQuery
         ])->withAggregate('seoMetadata as canonical_path', 'canonical_path')
             ->withAggregate('seoMetadata as robots', 'robots')
             ->orderBy('id')->paginate(24)->withQueryString();
+    }
+
+    /**
+     * @param  Builder<Product>  $query
+     * @param  Collection<int, Attribute>  $definitions
+     */
+    private function applyAttributeFilters(Builder $query, string $raw, Collection $definitions): void
+    {
+        $filters = json_decode($raw, true, 32, JSON_THROW_ON_ERROR);
+        if (! is_array($filters)) {
+            return;
+        }
+
+        $definitionsById = $definitions->keyBy('id');
+        foreach ($filters as $id => $filter) {
+            $attribute = $definitionsById->get((int) $id);
+            if ($attribute !== null && is_array($filter)) {
+                $this->attributeQuery->apply($query, $attribute, $filter);
+            }
+        }
     }
 
     /** @param array<string, mixed> $filters
@@ -109,10 +122,12 @@ class PublicCatalogQuery
             ->with('options')->orderBy('sort_order')->orderBy('name')->orderBy('id')->get();
     }
 
-    /** @param array<string, mixed> $filters
+    /**
+     * @param  array<string, mixed>  $filters
+     * @param  Collection<int, Attribute>|null  $attributeDefinitions
      * @return array<string, mixed>
      */
-    public function filters(array $filters): array
+    public function filters(array $filters, ?Collection $attributeDefinitions = null): array
     {
         $scope = $this->scope($filters);
         $brands = Brand::query()->where('is_active', true)->whereIn('id', (clone $scope)->select('brand_id'))->orderBy('name')->orderBy('id')->get(['id', 'name', 'slug']);
@@ -120,8 +135,8 @@ class PublicCatalogQuery
             ->whereHas('brand', fn ($brand) => $brand->where('slug', $filters['brand'] ?? null))
             ->with('brand')->orderBy('name')->orderBy('id')->get();
         $category = $filters['category'] ?? null;
-        $attributes = $this->filterAttributes(is_string($category) ? $category : null);
-        $options = (new PublicCatalogAttributeQuery)->options($scope, $attributes);
+        $attributes = $attributeDefinitions ?? $this->filterAttributes(is_string($category) ? $category : null);
+        $options = $this->attributeQuery->options($scope, $attributes);
 
         return [
             'price_range' => $this->priceRange($scope, $filters),

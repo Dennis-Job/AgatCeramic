@@ -18,6 +18,7 @@ class CatalogController extends Controller
     public function index(PublicCatalogRequest $request, PublicCatalogQuery $query, PublicCatalogNavigationQuery $navigation): AnonymousResourceCollection
     {
         $filters = $request->validated();
+        $attributeDefinitions = $request->attributeDefinitions();
         $brand = $filters['brand'] ?? null;
         $collectionSlug = $filters['collection_slug'] ?? null;
         $categorySlug = $filters['category'] ?? null;
@@ -34,9 +35,9 @@ class CatalogController extends Controller
             )))->resolve($request),
         ];
         if ($request->boolean('include_filters')) {
-            $additional['filters'] = $query->filters($filters);
+            $additional['filters'] = $query->filters($filters, $attributeDefinitions);
         }
 
-        return PublicCatalogProductResource::collection($query->products($filters))->additional($additional);
+        return PublicCatalogProductResource::collection($query->products($filters, $attributeDefinitions))->additional($additional);
     }
 }

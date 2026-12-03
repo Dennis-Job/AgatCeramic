@@ -1,6 +1,8 @@
-# Database
+# База данных
 
-Это предварительная модель. Не создавать все таблицы автоматически только потому, что они перечислены здесь. Каждая сущность должна появляться в рамках соответствующей задачи.
+Справочник описывает основные таблицы, связи и ограничения AgatCeramic. Точную схему
+устанавливают [миграции](../backend/database/migrations/). Порядок проверок PostgreSQL описан в
+[CI](CI.md#наборы-тестов-backend).
 
 ## Core
 
@@ -23,10 +25,9 @@ are enforced by Laravel policies added in TASK-024.
 
 ### roles
 
-Administrative roles. TASK-022 stores a human-readable unique `name`, a stable unique `slug`,
-an optional `description`, and timestamps. Baseline roles are seeded without permissions:
-`super-admin`, `administrator`, `catalog-manager`, `order-manager`, `content-manager`,
-`seo-manager`, and `analyst`.
+Роль имеет уникальные `name` и `slug`, необязательное `description` и даты создания и изменения.
+`RoleSeeder` создаёт базовые роли. `PermissionSeeder` назначает им права по исходной матрице.
+[Матрица прав](../backend/database/seeders/PermissionSeeder.php).
 
 ### permissions
 

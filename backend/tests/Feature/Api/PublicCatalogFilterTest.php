@@ -224,6 +224,31 @@ class PublicCatalogFilterTest extends TestCase
         }
     }
 
+    public function test_selected_attribute_definitions_are_loaded_once_for_validation_products_and_metadata(): void
+    {
+        $category = Category::factory()->create();
+        $attribute = $this->attribute($category, 'select');
+        $attribute->options()->create(['value' => 'red', 'label' => 'Красный']);
+        $product = Product::factory()->create(['category_id' => $category->id]);
+        $this->value($product, $attribute, 'red');
+
+        DB::enableQueryLog();
+        try {
+            $this->catalog([
+                'category' => $category->slug,
+                'include_filters' => 1,
+                'attributes' => json_encode([$attribute->id => ['values' => ['red']]]),
+            ])->assertOk()->assertJsonPath('data.0.id', $product->id)
+                ->assertJsonPath('filters.attributes.0.options.0.label', 'Красный');
+
+            $queries = array_column(DB::getQueryLog(), 'query');
+            $this->assertCount(1, array_filter($queries, fn (string $sql): bool => str_contains($sql, '"category_attribute"')));
+            $this->assertCount(1, array_filter($queries, fn (string $sql): bool => str_contains($sql, 'from "attribute_options"')));
+        } finally {
+            DB::disableQueryLog();
+        }
+    }
+
     public function test_characteristics_combine_with_and_and_boolean_metadata_preserves_both_values(): void
     {
         $category = Category::factory()->create();

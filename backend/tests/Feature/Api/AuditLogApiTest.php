@@ -59,7 +59,8 @@ class AuditLogApiTest extends TestCase
 
         $this->actingAs($actor)->getJson('/api/v1/admin/audit-logs?search='.rawurlencode('Искомый'))
             ->assertOk()->assertJsonCount(2, 'data')
-            ->assertJsonMissing(['id' => $newer->id]);
+            ->assertJsonPath('data.0.id', $matching->id)
+            ->assertJsonPath('data.1.id', $older->id);
         $this->actingAs($actor)->getJson('/api/v1/admin/audit-logs?action=catalog.product-updated')
             ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $matching->id);
         $this->actingAs($actor)->getJson("/api/v1/admin/audit-logs?actor_id={$anotherActor->id}")

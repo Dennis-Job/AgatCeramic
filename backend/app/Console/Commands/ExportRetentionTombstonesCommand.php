@@ -17,6 +17,10 @@ final class ExportRetentionTombstonesCommand extends Command
     public function handle(RetentionPolicy $policy): int
     {
         $after = $this->option('after');
+        if ($after !== null && ! is_string($after)) {
+            throw new InvalidArgumentException('Expected an ISO-8601 timestamp for --after.');
+        }
+
         $query = DB::table('retention_tombstones')
             ->select(['id', 'batch_id', 'scope', 'record_id', 'action', 'key_id', 'subject_hmac', 'occurred_at'])
             ->orderBy('occurred_at')

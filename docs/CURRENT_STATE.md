@@ -49,6 +49,7 @@ Roadmap и статус задач ведутся в [TODO.md](../tasks/TODO.md)
 [CI.md](CI.md). Результат конкретной ревизии фиксируется в её CI run или
 датированном отчёте.
 
+- [Аудит backend от 2026-12-03](BACKEND_2026-12-03_AUDIT.md).
 - [Итоговый аудит Phases 0–6](INTERIM_AUDIT_FINAL.md) и
   [baseline Admin](ADMIN_REFACTORING_BASELINE.md).
 - [Первичная приёмка Seller UI](TASK_A062_REPORT.md),

@@ -3,9 +3,9 @@
 Обязательные правила архитектуры, Laravel-конвенций и читаемости для любых изменений
 в этой папке: [`AGENTS.md`](AGENTS.md).
 
-Laravel 13 API-only application and the common business API for the public storefront and admin SPA.
+Laravel 13 предоставляет общий API для публичной витрины и административной SPA.
 
-## Local commands
+## Локальный запуск
 
 ```powershell
 composer install
@@ -15,7 +15,7 @@ php artisan migrate
 php artisan serve
 ```
 
-Run the checks:
+Команды проверок:
 
 ```powershell
 composer test
@@ -30,33 +30,32 @@ integration и API presentation слоями, а также DB/model mutations, 
 размеру классов/методов и cyclomatic complexity; правила и временный debt allowlist описаны в
 [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md).
 
-## Databases and test suites
+## Базы данных и тесты
 
-PostgreSQL is the default application database. Set the `DB_*` values in `backend/.env`; when Laravel runs through Docker Compose, those values are supplied by the root `.env` and the database host is `postgres`.
+Основная СУБД — PostgreSQL. При запуске без Docker задайте `DB_*` в `backend/.env`.
+Docker Compose использует параметры из корневого `.env` и подключается к службе `postgres`.
 
-The automated test suite continues to use an in-memory SQLite database for fast, isolated tests.
-CI additionally runs all migrations and dedicated integration tests against PostgreSQL 17. The
-PostgreSQL-only Catalog suite uses independent processes/connections to exercise real competing
-transactions for image, relation, product-deletion, and category-tree invariants.
+`composer test` запускает быстрый набор на SQLite в памяти. CI дополнительно применяет
+миграции и запускает весь набор Feature на PostgreSQL 17. Отдельные интеграционные тесты
+проверяют ограничения PostgreSQL и конкурентные операции через независимые процессы и
+соединения. Конфигурации и базы описаны в [CI](../docs/CI.md#наборы-тестов-backend).
 
-To run that destructive integration suite locally, use only the isolated `agatceramic_test`
-database and explicitly acknowledge the reset:
+Для локального запуска обоих PostgreSQL-наборов подготовьте выделенные базы
+`agatceramic_test` и `agatceramic_feature_test`. Команда требует `pdo_pgsql`,
+проверяет имена баз и пересоздаёт их схемы после явного подтверждения через флаг:
 
 ```powershell
 .\scripts\run-postgres-integration.ps1 -IUnderstandThisDestroysCiTestDatabase -Password '<test-db-password>'
 ```
 
-The command refuses another database name, requires `pdo_pgsql`, clears cached configuration and
-runs `migrate:fresh` only before the PostgreSQL-only tests. Never point it at the local application
-database or production.
+Скрипт предназначен для изолированных тестовых баз на `localhost`.
 
-## API, cache and authentication
+## API, кеш и аутентификация
 
-Redis is configured as the default cache store. The application API is versioned under
-`/api/v1`; public and administrative route declarations live in
-`routes/api/v1/public.php` and `routes/api/v1/admin.php` respectively. The version
-entry point is available at `GET /api/v1`.
+В `.env.example` и Docker Compose задан `CACHE_STORE=redis`. Без `CACHE_STORE` применяется
+`database` из `config/cache.php`. Точка входа API — `GET /api/v1`. Публичные и административные
+маршруты описаны отдельно в `routes/api/v1/public.php` и `routes/api/v1/admin.php`.
 
-Queues and admin authentication are configured with Laravel Sanctum cookie sessions. The
-Admin SPA first requests `GET /sanctum/csrf-cookie` with credentials, then uses the
-`/api/v1/admin/auth/*` routes with the XSRF token and credentials included.
+Admin использует cookie-сессии Sanctum. SPA сначала запрашивает `GET /sanctum/csrf-cookie`
+с `credentials`, затем передаёт cookies и XSRF-токен при обращении к
+`/api/v1/admin/auth/*`. Настройка фоновых задач описана в [QUEUE](../docs/QUEUE.md).

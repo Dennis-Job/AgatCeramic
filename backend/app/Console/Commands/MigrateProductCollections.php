@@ -39,8 +39,15 @@ class MigrateProductCollections extends Command
 
             return self::FAILURE;
         }
+        $categoryOptions = $this->option('enable-category');
+        if (! is_array($categoryOptions)) {
+            $this->error('Передайте коды категорий через --enable-category.');
+
+            return self::FAILURE;
+        }
+
         $categoryIds = [];
-        foreach ($this->option('enable-category') as $value) {
+        foreach ($categoryOptions as $value) {
             $id = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
             if ($id === false) {
                 $this->error('Каждый --enable-category должен быть положительным ID.');

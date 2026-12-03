@@ -5,10 +5,12 @@ use App\Http\Middleware\ProtectContentPreviewResponse;
 use App\Http\Responses\ApiErrorResponse;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
@@ -29,6 +31,17 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->report(static function (QueryException $exception): bool {
+            $sqlState = $exception->errorInfo[0] ?? null;
+            // Both the SQL bindings and the driver's error detail can contain customer data.
+            Log::error('Database query failed.', [
+                'exception_type' => $exception::class,
+                'sqlstate' => is_string($sqlState) && preg_match('/\A[A-Z0-9]{5}\z/', $sqlState) === 1 ? $sqlState : null,
+            ]);
+
+            return false;
+        });
+
         $isApiV1Request = static fn (Request $request): bool => $request->is('api/v1')
             || $request->is('api/v1/*');
 

@@ -2,9 +2,11 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Models\Attribute;
 use App\Queries\PublicCatalogQuery;
 use App\Support\CatalogAttributeOptionValue;
 use Brick\Math\BigDecimal;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -12,6 +14,15 @@ use Illuminate\Validation\Validator as ValidationValidator;
 
 class PublicCatalogRequest extends FormRequest
 {
+    /** @var Collection<int, Attribute>|null */
+    private ?Collection $attributeDefinitions = null;
+
+    /** @return Collection<int, Attribute>|null */
+    public function attributeDefinitions(): ?Collection
+    {
+        return $this->attributeDefinitions;
+    }
+
     public function authorize(): bool
     {
         return true;
@@ -60,7 +71,8 @@ class PublicCatalogRequest extends FormRequest
                 return;
             }
             $category = $this->input('category');
-            $allowed = $query->filterAttributes(is_string($category) ? $category : null)->keyBy('id');
+            $this->attributeDefinitions = $query->filterAttributes(is_string($category) ? $category : null);
+            $allowed = $this->attributeDefinitions->keyBy('id');
             foreach (get_object_vars($attributes) as $id => $filter) {
                 $attribute = ctype_digit((string) $id) ? $allowed->get((int) $id) : null;
                 if ($attribute === null || ! $filter instanceof \stdClass) {
