@@ -1,4 +1,8 @@
-# Единый формат цен — 2026-10-03
+# Единый формат цен
+
+- **Дата.** 2026-10-03
+
+## Изменения
 
 Завершено. Исправление применено к запускаемой Docker копии проекта
 `/Users/dennis.a.k/Downloads/AgatCeramic`. Первоначально изменения были сделаны
@@ -9,7 +13,23 @@
 единицы продажи и Seller-разметка сохранены. В открытом localhost:5173/products
 подтверждены все 11 цен после обновления страницы. Vite HMR получил исправление.
 
-Изменённые файлы:
+## Проверки
+
+Проверки запускаемой копии: Admin lint, source format (`prettier --check src`), build, 73 unit-теста и
+55 catalog/orders E2E — успешно. Client typecheck, SSR build, format:check и
+9 content-pages E2E — успешно. Проверены точные ширины 320/640/768/1024/1280
+в E2E и live desktop/узкий экран с прокруткой колонки цены. Повторный независимый
+UI Design Guard принял код и реальные снимки, blocking findings отсутствуют.
+`git diff --check` — успешно. API и миграции не менялись; commit не создавался.
+
+## Ограничения
+
+Полный E2E и platform visual baseline этой Seller-копии повторно не запускались.
+Vite сохраняет существующее предупреждение о chunk больше 500 kB.
+
+Общий Admin `npm run format:check` видит 65 прежних файлов в `.tmp/` и завершился с предупреждениями об их форматировании. Эти временные артефакты не менялись; исходники проверены отдельно.
+
+## Изменённые файлы
 
 - `frontend/admin/src/utils/formatMoney.ts`.
 - `frontend/admin/src/features/products/components/ProductEditor.vue`.
@@ -20,19 +40,6 @@
 - `frontend/client/app/features/content/components/CatalogListing.vue`.
 - `frontend/admin/src/components/shared/UI_KIT.md`, `docs/CLIENT_UI_KIT.md`,
   этот отчёт и `tasks/DONE.md`.
-
-Проверки запускаемой копии: Admin lint, source format (`prettier --check src`), build, 73 unit-теста и
-55 catalog/orders E2E — успешно. Client typecheck, SSR build, format:check и
-9 content-pages E2E — успешно. Проверены точные ширины 320/640/768/1024/1280
-в E2E и live desktop/узкий экран с прокруткой колонки цены. Повторный независимый
-UI Design Guard принял код и реальные снимки, blocking findings отсутствуют.
-`git diff --check` — успешно. API и миграции не менялись; commit не создавался.
-
-Полный E2E и platform visual baseline этой Seller-копии повторно не запускались.
-Vite сохраняет существующее предупреждение о chunk больше 500 kB.
-
-Общий Admin `npm run format:check` видит 65 прежних файлов в `.tmp/` и завершился с предупреждениями об их форматировании. Эти временные артефакты не менялись; исходники проверены отдельно.
-
 
 ## Денежные поля ввода, 2026-10-03
 
@@ -52,7 +59,7 @@ Vite сохраняет существующее предупреждение о
 и очистка необязательной старой цены сохранены. Количества, SKU и артикулы
 не изменены. API-контракт и миграции не менялись.
 
-Дополнительные изменённые файлы:
+### Изменённые файлы
 
 - `frontend/admin/src/components/ui/UiInput.vue`, `src/utils/moneyInput.ts`.
 - `frontend/admin/src/features/products/components/ProductMainSection.vue`.
@@ -63,7 +70,7 @@ Vite сохраняет существующее предупреждение о
 - В запускаемой Seller-копии также актуализирован денежный текст в
   `e2e/productWorkspace.spec.ts`.
 
-Проверки последней реализации:
+### Проверки
 
 - Worktree: lint, Prettier для src и изменённых тестов, build и 76 unit — успешно.
 - Worktree: money-input/orders E2E — 13/13. Проверены raw PATCH price/old_price,
@@ -86,7 +93,9 @@ Vite сохраняет существующее предупреждение о
 - Независимый UI Design Guard осмотрел исходники и все пять responsive-снимков,
   включая live Seller-модалку; найденный edge case курсора исправлен и покрыт E2E.
 
-Ограничения: полный Admin suite не является зелёным из-за перечисленных
+### Ограничения
+
+Полный Admin suite не является зелёным из-за перечисленных
 несвязанных baseline/Content проверок. Windows не запускался. Client исходники
 не изменялись этой дополняющей правкой; проверки отображаемых цен приведены выше.
 Commit не создавался.

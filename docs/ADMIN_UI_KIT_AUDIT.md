@@ -1,14 +1,15 @@
 # Исторический аудит Admin UI-kit (TASK-A017)
 
-> **Статус:** исторический evidence-снимок на дату проверки. Указанные ниже пути, количества и
+> **Статус.** исторический evidence-снимок на дату проверки. Указанные ниже пути, количества и
 > результаты тестов не являются текущими метриками. Актуальное состояние описано в
 > [`CURRENT_STATE.md`](CURRENT_STATE.md), действующие проверки — в [`CI.md`](CI.md).
 
-Дата аудита: 2026-09-10. Scope: Admin SPA shared controls and Phase 0–6
-screens. The visual reference is the TailAdmin-derived token system in
-`frontend/admin/src/style.css`.
+- **Дата.** 2026-09-10
+- **Область.** Admin SPA shared controls and Phase 0–6
+  screens. The visual reference is the TailAdmin-derived token system in
+  `frontend/admin/src/style.css`.
 
-## Result
+## Результаты
 
 The shared UI-kit now has a consistent accessible foundation for controls,
 collection states and destructive actions. The audit closed the outstanding
@@ -45,7 +46,7 @@ mutation errors had to stay visible inside their active dialogs, and empty
 states had to be mutually exclusive with a failed initial load. Both were
 implemented and the final review found no blocking UI or accessibility issue.
 
-## Evidence limits
+## Ограничения
 
 This is not a claim of full WCAG conformance. The audit did not use a real
 employee session or production data; color contrast still requires the visual

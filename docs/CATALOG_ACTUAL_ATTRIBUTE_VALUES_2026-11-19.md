@@ -1,9 +1,11 @@
-# Готовые значения всех характеристик — 2026-11-19
+# Готовые значения всех характеристик
+
+- **Дата.** 2026-11-19
 
 Продолжение замечания владельца от 18 ноября: ширину шва и остальные
 характеристики необходимо выбирать из значений товаров, без ручного ввода.
 
-## Результат
+## Изменения
 
 В `CatalogAttributeFilter` больше нет текстовых, числовых и date-полей.
 Все типы характеристик используют реальные options API и общий UiCheckbox;
@@ -29,23 +31,6 @@ category scope до pagination. Условия явного назначения
 Лимит JSON увеличен с 16384 до 65536, чтобы выбрать одно корректное длинное
 text-значение с экранированием; лимиты 20 атрибутов/50 выбранных значений
 сохранены. Per-value пределы: обычные строки 255, text 10000, числа 1024.
-
-## Файлы этой доработки
-
-- `backend/app/Queries/PublicCatalogAttributeQuery.php` — варианты и typed exact match.
-- `backend/app/Support/CatalogAttributeOptionValue.php` — общий контракт
-  нормализации/ограничений options и выбранных значений.
-- `backend/app/Http/Requests/Api/V1/PublicCatalogRequest.php` — формы и лимиты.
-- `backend/tests/Feature/Api/PublicCatalogAttributeChoiceTest.php`, адаптированные
-  `PublicCatalogFilterTest.php`, `PublicCatalogSizeFilterTest.php` и
-  `backend/tests/Unit/OpenApiCatalogContractTest.php`.
-- `docs/openapi.json`, `docs/API.md`, `docs/CLIENT_UI_KIT.md` (UI-038).
-- `frontend/client/app/features/catalog/components/CatalogAttributeFilter.vue`.
-- `frontend/client/e2e/catalog-attribute-values.spec.ts`, `e2e/fixtures/catalog-api.mjs`;
-  адаптированные `catalog.spec.ts` и `catalog-auto-filters.spec.ts`.
-- план `docs/superpowers/plans/2026-11-18-catalog-actual-values.md`, `tasks/DONE.md`.
-
-Предыдущие незакоммиченные изменения реактивных фильтров сохранены.
 
 ## Проверки
 
@@ -81,3 +66,20 @@ text-значение с экранированием; лимиты 20 атри�
 Полные unrelated suites и production-scale load не запускались.
 Существующее исключение axe для `.image-empty` сохраняется.
 Миграций, изменений Admin, зависимостей и коммита нет.
+
+## Изменённые файлы
+
+- `backend/app/Queries/PublicCatalogAttributeQuery.php` — варианты и typed exact match.
+- `backend/app/Support/CatalogAttributeOptionValue.php` — общий контракт
+  нормализации/ограничений options и выбранных значений.
+- `backend/app/Http/Requests/Api/V1/PublicCatalogRequest.php` — формы и лимиты.
+- `backend/tests/Feature/Api/PublicCatalogAttributeChoiceTest.php`, адаптированные
+  `PublicCatalogFilterTest.php`, `PublicCatalogSizeFilterTest.php` и
+  `backend/tests/Unit/OpenApiCatalogContractTest.php`.
+- `docs/openapi.json`, `docs/API.md`, `docs/CLIENT_UI_KIT.md` (UI-038).
+- `frontend/client/app/features/catalog/components/CatalogAttributeFilter.vue`.
+- `frontend/client/e2e/catalog-attribute-values.spec.ts`, `e2e/fixtures/catalog-api.mjs`;
+  адаптированные `catalog.spec.ts` и `catalog-auto-filters.spec.ts`.
+- план `docs/superpowers/plans/2026-11-18-catalog-actual-values.md`, `tasks/DONE.md`.
+
+Предыдущие незакоммиченные изменения реактивных фильтров сохранены.

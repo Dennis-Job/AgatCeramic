@@ -74,7 +74,7 @@
 объектов не добавлялось. Текущая страница использует расширенный `details`;
 следующий этап изменит представление этих сведений в интерфейсе.
 
-### Файлы
+### Изменённые файлы
 
 - Общий механизм: `backend/app/Services/AuditLogService.php`, новый
   `AuditSnapshotService.php`, `backend/app/Support/AuditEventPresenter.php`,

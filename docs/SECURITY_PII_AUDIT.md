@@ -1,12 +1,12 @@
 # Исторический аудит безопасности и персональных данных (TASK-A012)
 
-> **Статус:** исторический evidence-снимок на дату проверки. Указанные ниже пути, количества и
+> **Статус.** исторический evidence-снимок на дату проверки. Указанные ниже пути, количества и
 > результаты тестов не являются текущими метриками. Актуальное состояние описано в
 > [`CURRENT_STATE.md`](CURRENT_STATE.md), действующие проверки — в [`CI.md`](CI.md).
 
-Дата аудита: 2026-09-09.
+- **Дата.** 2026-09-09
 
-## Result
+## Результаты
 
 No high or critical application-level finding was confirmed in the Phase 0–6 scope.
 
@@ -21,7 +21,7 @@ No high or critical application-level finding was confirmed in the Phase 0–6 s
 | Access and retention | Audit routes require `audit-log.view`; audit payloads exclude secrets and incidental PII. Five-year retention is scheduled; PostgreSQL trigger immutability is covered by a dedicated integration suite. |
 | Secrets | Git tracks only environment templates; no real `.env`, key or credential file was found. Environment documentation restricts production secrets to secret storage and forbids secrets in browser-exposed variables. |
 
-## Verification
+## Проверки
 
 - Targeted security/logging/auth/audit/storage tests: 19 passed, 88 assertions.
 - `composer audit --locked`: no advisories.
@@ -34,7 +34,7 @@ monitoring are Phase 11 responsibilities (TASK-140–145, including TASK-142). E
 templates intentionally retain local HTTP, `APP_DEBUG=true` and insecure cookies; deployment must
 replace them with production-safe values as documented in `ENVIRONMENT.md`.
 
-## Closure
+## Итог
 
 TASK-A012 is complete for the current application audit: it found no high/critical issue blocking
 the dependent refactorings. Future security-sensitive API or queue changes must preserve these

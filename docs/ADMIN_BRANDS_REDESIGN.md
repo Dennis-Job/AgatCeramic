@@ -35,7 +35,7 @@ Linux с новыми inline-сценариями 17/17 PASS. Linux production b
 
 Дата: 2026-10-14. Страница `/brands` оформлена по образцу подробного списка категорий.
 
-## Результат
+## Изменения
 
 - Вместо таблицы отображаются разделённые строки с логотипом, названием, slug,
   статусом, страной, полным описанием и ссылками на документы. Длинные значения
@@ -57,23 +57,7 @@ Linux с новыми inline-сценариями 17/17 PASS. Linux production b
   Страна может оставаться неуказанной. Документы бренда по-прежнему выбираются
   из медиатеки. Новые migrations и backend-изменения не требуются.
 
-## Изменённые файлы
-
-- `frontend/admin/src/features/brands/components/BrandsList.vue`
-- `frontend/admin/src/features/brands/components/BrandsWorkspace.vue`
-- `frontend/admin/src/features/brands/components/BrandFormDialog.vue`
-- `frontend/admin/src/features/brands/composables/useBrandForm.ts`
-- `frontend/admin/src/features/media/components/MediaImageEditor.vue`
-- `frontend/admin/e2e/brandOverview.spec.ts`
-- `frontend/admin/e2e/adminBaselineApi.ts` — fixture дополнен существующими полями
-  `logo_id`, `logo`, `documents` из контракта Brand.
-- `frontend/admin/e2e/catalog.spec.ts` — поиск и выбор страны учитывают портал.
-- `frontend/admin/e2e/sellerWorkspaces.spec.ts` — проверка старой таблицы заменена
-  проверкой списка из 25 записей, переноса длинных значений и клавиатурных действий
-  на девяти ширинах.
-- Визуальные эталоны страницы брендов и запись в `tasks/DONE.md`.
-
-## Проверка
+## Проверки
 
 - `npm run lint`, `npm run format:check`, `npm run build` — PASS.
 - `npm run test:unit` — 125/125 PASS.
@@ -100,6 +84,22 @@ API проверен по существующему `BrandResource`; контр
 Полный ручной screen-reader audit и проверка на macOS не выполнялись.
 Darwin-эталон старой таблицы не заменялся PNG другой ОС: его следует пересоздать
 и проверить на macOS при следующем платформенном прогоне.
+
+## Изменённые файлы
+
+- `frontend/admin/src/features/brands/components/BrandsList.vue`
+- `frontend/admin/src/features/brands/components/BrandsWorkspace.vue`
+- `frontend/admin/src/features/brands/components/BrandFormDialog.vue`
+- `frontend/admin/src/features/brands/composables/useBrandForm.ts`
+- `frontend/admin/src/features/media/components/MediaImageEditor.vue`
+- `frontend/admin/e2e/brandOverview.spec.ts`
+- `frontend/admin/e2e/adminBaselineApi.ts` — fixture дополнен существующими полями
+  `logo_id`, `logo`, `documents` из контракта Brand.
+- `frontend/admin/e2e/catalog.spec.ts` — поиск и выбор страны учитывают портал.
+- `frontend/admin/e2e/sellerWorkspaces.spec.ts` — проверка старой таблицы заменена
+  проверкой списка из 25 записей, переноса длинных значений и клавиатурных действий
+  на девяти ширинах.
+- Визуальные эталоны страницы брендов и запись в `tasks/DONE.md`.
 
 ## Исправление обрезания фокуса, 2026-10-14
 
@@ -197,7 +197,7 @@ Linux Chromium проверял ту же собранную папку `dist`; 
 Откат или ошибка валидации не удаляет фото; transient transaction failures
 используют три попытки, как в сервисе категорий.
 
-Изменённые файлы:
+### Изменённые файлы
 
 - `backend/app/Services/BrandManagementService.php`.
 - `backend/tests/Feature/Api/BrandLogoCleanupTest.php` — 22 новых regression cases.
@@ -205,7 +205,7 @@ Linux Chromium проверял ту же собранную папку `dist`; 
   после снятия последней привязки.
 - `docs/API.md`, `docs/openapi.json`, этот отчёт и `tasks/DONE.md`.
 
-Проверки:
+### Проверки
 
 - Полный native `composer test`: 431 PASS, один ожидаемый PostgreSQL-only skip,
   5543 assertions. Связанные brand/category/media tests: 59 cases,
@@ -251,7 +251,7 @@ inline upload медиатеки. Сотрудник выбирает PDF до 2
 Если закрыть форму после загрузки, файл останется в медиатеке. Очистка PDF автоматически
 не добавлялась. Backend API/OpenAPI и migrations в этой доработке не менялись.
 
-Изменённые файлы:
+### Изменённые файлы
 
 - `frontend/admin/src/features/brands/components/BrandFormDialog.vue`.
 - `frontend/admin/src/features/media/components/MediaReferenceField.vue`.

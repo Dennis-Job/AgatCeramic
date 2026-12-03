@@ -1,9 +1,13 @@
 # Мобильные категории и применение фильтров
 
+## Контекст
+
 Владелец уточнил готовый каталог: размер текста категорий как у обычных
 строк фильтра (13 px), родитель «Сантехника» раскрывает дочерние категории
 по образцу «Услуг» в боковом меню, выбор не закрывает панель и не меняет
 выдачу до «Применить». Desktop переключатель сохраняет немедленную навигацию.
+
+## Шаги
 
 - [x] Изучить текущее состояние Git, правила Client/UI-kit, SiteNavigation,
   фильтры и URL-composable. Сохранить существующие незакоммиченные изменения.
@@ -20,7 +24,7 @@
 - [x] Typecheck/build/format, регрессии каталога/preview и независимый UI Guard.
 - [x] Обновить UI-031 и статус задачи; локальный Nuxt перечитывает финальный код.
 
-Основные файлы: CatalogCategories.vue, CatalogCategoryBranch.vue,
+**Основные файлы:** CatalogCategories.vue, CatalogCategoryBranch.vue,
 utils/categoryTree.ts, useCatalog.ts, useCatalogDraftFilters.ts,
 CatalogPageBody.vue, CatalogFilterForm.vue, types/catalog.ts, catalog E2E
 и fixture. Backend/API/БД не изменяются, коммит не создаётся.

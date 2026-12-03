@@ -1,5 +1,7 @@
 # Orders redesign implementation plan
 
+## Context
+
 **Goal:** привести заказы к утверждённой странице обращений и удалить две отмеченные поясняющие строки из обращений.
 
 **Architecture:** существующие Seller primitives, feature composables и API services. Вкладки статусов из API, компактные фильтры, таблица в контейнере с page-sticky header, правая панель заказа вместо деталей под списком. Сохраняются оплата, история, комментарии, permissions и deep links.
@@ -16,7 +18,7 @@
 - [x] Проверить meaningful unit/E2E: месяцы и stale responses, фильтры, drawer/deep links/dirty guards, payment/status/comment workflows, view-only, loading/error/empty, размеры 320/640/768/1024/1280 и отсутствие overflow. Проверить build/lint/format/unit, API и diff.
 - [x] Независимый UI Design Guard: код и screenshots; устранить blocking findings. Обновить отчёт и tasks/DONE.md с фактическими результатами.
 
-## Review focus
+## Review Focus
 
 Поздний detail response после закрытия; несохранённая оплата/комментарий при Escape, browser back и смене заказа; мобильная панель и длинные данные; ошибка statistics не блокирует очередь; блокировка закрытия и стабильный focus при сохранении.
 

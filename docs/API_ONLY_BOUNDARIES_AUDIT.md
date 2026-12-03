@@ -1,10 +1,10 @@
 # Исторический аудит API-only и frontend-границ (TASK-A011)
 
-> **Статус:** исторический evidence-снимок на дату проверки. Указанные ниже пути, количества и
+> **Статус.** исторический evidence-снимок на дату проверки. Указанные ниже пути, количества и
 > результаты тестов не являются текущими метриками. Актуальное состояние описано в
 > [`CURRENT_STATE.md`](CURRENT_STATE.md), действующие проверки — в [`CI.md`](CI.md).
 
-Дата аудита: 2026-09-09.
+- **Дата.** 2026-09-09
 
 ## Result: confirmed
 
@@ -26,7 +26,7 @@ TASK-A019. These are product gaps, not an API-only boundary violation. Content/s
 are likewise deliberately deferred to their roadmap phases. No backend Blade replacement, frontend
 API contract change, or UI change is required for this audit.
 
-## Closure
+## Итог
 
 TASK-A011 is complete. Any future route must remain under `/api/v1` or be an explicitly documented
 infrastructure endpoint; Admin and Client must consume the same API contract rather than reproducing

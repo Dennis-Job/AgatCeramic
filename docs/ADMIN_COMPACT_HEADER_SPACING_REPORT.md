@@ -1,4 +1,8 @@
-# Компактная шапка и отступ страницы — 2026-10-02
+# Компактная шапка и отступ страницы
+
+- **Дата.** 2026-10-02
+
+## Изменения
 
 По замечаниям владельца на `/products` (viewport около 626 px):
 
@@ -15,16 +19,19 @@ inline gutter, padding 0 и одинаковый нижний край шапк�
 В source tokens переменная уже есть, но в загруженном dev CSS её нет;
 layout теперь непосредственно задаёт свой базовый gutter.
 
+## Проверки
+
 Тесты, сборка и обновление snapshots не выполняются по сохранённому указанию
 владельца. Ручной просмотр текущей страницы показал padding/gap 16 px и только «Меню»
 в компактной строке. Независимый UI Design Guard принял код и снимок без
 blocking findings. Снимок: `.tmp/compact-header-spacing.jpg`. API и миграции не затронуты.
 
-Изменённые файлы: `frontend/admin/src/layouts/AdminLayout.vue`,
+## Изменённые файлы
+
+`frontend/admin/src/layouts/AdminLayout.vue`,
 `frontend/admin/src/layouts/components/AdminNavigation.vue`,
 `frontend/admin/src/components/shared/UI_KIT.md`, этот отчёт,
 `tasks/TODO.md`, `tasks/DONE.md`.
-
 
 ## Уточнение отступа фильтров
 

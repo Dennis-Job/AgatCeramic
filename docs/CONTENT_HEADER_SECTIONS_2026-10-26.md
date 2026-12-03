@@ -1,8 +1,10 @@
 # Секции настроек шапки и навигации
 
-Дата: 2026-10-26. Запрос владельца: первый из трёх предложенных визуальных вариантов.
+- **Дата.** 2026-10-26
 
-## Результат
+Запрос владельца: первый из трёх предложенных визуальных вариантов.
+
+## Изменения
 
 «Контент → Общее оформление → Шапка и навигация» разделён на три постоянно
 видимые секции: верхняя строка, логотип и навигация. Использован существующий
@@ -22,17 +24,6 @@ controls выбора, удаления или загрузки; пустое з
 ссылок сохранены. Предпросмотр показывает настоящий Nuxt, черновик/публикация
 остаются отдельными действиями.
 
-## Изменённые файлы
-
-- `frontend/admin/src/features/appearance/components/SiteChromeEditor.vue` — три секции и список меню.
-- `frontend/admin/src/features/media/components/MediaImageEditor.vue` — opt-in restriction/compact/uploadLabel, возврат фокуса.
-- `frontend/admin/tests/appearanceLogo.test.ts` — права и read-only preview, прежний default-контракт.
-- `frontend/admin/e2e/appearance.spec.ts` — новый uploader, named sections, pending/axe/overflow/focus на 320–1440 px.
-- `docs/CONTENT_WORKSPACE_UX.md` — согласованная группировка и uploader.
-- `docs/superpowers/plans/2026-10-26-header-settings-sections.md` — план и границы изменения.
-- `design-qa.md` — добавлен отчёт, предыдущие ревью сохранены.
-- `tasks/DONE.md` — статус запроса после проверок.
-
 ## Проверки
 
 - Unit: 47 файлов, 245 тестов PASS, включая три новых permission/preview tests.
@@ -48,6 +39,17 @@ across required widths`. Отдельный повтор без конкурир
   зелёный прогон 659/659; повтор закрывает конкретный тайм-аут.
 - Итоговый `npm run format:check` и `git diff --check`: PASS. Созданные этим запуском
   browser artifacts перенесены в `.tmp`, чтобы они не попадали в source formatting.
+
+## Изменённые файлы
+
+- `frontend/admin/src/features/appearance/components/SiteChromeEditor.vue` — три секции и список меню.
+- `frontend/admin/src/features/media/components/MediaImageEditor.vue` — opt-in restriction/compact/uploadLabel, возврат фокуса.
+- `frontend/admin/tests/appearanceLogo.test.ts` — права и read-only preview, прежний default-контракт.
+- `frontend/admin/e2e/appearance.spec.ts` — новый uploader, named sections, pending/axe/overflow/focus на 320–1440 px.
+- `docs/CONTENT_WORKSPACE_UX.md` — согласованная группировка и uploader.
+- `docs/superpowers/plans/2026-10-26-header-settings-sections.md` — план и границы изменения.
+- `design-qa.md` — добавлен отчёт, предыдущие ревью сохранены.
+- `tasks/DONE.md` — статус запроса после проверок.
 
 ## Визуальные evidence и ограничения
 

@@ -12,12 +12,14 @@ Shell scripts are checked out with LF line endings on Windows so Docker can run 
 
 ## Start
 
+Run the commands from the repository root.
+
 ```powershell
 Copy-Item .env.example .env
 docker compose up --build
 ```
 
-Available services:
+## Services
 
 | Service | URL / port |
 | --- | --- |
@@ -37,6 +39,8 @@ Host artifacts remain intact; files created in this container directory are
 temporary and are discarded when the container stops.
 
 Stop containers with `docker compose down`. Add `--volumes` only when local database and cache data may be discarded.
+
+## Dependency volumes and configuration
 
 Dependency volumes are synchronized with Composer/npm lock files before an application process
 starts. A lock-file change is also a Docker image rebuild input, so `docker compose up --build`

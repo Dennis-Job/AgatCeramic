@@ -1,6 +1,10 @@
 # Стабильная ширина страницы при открытии слоёв
 
-Дата: 2026-10-20. Владелец сообщил о сдвиге сайта при исчезновении/возврате
+- **Дата.** 2026-10-20
+
+## Изменения
+
+Владелец сообщил о сдвиге сайта при исчезновении/возврате
 вертикальной полосы прокрутки.
 
 Причина подтверждена Chromium с классическим scrollbar: при viewport 640 px
@@ -16,7 +20,7 @@ UI-007 `CLIENT_UI_KIT.md` и Client AGENTS.
 Свойство описано в [MDN](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/scrollbar-gutter)
 и [CSS Overflow](https://drafts.csswg.org/css-overflow-3/#scrollbar-gutter-property).
 
-## Проверка
+## Проверки
 
 - До исправления regression воспроизводил сдвиг 15 px; после — геометрия
   страницы одинакова до/во время/после меню, поиска и native modal.

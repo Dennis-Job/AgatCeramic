@@ -1,4 +1,8 @@
-# Значки действий в хедере Client — 2026-10-21
+# Значки действий в хедере Client
+
+- **Дата.** 2026-10-21
+
+## Изменения
 
 В хедер добавлены действия в порядке референса `exampleSite.html`: поиск,
 корзина, боковое меню. Поиск открывает существующую панель поиска по разделам.
@@ -13,6 +17,16 @@
 чтобы текстовый бренд и три кнопки помещались без горизонтальной прокрутки.
 Правило UI-009 внесено в каталог UI-kit и Client AGENTS.
 
+## Проверки
+
+- Client build, typecheck, format:check — PASS.
+- Полный production E2E — 39/39 PASS.
+- Проверены ширины 320, 640, 768, 1024 и 1280 px: порядок, размеры кнопок,
+  отсутствие пересечений и overflow, hover, поиск и возврат фокуса.
+- Пройдены проверки с настоящим классическим scrollbar, анимаций и callback.
+- Независимый UI Design Guard: accepted, замечаний нет.
+- `git diff --check` — PASS. API и БД не изменялись.
+
 ## Изменённые файлы
 
 - `frontend/client/app/components/ui/UiIconButton.vue`
@@ -22,13 +36,3 @@
 - `docs/CLIENT_UI_KIT.md`
 - `docs/CLIENT_HEADER_ACTIONS_2026-10-21.md`
 - `tasks/DONE.md`
-
-## Проверка
-
-- Client build, typecheck, format:check — PASS.
-- Полный production E2E — 39/39 PASS.
-- Проверены ширины 320, 640, 768, 1024 и 1280 px: порядок, размеры кнопок,
-  отсутствие пересечений и overflow, hover, поиск и возврат фокуса.
-- Пройдены проверки с настоящим классическим scrollbar, анимаций и callback.
-- Независимый UI Design Guard: accepted, замечаний нет.
-- `git diff --check` — PASS. API и БД не изменялись.

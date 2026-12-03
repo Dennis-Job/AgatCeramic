@@ -1,9 +1,11 @@
 # Ссылки и примечания каждого баннера меню
 
-Дата: 2026-10-27. Требование владельца: добавить переход по ссылке из баннера
+- **Дата.** 2026-10-27
+
+Требование владельца: добавить переход по ссылке из баннера
 «Меню баннеров» без плашки «Смотреть»; заменить общее примечание индивидуальными.
 
-## Результат
+## Изменения
 
 В Admin у каждого элемента меню есть собственные «Ссылка баннера» и «Примечание
 под баннером». Общее поле убрано из формы. Поля используют текущие UiInput и
@@ -55,20 +57,6 @@ Backup ID: `menu-banner-notes-20261027T115814Z`, срок хранения до 
 одной legacy-записи главной, а также реальных dirty/publication состояний.
 Реальные черновики не публиковались. Commit не создавался.
 
-## Файлы
-
-- Backend: `UpdateHomePageRequest.php`, `ValidatesPageContent.php`, `config/home_page.php`, новая миграция,
-  `MenuBannerDetailsTest.php`; обновлена устаревшая проверка запрета menu URL
-  в `GridBannerLinksTest.php`.
-- Admin: `HomePageBodyEditor.vue`, `homepage.types.ts`, `validation/blocks.ts`,
-  `homeBannerBlocks.test.ts`, `e2e/content-blocks.spec.ts`.
-- Client: `HomeMaterialShowcase.vue`, `services/homePage.ts`, `types/homePage.ts`,
-  `e2e/mock-api.mjs`, `e2e/menu-banner-details.spec.ts`.
-- Документы: `openapi.json`, `OPENAPI_MIGRATION_PLAN.md`, `CLIENT_UI_KIT.md`,
-  `CONTENT_WORKSPACE_UX.md`, этот отчёт и `tasks/DONE.md`.
-
-Предыдущие незакоммиченные изменения ссылок и плашки сетки сохранены.
-
 ## Проверки
 
 - RED: Admin показывал одно общее примечание и не имел ссылок меню;
@@ -104,3 +92,17 @@ Evidence: `.tmp/menu-banner-details/admin-e2e/`, `client-focused/`,
 Backup и содержимое базы в репозитории/evidence не сохранялись. Утверждённая
 палитра не менялась; прежний контраст eyebrow меню 4.25:1 остаётся известным
 замечанием вне этой задачи.
+
+## Изменённые файлы
+
+- Backend: `UpdateHomePageRequest.php`, `ValidatesPageContent.php`, `config/home_page.php`, новая миграция,
+  `MenuBannerDetailsTest.php`; обновлена устаревшая проверка запрета menu URL
+  в `GridBannerLinksTest.php`.
+- Admin: `HomePageBodyEditor.vue`, `homepage.types.ts`, `validation/blocks.ts`,
+  `homeBannerBlocks.test.ts`, `e2e/content-blocks.spec.ts`.
+- Client: `HomeMaterialShowcase.vue`, `services/homePage.ts`, `types/homePage.ts`,
+  `e2e/mock-api.mjs`, `e2e/menu-banner-details.spec.ts`.
+- Документы: `openapi.json`, `OPENAPI_MIGRATION_PLAN.md`, `CLIENT_UI_KIT.md`,
+  `CONTENT_WORKSPACE_UX.md`, этот отчёт и `tasks/DONE.md`.
+
+Предыдущие незакоммиченные изменения ссылок и плашки сетки сохранены.

@@ -1,9 +1,10 @@
 # Доработка Seller UI-kit — мягкие active/focus состояния
 
-Дата: 2026-10-02. Ветка: `codex/admin-seller-redesign`.
-Статус: завершено. UI Design Guard и строгие macOS/Linux прогоны приняты.
+- **Дата.** 2026-10-02
+- **Ветка.** `codex/admin-seller-redesign`
+- **Статус.** завершено. UI Design Guard и строгие macOS/Linux прогоны приняты.
 
-## Результат
+## Изменения
 
 По референсу владельца «Input» и замечанию к переключателю «Все» на `/products`
 убрано наложение насыщенной границы, ring 2 px, белого offset и outline 2 px.
@@ -28,27 +29,7 @@ Forced colors использует системный Highlight outline. Нез�
 Размеры, отступы, типографика, основной акцент, permissions и поведение CRUD
 сохранены. Backend, миграции и API-контракт не менялись.
 
-## Изменённые файлы
-
-Все `src/`, `tests/` и `e2e/` пути здесь относятся к `frontend/admin/`.
-
-- `src/styles/controls.css`, `index.css`, `tokens.css`, `reset.css`,
-  `navigation.css`: единый visual contract и удаление прежних duplicate outlines.
-- `src/components/ui/UiButton.vue`, `UiInput.vue`, `UiTextarea.vue`,
-  `UiSelect.vue`, `UiDatePicker.vue`, `UiRadio.vue`, `UiCheckbox.vue`,
-  `UiTable.vue`, `UiPopover.vue`: ссылки на shared styles; glyph visibility.
-- `src/components/shared/AdminListDetail.vue`, `UiKitShowcase.vue`, `UI_KIT.md`:
-  регион фокуса, tokens и актуальная спецификация.
-- Ссылки на прежние focus classes заменены в `ContactsList.vue`, `OrdersList.vue`,
-  `DraftPreview.vue`, `HomePageHeroEditor.vue`, `MediaReferenceField.vue`,
-  `MediaWorkspace.vue`, `PagesWorkspace.vue`, а также Login/Forgot/Reset views.
-  Локальные копии визуального стиля не добавляются.
-- `tests/catalogComponents.test.ts`: UiTable contract использует общий inset class.
-- `e2e/softFocus.spec.ts`: пять pointer/keyboard/fields/button/inset/forced-color
-  сценариев, включая состояние ошибки, disabled, selected glyph и overflow.
-- Platform baseline, план Seller, `CURRENT_STATE.md`, этот отчёт и task statuses.
-
-## Проверки и независимое ревью
+## Проверки
 
 Итоговые проверки:
 Первый полный прогон каждой OS: 247/255 passed, восемь ожидаемых screenshot
@@ -87,3 +68,23 @@ forced-colors и forced-colors-checkbox. Логи: `/private/tmp/agat-soft-focus
 `agat-soft-focus-preview.log`, `agat-soft-focus-format-final.log` в `/private/tmp/`.
 Manifest и before/actual/diff: `/private/tmp/agat-soft-focus-review/`.
 Коммит и отправка этой доработки не выполнялись.
+
+## Изменённые файлы
+
+Все `src/`, `tests/` и `e2e/` пути здесь относятся к `frontend/admin/`.
+
+- `src/styles/controls.css`, `index.css`, `tokens.css`, `reset.css`,
+  `navigation.css`: единый visual contract и удаление прежних duplicate outlines.
+- `src/components/ui/UiButton.vue`, `UiInput.vue`, `UiTextarea.vue`,
+  `UiSelect.vue`, `UiDatePicker.vue`, `UiRadio.vue`, `UiCheckbox.vue`,
+  `UiTable.vue`, `UiPopover.vue`: ссылки на shared styles; glyph visibility.
+- `src/components/shared/AdminListDetail.vue`, `UiKitShowcase.vue`, `UI_KIT.md`:
+  регион фокуса, tokens и актуальная спецификация.
+- Ссылки на прежние focus classes заменены в `ContactsList.vue`, `OrdersList.vue`,
+  `DraftPreview.vue`, `HomePageHeroEditor.vue`, `MediaReferenceField.vue`,
+  `MediaWorkspace.vue`, `PagesWorkspace.vue`, а также Login/Forgot/Reset views.
+  Локальные копии визуального стиля не добавляются.
+- `tests/catalogComponents.test.ts`: UiTable contract использует общий inset class.
+- `e2e/softFocus.spec.ts`: пять pointer/keyboard/fields/button/inset/forced-color
+  сценариев, включая состояние ошибки, disabled, selected glyph и overflow.
+- Platform baseline, план Seller, `CURRENT_STATE.md`, этот отчёт и task statuses.

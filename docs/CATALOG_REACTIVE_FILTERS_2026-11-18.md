@@ -1,9 +1,11 @@
-# Реактивные фильтры — 2026-11-18
+# Реактивные фильтры
+
+- **Дата.** 2026-11-18
 
 Владелец запросил обновление товаров при выборе фильтра и явно выбрал вариант:
 на компьютере автоматически, на телефоне сохранить «Применить».
 
-## Поведение
+## Изменения
 
 От 1024 px sidebar применяет checkbox, цвет, размер и выбранный select сразу;
 поля цены, текста, числовых/датовых диапазонов — через 350 ms после ввода.
@@ -28,25 +30,6 @@ Mobile drawer продолжает работать с черновиком: т�
 отменяется на route/resize/reset/unmount. Одинаковый механизм используется
 в каталоге, на странице бренда и в защищённом preview.
 
-## Файлы
-
-- `CatalogFilterForm.vue` — auto mode, debounce, validity, cleanup и кнопки.
-- `CatalogAttributeFilter.vue` — пользовательские change-события и min/max.
-- `CatalogPageBody.vue` — подключение sidebar и сохранение выдачи при pending.
-- `useCatalog.ts` — auto navigation state и cache метаданных того же scope.
-  Все четыре файла в `frontend/client/app/features/catalog/`.
-- `frontend/client/app/plugins/catalog-scroll.client.ts` — узкая обёртка Nuxt
-  scrollBehavior после app:mounted; стандартная функция сохраняется для
-  остальных переходов. Фаза выбрана после чтения установленного Nuxt runtime:
-  в app:created он ещё заменяет scrollBehavior.
-- `frontend/client/e2e/catalog-auto-filters.spec.ts` — auto, debounce/validity,
-  Enter, delayed response, history, scroll, resize и mobile cancellation.
-- `catalog.spec.ts`, `catalog-sale.spec.ts`, `catalog-sizes-colors.spec.ts`,
-  `catalog-brand-scope.spec.ts` — прежние desktop-тесты адаптированы под auto;
-  сценарии неприменённого выбора брендов/коллекций сохранены в mobile drawer.
-- `docs/CLIENT_UI_KIT.md` — актуальные UI-035/036 и новый UI-037;
-  план `docs/superpowers/plans/2026-11-18-catalog-reactive-filters.md`, `tasks/DONE.md`.
-
 ## Проверки
 
 - Red: до реализации desktop требовал Apply; отдельно воспроизведён обход
@@ -65,3 +48,22 @@ Mobile drawer продолжает работать с черновиком: т�
 suite и backend suite не запускались: проверены затронутые сценарии; API,
 миграции, данные и зависимости не менялись. Локальный Nuxt-контейнер обновлён.
 Коммит не создавался.
+
+## Изменённые файлы
+
+- `CatalogFilterForm.vue` — auto mode, debounce, validity, cleanup и кнопки.
+- `CatalogAttributeFilter.vue` — пользовательские change-события и min/max.
+- `CatalogPageBody.vue` — подключение sidebar и сохранение выдачи при pending.
+- `useCatalog.ts` — auto navigation state и cache метаданных того же scope.
+  Все четыре файла в `frontend/client/app/features/catalog/`.
+- `frontend/client/app/plugins/catalog-scroll.client.ts` — узкая обёртка Nuxt
+  scrollBehavior после app:mounted; стандартная функция сохраняется для
+  остальных переходов. Фаза выбрана после чтения установленного Nuxt runtime:
+  в app:created он ещё заменяет scrollBehavior.
+- `frontend/client/e2e/catalog-auto-filters.spec.ts` — auto, debounce/validity,
+  Enter, delayed response, history, scroll, resize и mobile cancellation.
+- `catalog.spec.ts`, `catalog-sale.spec.ts`, `catalog-sizes-colors.spec.ts`,
+  `catalog-brand-scope.spec.ts` — прежние desktop-тесты адаптированы под auto;
+  сценарии неприменённого выбора брендов/коллекций сохранены в mobile drawer.
+- `docs/CLIENT_UI_KIT.md` — актуальные UI-035/036 и новый UI-037;
+  план `docs/superpowers/plans/2026-11-18-catalog-reactive-filters.md`, `tasks/DONE.md`.

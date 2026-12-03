@@ -1,6 +1,10 @@
 # Исправление переключения блоков главной
 
-Дата: 2026-10-27. Сценарий: Admin `/content?page=home`, переключение между
+- **Дата.** 2026-10-27
+
+## Изменения
+
+Сценарий: Admin `/content?page=home`, переключение между
 настройками блоков, в том числе «Материалы» и «О проекте».
 
 Причина: API допускает `image_url: null` (контракт `docs/openapi.json`), а общий
@@ -20,17 +24,6 @@
 может отвечать 401; при переключении блока возможен запрос медиатеки, а
 Nuxt-preview независимо проверяет сессию. Ошибки этих запросов обрабатываются
 отдельно. Изменять аутентификацию без подтверждения источника оснований нет.
-
-## Файлы
-
-- `frontend/admin/src/components/ui/UiInput.vue` — общий nullable input.
-- `frontend/admin/src/features/homepage/types/homepage.types.ts` — nullable URL.
-- `frontend/admin/tests/uiInput.test.ts` — текстовый, телефонный и денежный
-  режимы: пустое API-значение, отсутствие ложного изменения, ввод и очистка.
-- `frontend/admin/e2e/content-blocks.spec.ts` — повторное переключение блоков
-  с nullable URL, сохранение правок, перезагрузка, responsive и axe.
-- `frontend/admin/src/components/shared/UI_KIT.md` — контракт поля.
-- Этот отчёт и `tasks/DONE.md` — результаты и статус задачи.
 
 ## Проверки
 
@@ -64,3 +57,14 @@ Evidence: `.tmp/home-block-null/regression/`,
 `original-baseline.log`, `original-media-states.log`, `baseline-comparison.json`.
 Visual baseline не обновлялся. Реальный контент не сохранялся и не публиковался.
 Commit не создавался.
+
+## Изменённые файлы
+
+- `frontend/admin/src/components/ui/UiInput.vue` — общий nullable input.
+- `frontend/admin/src/features/homepage/types/homepage.types.ts` — nullable URL.
+- `frontend/admin/tests/uiInput.test.ts` — текстовый, телефонный и денежный
+  режимы: пустое API-значение, отсутствие ложного изменения, ввод и очистка.
+- `frontend/admin/e2e/content-blocks.spec.ts` — повторное переключение блоков
+  с nullable URL, сохранение правок, перезагрузка, responsive и axe.
+- `frontend/admin/src/components/shared/UI_KIT.md` — контракт поля.
+- Этот отчёт и `tasks/DONE.md` — результаты и статус задачи.

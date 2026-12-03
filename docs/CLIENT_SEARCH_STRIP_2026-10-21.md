@@ -1,4 +1,8 @@
-# Компактный поиск под хедером — 2026-10-21
+# Компактный поиск под хедером
+
+- **Дата.** 2026-10-21
+
+## Изменения
 
 По запросу владельца полноэкранный поиск заменён пробным вариантом: узкая
 полоса на всю доступную ширину окна сразу под sticky header. В одной строке
@@ -26,19 +30,7 @@ Native cancel скрыт. Очистка оставляет поиск откр�
 закрытие симметричное, reduced motion учитывается. Данные и логика поиска
 по разделам прежние; API, БД и поиск товаров не изменялись.
 
-## Изменённые файлы
-
-- `frontend/client/app/components/shared/SiteHeader.vue`
-- `frontend/client/app/components/ui/UiIconButton.vue`
-- `frontend/client/app/assets/css/overlays.css`
-- `frontend/client/e2e/ui-kit.spec.ts`
-- `frontend/client/e2e/callback.spec.ts`
-- `frontend/client/AGENTS.md`
-- `docs/CLIENT_UI_KIT.md` — UI-010 и актуализация UI-001/002/006.
-- `docs/CLIENT_SEARCH_STRIP_2026-10-21.md`
-- `tasks/DONE.md`
-
-## Проверка
+## Проверки
 
 - Build, typecheck, format:check — PASS.
 - Полный production E2E — 40/40 PASS.
@@ -52,3 +44,15 @@ Native cancel скрыт. Очистка оставляет поиск откр�
 - Независимый UI Design Guard — accepted после проверки десяти стабильных
   снимков; замечание об интерактивности topbar устранено.
 - `git diff --check` — PASS.
+
+## Изменённые файлы
+
+- `frontend/client/app/components/shared/SiteHeader.vue`
+- `frontend/client/app/components/ui/UiIconButton.vue`
+- `frontend/client/app/assets/css/overlays.css`
+- `frontend/client/e2e/ui-kit.spec.ts`
+- `frontend/client/e2e/callback.spec.ts`
+- `frontend/client/AGENTS.md`
+- `docs/CLIENT_UI_KIT.md` — UI-010 и актуализация UI-001/002/006.
+- `docs/CLIENT_SEARCH_STRIP_2026-10-21.md`
+- `tasks/DONE.md`

@@ -1,6 +1,8 @@
-# Компактная шапка при прокрутке — 2026-10-02
+# Компактная шапка при прокрутке
 
-## Результат
+- **Дата.** 2026-10-02
+
+## Изменения
 
 При вертикальной прокрутке навигация перемещается из второго ряда в первый,
 между логотипом AgatCeramic и кнопками уведомлений/сотрудника. После прохождения
@@ -22,28 +24,6 @@ Spacer компенсирует удалённый ряд в потоке док
 Заголовки таблицы товаров, scroll margins, предел высоты локальных таблиц и
 компактное меню используют тот же token. Существующий rAF `UiTable` читает
 новую границу после обновления Vue; дополнительный observer не требуется.
-
-## Изменённые файлы
-
-- `frontend/admin/src/layouts/components/AdminHeader.vue` — scroll state,
-  размещение brand/navigation/actions и spacer, cleanup обработчика.
-- `frontend/admin/src/layouts/AdminLayout.vue` — актуальная shell height.
-- `frontend/admin/src/layouts/components/AdminNavigation.vue` — доступный
-  бургер с общим оформлением иконок шапки, прежний dialog разделов.
-- `frontend/admin/src/styles/navigation.css` — двухстрочная и компактная grid.
-- `frontend/admin/src/main.ts`, `frontend/admin/src/styles/index.css` — прямое
-  подключение CSS шапки как отдельного Vite module для актуального dev/HMR.
-- `frontend/admin/e2e/scrollHeader.spec.ts` — переключение 44/45 px, геометрия,
-  неизменность scrollY/размеров документа, таблица, меню, keyboard/Escape и axe.
-- `frontend/admin/e2e/headerPopovers.spec.ts` — ожидаемый Tab-переход в содержимое
-  страницы после меню сотрудника согласно порядку brand/navigation/actions.
-- `frontend/admin/e2e/productPageScroll.spec.ts` — проверка изменяемой границы меню.
-- `frontend/admin/e2e/containerLayout.spec.ts` — положение мобильного бургера
-  рядом с действиями и однострочная шапка на всех проверяемых маршрутах.
-- `frontend/admin/src/components/shared/UI_KIT.md` — контракт поведения.
-- `docs/ADMIN_SELLER_REDESIGN_PLAN.md`, этот отчёт и task ledger.
-
-Backend, миграции и API-контракт не менялись.
 
 ## Проверки
 
@@ -71,6 +51,28 @@ Backend, миграции и API-контракт не менялись.
   осталось тем же (7029); шапка в исходном состоянии сохраняет прежний вид.
   Новых функциональных или визуальных регрессий не обнаружено, snapshots
   в этой доработке не изменялись. Linux прогон не выполнялся.
+
+## Изменённые файлы
+
+- `frontend/admin/src/layouts/components/AdminHeader.vue` — scroll state,
+  размещение brand/navigation/actions и spacer, cleanup обработчика.
+- `frontend/admin/src/layouts/AdminLayout.vue` — актуальная shell height.
+- `frontend/admin/src/layouts/components/AdminNavigation.vue` — доступный
+  бургер с общим оформлением иконок шапки, прежний dialog разделов.
+- `frontend/admin/src/styles/navigation.css` — двухстрочная и компактная grid.
+- `frontend/admin/src/main.ts`, `frontend/admin/src/styles/index.css` — прямое
+  подключение CSS шапки как отдельного Vite module для актуального dev/HMR.
+- `frontend/admin/e2e/scrollHeader.spec.ts` — переключение 44/45 px, геометрия,
+  неизменность scrollY/размеров документа, таблица, меню, keyboard/Escape и axe.
+- `frontend/admin/e2e/headerPopovers.spec.ts` — ожидаемый Tab-переход в содержимое
+  страницы после меню сотрудника согласно порядку brand/navigation/actions.
+- `frontend/admin/e2e/productPageScroll.spec.ts` — проверка изменяемой границы меню.
+- `frontend/admin/e2e/containerLayout.spec.ts` — положение мобильного бургера
+  рядом с действиями и однострочная шапка на всех проверяемых маршрутах.
+- `frontend/admin/src/components/shared/UI_KIT.md` — контракт поведения.
+- `docs/ADMIN_SELLER_REDESIGN_PLAN.md`, этот отчёт и task ledger.
+
+Backend, миграции и API-контракт не менялись.
 
 ## Уточнение после проверки открытой dev-страницы
 

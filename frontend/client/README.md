@@ -12,15 +12,17 @@ npm run format:check
 npm run build
 ```
 
-The storefront follows `docs/CLIENT_UI_KIT.md` and fetches
+## Storefront content and navigation
+
+The storefront follows the [Client UI-kit](../../docs/CLIENT_UI_KIT.md) and fetches
 managed content from Laravel `GET /api/v1/home-page` during SSR. Text, section images, the selected
 published slider and homepage SEO are edited in Admin → «Контент» → «Страницы» → «Главная».
 Banner content and order are edited in the page's slider block. Saving changes updates a
 draft; explicit page publication updates its public snapshot. The shared header, navigation and
 footer use `GET /api/v1/site-appearance` in the persistent Nuxt layout and are edited/published
 separately in «Контент» → «Общее оформление». They remain available when the homepage is unpublished.
-Up to four navigation items appear in the desktop header with wrapping for long labels; longer
-menus use the existing drawer with every configured link. Publication of a page preserves the
+Above 1024 px, configured items appear in the desktop header with wrapping for long labels.
+At 1024 px and below, the menu button opens the navigation drawer. Publication of a page preserves the
 published appearance, and publication of appearance preserves all page drafts and snapshots.
 The homepage renders the ordered typed `blocks` instead of a fixed section order. Local optimized images
 remain as initial values until replaced through the media library. Homepage category cards are editorial
@@ -36,11 +38,15 @@ keep the dedicated category scope while adding `noindex,follow`. Legacy `/catalo
 links still filter the catalog and canonicalize to the active category or its managed override.
 Menu search filters managed navigation links.
 
+### Browser checks
+
 After `npm ci`, `npm run build` and `npx playwright install chromium`, run `npm run test:e2e`.
 The suite starts the production SSR build on port 3015 and a synthetic API on 8015; it never
 uses the development database. It checks SSR, safe text, block order/disabled states, pagination,
 retry/empty/404/503 states, hydration, axe, and 320/640/768/1024/1280 layouts. Screenshots are saved
 in ignored `.tmp/client-e2e` at the repository root.
+
+## SEO and indexing
 
 Managed pages also render at `/<slug>` using the same content view. `/home` permanently
 redirects to `/`; `/preview` remains reserved. Published `is_indexable: false` produces
@@ -65,6 +71,8 @@ settings are unpublished. Published `is_indexable: false` excludes it. Any upstr
 or pagination failure returns 503 without a partial sitemap. The response
 uses `Cache-Control: no-store`. `/robots.txt` advertises this sitemap and blocks
 `/preview` and its descendants. Crawlers can read the robots meta tag on public pages.
+
+## Runtime configuration
 
 Set `NUXT_PUBLIC_SITE_URL` to the production origin for canonical, Open Graph and sitemap
 URLs. Without it, pages use the current request origin.

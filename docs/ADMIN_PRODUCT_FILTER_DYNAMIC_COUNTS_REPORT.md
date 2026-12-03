@@ -1,6 +1,8 @@
-# Динамические счётчики и устранение 429 на странице товаров — 2026-10-03
+# Динамические счётчики и устранение 429 на странице товаров
 
-## Результат
+- **Дата.** 2026-10-03
+
+## Изменения
 
 Четыре значения счётчиков учитывают пересечение выбранных фильтров:
 
@@ -35,7 +37,7 @@ authorization. OpenAPI и API guide обновлены; схему БД и rate 
 - Целевые Backend API и OpenAPI contract tests: 5 passed, 181 assertions.
 - OpenAPI JSON parsing и git diff --check пройдены.
 
-## Основные изменённые файлы
+## Изменённые файлы
 
 - backend/app/Queries/ProductQuery.php
 - backend/app/Http/Controllers/Api/V1/Admin/ProductController.php

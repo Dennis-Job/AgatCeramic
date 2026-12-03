@@ -1,9 +1,11 @@
-# Компактные фильтры каталога — 2026-11-18
+# Компактные фильтры каталога
+
+- **Дата.** 2026-11-18
 
 Замечания владельца: поля, checkbox-строки, бейджи применённых фильтров
 и пустые интервалы слишком большие; контур checkbox должен быть серым.
 
-## Решение
+## Изменения
 
 Использованы явные компактные варианты общих primitives: изменение всех
 форм магазина было бы шире запроса, а локальные переопределения общих
@@ -20,18 +22,6 @@
   gap 8 px, перенос длинных подписей, меньше отступы toolbar/applied row.
 - При coarse pointer поля, select, checkbox-строки, chips и ссылка
   «Весь каталог» имеют цель от 44 px.
-
-## Изменённые файлы
-
-- `frontend/client/app/components/ui/UiTextField.vue`, `UiSelect.vue`,
-  `UiCheckbox.vue`, `UiButton.vue` — варианты размера и общие состояния.
-- `frontend/client/app/features/catalog/components/CatalogFilterForm.vue`,
-  `CatalogAttributeFilter.vue`, `CatalogPageBody.vue` — использование
-  компактных controls и плотность компоновки.
-- `frontend/client/e2e/catalog.spec.ts` — keyboard/forced colors/touch;
-  `ui-select.spec.ts` — новая высота компактного trigger.
-- `docs/CLIENT_UI_KIT.md` — актуальное UI-034 и новое UI-035;
-  `tasks/DONE.md` — статус задачи.
 
 ## Проверки
 
@@ -64,3 +54,15 @@
 
 Backend/API/БД и миграции не менялись. Safari/Firefox отдельно не проверялись.
 Коммит не создавался.
+
+## Изменённые файлы
+
+- `frontend/client/app/components/ui/UiTextField.vue`, `UiSelect.vue`,
+  `UiCheckbox.vue`, `UiButton.vue` — варианты размера и общие состояния.
+- `frontend/client/app/features/catalog/components/CatalogFilterForm.vue`,
+  `CatalogAttributeFilter.vue`, `CatalogPageBody.vue` — использование
+  компактных controls и плотность компоновки.
+- `frontend/client/e2e/catalog.spec.ts` — keyboard/forced colors/touch;
+  `ui-select.spec.ts` — новая высота компактного trigger.
+- `docs/CLIENT_UI_KIT.md` — актуальное UI-034 и новое UI-035;
+  `tasks/DONE.md` — статус задачи.

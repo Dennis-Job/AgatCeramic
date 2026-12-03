@@ -2,11 +2,17 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
+## Context
+
 **Goal:** Номера `customer_id-sequence`, постоянный клиент по нормализованному телефону.
+
 **Architecture:** Backend-only: customers с nullable unique phone и last_order_sequence,
 nullable FK/sequence в orders; атомарное выделение в существующей checkout transaction.
+
 **Tech Stack:** Laravel 13, PostgreSQL, PHPUnit/SQLite, Pint, PHPStan.
-**Spec:** ../specs/2026-11-09-readable-order-numbers-design.md — утверждена владельцем.
+
+**Spec:** [`2026-11-09-readable-order-numbers-design.md`](../specs/2026-11-09-readable-order-numbers-design.md) — утверждена владельцем.
+
 **Execution:** Основная реализация в текущей рабочей папке; независимому агенту —
 только PostgreSQL integration tests/support worker. Ветка codex/readable-order-numbers.
 Без коммитов. Повторное разрешение на реализацию не запрашивать: оно дано владельцем.
@@ -28,12 +34,15 @@ nullable FK/sequence в orders; атомарное выделение в сущ�
 - Обезличивание последнего заказа: телефон удалён, новый ID при повторной покупке.
 - История и rollback: старые номера/поиск сохранены; выданные номера нельзя потерять при rollback.
 
+## Tasks
+
 ### Task 1: Allocation and checkout
 
 **Files:** new customers/orders migration, app/Models/Customer.php,
 app/Services/OrderNumberService.php, app/Services/OrderCreationService.php,
 app/Models/Order.php, app/Http/Requests/Api/V1/StoreOrderRequest.php,
 tests/Feature/Api/ReadableOrderNumberTest.php, tests/Feature/Api/OrderCreationTest.php.
+
 **Interface:** OrderNumberService::generate(string $phone): array{customer_id: int,
 customer_order_sequence: int, order_number: string}; requires caller transaction.
 
@@ -52,6 +61,7 @@ customer_order_sequence: int, order_number: string}; requires caller transaction
 tests/Feature/Retention/OrderCustomerRetentionTest.php,
 tests/Integration/PostgresReadableOrderNumberTest.php,
 tests/Support/readable_order_number_worker.php, migration tests.
+
 **Interface:** existing anonymize(Order, CarbonImmutable): void / delete(Order): void.
 
 - [x] Add RED retention tests covering remaining/last order, delete and anonymize,

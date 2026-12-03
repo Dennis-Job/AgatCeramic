@@ -1,10 +1,11 @@
 # Доработка TASK-A058/A062 — шапка Admin
 
-Дата: 2026-10-02. Ветка: `codex/admin-seller-redesign`.
-Статус: завершена; UI Design Guard принял результат, строгие macOS/Linux
-и real Nuxt gates пройдены.
+- **Дата.** 2026-10-02
+- **Ветка.** `codex/admin-seller-redesign`
+- **Статус.** завершена; UI Design Guard принял результат, строгие macOS/Linux
+  и real Nuxt gates пройдены.
 
-## Результат
+## Изменения
 
 По второму референсу владельца глобальный поиск удалён из общей шапки.
 Бренд, навигация и нижний разделитель следуют ранее принятому контейнеру 1280 px.
@@ -39,28 +40,7 @@ hover-окно без перехвата фокуса. Клик по друго�
 меню показывает alert, повторный выход доступен; busy-кнопка предотвращает
 повторный запрос. API-контракт, backend и миграции не менялись.
 
-## Изменённые файлы
-
-- `src/layouts/components/AdminHeader.vue`, `AdminNavigation.vue`,
-  `AdminNotifications.vue`, `AdminUserMenu.vue`: композиция общей шапки.
-- `src/components/ui/UiPopover.vue`: общий popup, focus/hover/touch/viewport.
-- `src/styles/navigation.css`, `tokens.css`, `utilities.css`: разделитель,
-  иконки, account actions, колонки и удаление старого search rule.
-- `src/services/auth.ts`: обработка неуспешного ответа logout.
-- `src/components/shared/UiKitShowcase.vue`, `UI_KIT.md`,
-  `tests/uiKitShowcase.test.ts`: primitive, tokens и инвентарь 18 Ui-компонентов.
-- `e2e/headerPopovers.spec.ts`: 8 сценариев шапки, popup, permissions,
-  long data, touch, keyboard, short viewport, logout error/busy/retry.
-- `e2e/navigation.spec.ts`, `catalog.spec.ts`: уникальные ID desktop-панелей;
-  `smoke/adminFullStack.spec.ts`: выход через новое меню сотрудника.
-- Platform baseline, план редизайна, `CURRENT_STATE.md`, отчёты A058/A062
-  и task statuses: актуальная спецификация и результаты проверки.
-
-Все `src/`, `tests/`, `e2e/`, `smoke/` пути здесь относятся к `frontend/admin/`.
-Предыдущие изменения общего контейнера сохранены и описаны отдельно в
-[`ADMIN_CONTAINER_REFINEMENT_REPORT.md`](ADMIN_CONTAINER_REFINEMENT_REPORT.md).
-
-## Проверки и независимое ревью
+## Проверки
 
 | Проверка | Результат |
 | --- | --- |
@@ -111,3 +91,24 @@ Evidence текущих состояний: `frontend/admin/.tmp/header-popovers
 `/private/tmp/agat-header-review/{darwin,linux}/manifest.json`.
 
 Коммиты не создавались.
+
+## Изменённые файлы
+
+- `src/layouts/components/AdminHeader.vue`, `AdminNavigation.vue`,
+  `AdminNotifications.vue`, `AdminUserMenu.vue`: композиция общей шапки.
+- `src/components/ui/UiPopover.vue`: общий popup, focus/hover/touch/viewport.
+- `src/styles/navigation.css`, `tokens.css`, `utilities.css`: разделитель,
+  иконки, account actions, колонки и удаление старого search rule.
+- `src/services/auth.ts`: обработка неуспешного ответа logout.
+- `src/components/shared/UiKitShowcase.vue`, `UI_KIT.md`,
+  `tests/uiKitShowcase.test.ts`: primitive, tokens и инвентарь 18 Ui-компонентов.
+- `e2e/headerPopovers.spec.ts`: 8 сценариев шапки, popup, permissions,
+  long data, touch, keyboard, short viewport, logout error/busy/retry.
+- `e2e/navigation.spec.ts`, `catalog.spec.ts`: уникальные ID desktop-панелей;
+  `smoke/adminFullStack.spec.ts`: выход через новое меню сотрудника.
+- Platform baseline, план редизайна, `CURRENT_STATE.md`, отчёты A058/A062
+  и task statuses: актуальная спецификация и результаты проверки.
+
+Все `src/`, `tests/`, `e2e/`, `smoke/` пути здесь относятся к `frontend/admin/`.
+Предыдущие изменения общего контейнера сохранены и описаны отдельно в
+[`ADMIN_CONTAINER_REFINEMENT_REPORT.md`](ADMIN_CONTAINER_REFINEMENT_REPORT.md).

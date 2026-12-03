@@ -1,4 +1,8 @@
-# Фото товаров из таблицы Admin — 2026-10-03
+# Фото товаров из таблицы Admin
+
+- **Дата.** 2026-10-03
+
+## Изменения
 
 В таблице `/products` пустая миниатюра заменена светлой кнопкой с плюсом.
 Если фото задано, миниатюра показывает карандаш на затемнённой подложке при
@@ -24,19 +28,6 @@ loading, ошибка коллекции с повторной загрузко�
 backdrop close `UiDialog`; доступ определяется `catalog.manage`, backend
 authorization сохранена. Фото в модальном окне использует `UiImagePreview`
 с contain и fallback для недоступных URL.
-
-## Изменённые файлы
-
-- `frontend/admin/src/features/products/components/ProductPhotoAction.vue` —
-  доменная кнопка плюс/карандаш поверх существующих `UiButton`/`UiImagePreview`.
-- `frontend/admin/src/features/products/components/ProductEditor.vue` —
-  действие миниатюры, фото-режим dialog, loading/retry, header/footer.
-- `frontend/admin/src/features/products/components/ProductImagesSection.vue` —
-  переиспользуемый preview целого фото с fallback.
-- `frontend/admin/src/features/products/composables/useProductEditor.ts` —
-  открытие и загрузка только фото, защита поздних ответов, очистка pending файла.
-- `frontend/admin/e2e/productPhotos.spec.ts` — 6 новых сценариев фото-редактора.
-- Этот отчёт и `tasks/DONE.md` — итог и статус задачи.
 
 ## Проверки
 
@@ -67,6 +58,19 @@ e2e/catalog.spec.ts --reporter=list` — 57/57 passed на macOS Chromium.
 
 Полный Admin E2E и visual baseline не запускались: shared UI, tokens и layout
 не менялись; выполнена профильная регрессия каталога.
+
+## Изменённые файлы
+
+- `frontend/admin/src/features/products/components/ProductPhotoAction.vue` —
+  доменная кнопка плюс/карандаш поверх существующих `UiButton`/`UiImagePreview`.
+- `frontend/admin/src/features/products/components/ProductEditor.vue` —
+  действие миниатюры, фото-режим dialog, loading/retry, header/footer.
+- `frontend/admin/src/features/products/components/ProductImagesSection.vue` —
+  переиспользуемый preview целого фото с fallback.
+- `frontend/admin/src/features/products/composables/useProductEditor.ts` —
+  открытие и загрузка только фото, защита поздних ответов, очистка pending файла.
+- `frontend/admin/e2e/productPhotos.spec.ts` — 6 новых сценариев фото-редактора.
+- Этот отчёт и `tasks/DONE.md` — итог и статус задачи.
 
 ## Уточнение области загрузки и галереи — 2026-10-03
 
@@ -134,7 +138,7 @@ Laravel server. Обновлены инструкции `docs/ENVIRONMENT.md` и
 Runtime-ссылка игнорируется Git; в репозиторий не добавлялись сами фото.
 Файлы и записи товаров не изменялись, приватный диск не опубликован.
 
-Проверки:
+### Проверки
 
 - До исправления URL существующего фото — HTTP 403; после исправления оба
   URL — **HTTP 200, Content-Type image/png**, размеры 345134 и 72605 байт.
@@ -152,7 +156,7 @@ Runtime-ссылка игнорируется Git; в репозиторий н�
 Если окно уже показывало ошибку, его следует закрыть и открыть заново либо
 обновить страницу, чтобы браузер повторил запрос изображений.
 
-# Общие пустые состояния и открытие фото-модалки — 2026-10-03
+## Общие пустые состояния и открытие фото-модалки — 2026-10-03
 
 Общий `UiEmptyState` показывает пустые коллекции Admin на голубой поверхности
 Seller UI-kit с иконкой и читаемой подписью, без рамок. Фото товара без

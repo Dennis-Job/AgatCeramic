@@ -1,10 +1,14 @@
 # Нижний блок бокового меню
 
+- **Дата.** 2026-10-29
+
+## Изменения
+
 Запрос владельца: повторить нижнюю часть бокового меню из exampleSite.html —
 телефон сайта, почта, текст, ниже ссылки на соцсети. Реализация начата 2026-10-28,
 завершена 2026-10-29.
 
-Источники данных:
+### Источники данных
 
 - Телефон и email — существующие «Настройки сайта». Повторных запросов нет:
   StorefrontHeader уже загружает контакты для верхней полосы. На экране общая
@@ -29,21 +33,7 @@ footer.tagline; явно пустое/nullable значение нормализ
 ответ требует OpenAPI v12.0 по существующей strict-schema policy; порядок
 rollout/rollback описан в OPENAPI_MIGRATION_PLAN.md. Миграций БД нет.
 
-Основные изменённые файлы:
-
-- Backend: UpdateHomePageRequest, HomePageManagementService, queries
-  SiteAppearanceQuery/HomePageContentQuery/PublishedPageQuery, новый
-  Support/SiteHeader.php; HeaderMenuNoteTest.php.
-- Admin: SiteChromeEditor, useAppearance, services/appearance, appearance.types,
-  navigationAppearance.test.ts, e2e/appearance.spec.ts. Нормализация зависимых
-  старых значений не создаёт ложный dirty state и сохраняет локальные правки.
-- Client: SiteMenuFooter, SiteHeader, StorefrontHeader, default layout и preview,
-  types/homePage и services/homePage; menu-contacts.spec.ts, mock-api и актуальные
-  ожидания навигации/фокуса в callback/content-pages/header-navigation/submenus.
-- Документация: API, OpenAPI, migration plan, CLIENT_UI_KIT,
-  CONTENT_WORKSPACE_UX, план docs/superpowers/plans/2026-10-28-menu-contacts.md.
-
-Проверки:
+## Проверки
 
 - Backend: 665 passed, 1 existing skip, 7369 assertions; профильные 9/105.
   PHPStan, Pint, architecture, Composer validate/audit, OpenAPI lint,
@@ -71,3 +61,17 @@ client-final.log и responsive screenshots в client/, admin-final/.
 Первый полный Client-прогон обнаружил устаревшее ожидание Shift+Tab на поиск:
 теперь последний focusable элемент — ссылка email (либо соцсеть при наличии).
 Сценарий приведён к новому порядку; production logic для этого не менялась.
+
+## Изменённые файлы
+
+- Backend: UpdateHomePageRequest, HomePageManagementService, queries
+  SiteAppearanceQuery/HomePageContentQuery/PublishedPageQuery, новый
+  Support/SiteHeader.php; HeaderMenuNoteTest.php.
+- Admin: SiteChromeEditor, useAppearance, services/appearance, appearance.types,
+  navigationAppearance.test.ts, e2e/appearance.spec.ts. Нормализация зависимых
+  старых значений не создаёт ложный dirty state и сохраняет локальные правки.
+- Client: SiteMenuFooter, SiteHeader, StorefrontHeader, default layout и preview,
+  types/homePage и services/homePage; menu-contacts.spec.ts, mock-api и актуальные
+  ожидания навигации/фокуса в callback/content-pages/header-navigation/submenus.
+- Документация: API, OpenAPI, migration plan, CLIENT_UI_KIT,
+  CONTENT_WORKSPACE_UX, план docs/superpowers/plans/2026-10-28-menu-contacts.md.

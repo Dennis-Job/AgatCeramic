@@ -1,9 +1,11 @@
-# Фильтры товаров: счётчики и сброс — 2026-10-02
+# Фильтры товаров: счётчики и сброс
+
+- **Дата.** 2026-10-02
 
 Продолжение [первой доработки фильтров](ADMIN_PRODUCT_FILTER_REFINEMENT_REPORT.md)
 по дополнительному запросу владельца.
 
-## Результат
+## Изменения
 
 - Видимые заголовки «Активность»/«Распродажа» скрыты через `hideLabel` общего
   `UiSegmentedControl`; legend остаётся доступным скринридеру.
@@ -51,7 +53,7 @@ selected текст сразу был контрастным.
 Снимки находятся в `frontend/admin/.tmp/product-filter-counts-review/`;
 E2E используют контролируемые mock API, реальный каталог не изменяется.
 
-## Файлы этой доработки
+## Изменённые файлы
 
 - `frontend/admin/src/components/ui/UiSegmentedControl.vue`
 - `frontend/admin/src/components/ui/UiButton.vue`
@@ -68,7 +70,6 @@ E2E используют контролируемые mock API, реальный
   отдельные count-запросы с `per_page=1`.
 - Пять macOS и пять Linux `/products` baseline.
 - Этот отчёт, `tasks/TODO.md`, `tasks/DONE.md`.
-
 
 ## Уточнение кнопки сброса от 2026-10-02
 

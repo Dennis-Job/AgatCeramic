@@ -1,4 +1,6 @@
-# Размеры и цвета в фильтрах — 2026-11-18
+# Размеры и цвета в фильтрах
+
+- **Дата.** 2026-11-18
 
 По замечаниям владельца:
 
@@ -11,7 +13,7 @@
 `#FFFFFF` / Белый, `#EFDFCE` / Песочный и `#808080` / Серый. Значения проверены
 заново в локальном API. Формат хранения и товарные данные не менялись.
 
-## Реализация
+## Изменения
 
 `PublicCatalogAttributeQuery` получает DISTINCT строковые значения `razmer`
 (string/text) по всему публичному category scope. Сохраняются фильтруемость,
@@ -30,18 +32,6 @@ checked и inherited disabled. Круг 24 px, цель 32 px и touch 44 px, р
 сохранена. `CatalogAttributeFilter` переиспользует этот primitive и обычный
 UiCheckbox для размеров; общая форма обслуживает каталог, бренд и preview.
 Draft/Apply, мобильная отмена, chips, reset, history и reload сохранены.
-
-## Изменённые файлы
-
-- `backend/app/Http/Requests/Api/V1/PublicCatalogRequest.php`;
-- `backend/app/Queries/PublicCatalogAttributeQuery.php`;
-- `backend/tests/Feature/Api/PublicCatalogSizeFilterTest.php`;
-- `docs/openapi.json`, `docs/API.md`, `docs/CLIENT_UI_KIT.md` (UI-036);
-- `frontend/client/app/components/ui/UiColorSwatch.vue`;
-- `frontend/client/app/utils/hexColor.ts`;
-- `frontend/client/app/features/catalog/components/CatalogAttributeFilter.vue`;
-- `frontend/client/e2e/catalog-sizes-colors.spec.ts`, `e2e/fixtures/catalog-api.mjs`;
-- план `docs/superpowers/plans/2026-11-18-catalog-sizes-colors.md`, `tasks/DONE.md`.
 
 ## Проверки
 
@@ -68,3 +58,15 @@ Draft/Apply, мобильная отмена, chips, reset, history и reload с
 `.image-empty` у карточек с отсутствующим изображением; новой ошибки нет.
 Локальный Nuxt-контейнер перезапущен для обновления файлов Windows.
 Миграций, изменений Admin, мутаций товарных данных и коммита нет.
+
+## Изменённые файлы
+
+- `backend/app/Http/Requests/Api/V1/PublicCatalogRequest.php`;
+- `backend/app/Queries/PublicCatalogAttributeQuery.php`;
+- `backend/tests/Feature/Api/PublicCatalogSizeFilterTest.php`;
+- `docs/openapi.json`, `docs/API.md`, `docs/CLIENT_UI_KIT.md` (UI-036);
+- `frontend/client/app/components/ui/UiColorSwatch.vue`;
+- `frontend/client/app/utils/hexColor.ts`;
+- `frontend/client/app/features/catalog/components/CatalogAttributeFilter.vue`;
+- `frontend/client/e2e/catalog-sizes-colors.spec.ts`, `e2e/fixtures/catalog-api.mjs`;
+- план `docs/superpowers/plans/2026-11-18-catalog-sizes-colors.md`, `tasks/DONE.md`.

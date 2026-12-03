@@ -1,10 +1,11 @@
 # Доработка TASK-A057–TASK-A062 — единый контейнер Admin
 
-Дата: 2026-10-02. Ветка: `codex/admin-seller-redesign`.
-Статус: завершена; независимый UI Design Guard принял macOS/Linux
-и настоящий Nuxt-preview, финальные gates пройдены.
+- **Дата.** 2026-10-02
+- **Ветка.** `codex/admin-seller-redesign`
+- **Статус.** завершена; независимый UI Design Guard принял macOS/Linux
+  и настоящий Nuxt-preview, финальные gates пройдены.
 
-## Результат
+## Изменения
 
 По уточнённому референсу владельца меню, заголовки, действия, фильтры,
 feedback, пагинация, медиазагрузка, обзорные экраны, формы и редакторы имеют
@@ -35,7 +36,7 @@ API, permissions, CRUD/import/export, unsaved guards, публикация, шр
 размеры текста и схема БД не менялись. Миграций и обновления OpenAPI не требуется.
 Commit/push не создавались.
 
-## Проверки и ревью
+## Проверки
 
 - `npm run check`: lint, format, 64 unit, TypeScript и production build пройдены.
 - Новый geometry suite: 19 маршрутов/вариантов ×8 ширин

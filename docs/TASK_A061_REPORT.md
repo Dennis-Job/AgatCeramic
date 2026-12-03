@@ -1,9 +1,10 @@
 # TASK-A061 — контент, dashboard и простые формы
 
-Дата: 2026-10-01. Ветка: `codex/admin-seller-redesign`.
-Статус: завершена; независимый UI Design Guard принял результат.
+- **Дата.** 2026-10-01
+- **Ветка.** `codex/admin-seller-redesign`
+- **Статус.** завершена; независимый UI Design Guard принял результат.
 
-## Результат
+## Изменения
 
 Dashboard и обзор магазинов используют общий `AdminWorkspace mode=overview`
 с максимумом 1280 px. Профиль и настройки используют `mode=form`, максимум
@@ -106,7 +107,7 @@ Integration config запускает Admin Vite 5176, production Nuxt 3015 и f
 API 8015; обычная production Admin suite использует 4173 и mock iframe.
 Проверки, использующие API 8015, запускать последовательно.
 
-## Изменённые файлы TASK-A061
+## Изменённые файлы
 
 Все пути ниже относительно репозитория; изменения предыдущей TASK-A060
 перечислены отдельно в [TASK_A060_REPORT.md](TASK_A060_REPORT.md).

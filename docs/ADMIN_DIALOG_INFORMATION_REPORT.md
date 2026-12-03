@@ -1,4 +1,8 @@
-# Admin dialog information footers — 2026-10-03
+# Admin dialog information footers
+
+- **Дата.** 2026-10-03
+
+## Changes
 
 Moved standalone explanatory copy in Admin dialogs into a shared `UiDialogFooter`
 with the blue `UiAlert tone="info"` used by the product photo dialog. The footer

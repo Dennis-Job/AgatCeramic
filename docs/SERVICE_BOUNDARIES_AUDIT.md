@@ -1,10 +1,10 @@
 # Исторический аудит сервисов и границ модулей (TASK-A009)
 
-> **Статус:** исторический evidence-снимок на дату проверки. Указанные ниже пути, количества и
+> **Статус.** исторический evidence-снимок на дату проверки. Указанные ниже пути, количества и
 > результаты тестов не являются текущими метриками. Актуальное состояние описано в
 > [`CURRENT_STATE.md`](CURRENT_STATE.md), действующие проверки — в [`CI.md`](CI.md).
 
-Дата аудита: 2026-09-09.
+- **Дата.** 2026-09-09
 
 ## Confirmed strengths
 
@@ -20,7 +20,7 @@
 - Product workbook imports retain checkpoints/row items under import-row locks; their documented
   resume semantics are not to be weakened by a controller-level refactor.
 
-## Confirmed findings
+## Выявленные проблемы
 
 ### A009-1 — import submission and orchestration are duplicated
 

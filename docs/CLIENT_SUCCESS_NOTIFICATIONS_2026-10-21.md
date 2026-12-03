@@ -1,10 +1,12 @@
-# Client: уведомления об успешной отправке — 2026-10-21
+# Client: уведомления об успешной отправке
+
+- **Дата.** 2026-10-21
 
 Выполнено по запросу владельца. Успех заявок на звонок и партнёрство
 показывается общим toast по образцу рассылки/checkout в `exampleSite.html`.
 Ошибки, валидация, сохранение ввода при ошибке и API-контракт сохранены.
 
-## Поведение
+## Изменения
 
 - Ink-фон, белый текст 12 px, tracking .1em, padding 15×28 px.
 - Положение снизу по центру доступной ширины, отступ 32 px плюс safe area.
@@ -16,20 +18,6 @@
 - Partnership очищает поля, сохраняет форму и положение прокрутки.
 - Постоянный `role=status` с `aria-atomic`, без захвата фокуса и pointer events.
   Состояние изолировано Nuxt `useState`; таймер очищается при unmount.
-
-## Изменённые файлы
-
-- `frontend/client/app/components/ui/UiSuccessNotification.vue` — общий toast.
-- `frontend/client/app/composables/useSuccessNotification.ts` — общее состояние.
-- `frontend/client/app/app.vue` — единственный host, включая preview.
-- `frontend/client/app/features/callback/components/CallbackRequestDialog.vue`.
-- `frontend/client/app/features/partnership/components/PartnershipSection.vue`.
-- `frontend/client/app/features/partnership/composables/usePartnerRequest.ts`.
-- `frontend/client/e2e/success-notification.spec.ts` — lifetime, повторный успех,
-  normal/reduced motion, оформление и возврат фокуса.
-- `frontend/client/e2e/{callback,cooperation,overlay-motion,phone-mask}.spec.ts` —
-  обновлены проверки успешной отправки; проверки ошибок и защиты ввода сохранены.
-- `docs/CLIENT_UI_KIT.md` — каталог и правило UI-011; этот отчёт и `tasks/DONE.md`.
 
 ## Проверки
 
@@ -48,3 +36,17 @@
 E2E использует изолированный mock API, реальные письма не отправлялись.
 Build и финальные E2E выполнены вне Windows sandbox из-за EPERM в `.output`
 и ограничений завершения тестовых процессов. Commit не создавался.
+
+## Изменённые файлы
+
+- `frontend/client/app/components/ui/UiSuccessNotification.vue` — общий toast.
+- `frontend/client/app/composables/useSuccessNotification.ts` — общее состояние.
+- `frontend/client/app/app.vue` — единственный host, включая preview.
+- `frontend/client/app/features/callback/components/CallbackRequestDialog.vue`.
+- `frontend/client/app/features/partnership/components/PartnershipSection.vue`.
+- `frontend/client/app/features/partnership/composables/usePartnerRequest.ts`.
+- `frontend/client/e2e/success-notification.spec.ts` — lifetime, повторный успех,
+  normal/reduced motion, оформление и возврат фокуса.
+- `frontend/client/e2e/{callback,cooperation,overlay-motion,phone-mask}.spec.ts` —
+  обновлены проверки успешной отправки; проверки ошибок и защиты ввода сохранены.
+- `docs/CLIENT_UI_KIT.md` — каталог и правило UI-011; этот отчёт и `tasks/DONE.md`.

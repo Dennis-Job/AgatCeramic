@@ -1,4 +1,6 @@
-# Подменю: стрелка и плавное раскрытие — 2026-10-28
+# Подменю: стрелка и плавное раскрытие
+
+- **Дата.** 2026-10-28
 
 Уточнение владельца: убрать стрелку подменю только в шапке магазина, сделать
 открытие и закрытие плавнее и в шапке, и в боковом меню.
@@ -19,22 +21,6 @@
   переключение групп, быстрое повторное открытие и другие панели сохранены.
 - Положение хранится отдельно для каждой группы, поэтому выходящий dropdown
   не перескакивает к следующему открытому пункту.
-
-## Файлы
-
-- `frontend/client/app/components/shared/SiteNavigation.vue` — общая разметка,
-  условия иконки, inert/aria-hidden и положения групп.
-- `frontend/client/app/assets/css/tokens.css`, `overlays.css` — общий motion.
-- `frontend/client/e2e/navigation-submenu-motion.spec.ts` — новые браузерные
-  регрессии движения/высоты, закрытия, повторного открытия и пяти ширин.
-- `frontend/client/e2e/navigation-submenus.spec.ts` — ожидание конечной opacity
-  перед статичным screenshot сохранённого preview.
-- `docs/CLIENT_UI_KIT.md` — правило UI-014 и актуальный визуальный контракт;
-  `docs/CONTENT_WORKSPACE_UX.md`, tasks и этот отчёт.
-
-Независимая правка ссылки логотипа в SiteHeader с `/#home` на `/`, появившаяся
-в рабочем дереве при продолжении, сохранена; файл только форматирован Prettier.
-API, БД, миграции и Admin не менялись. Палитра и остальные motion-правила сохранены.
 
 ## Проверки
 
@@ -59,3 +45,19 @@ Evidence: `.tmp/submenu-motion/verified/` (финальные кадры),
 (не входят в Git).
 Коммиты, push и публикация содержимого не выполнялись. Рабочая ветка:
 `codex/submenu-motion`.
+
+## Изменённые файлы
+
+- `frontend/client/app/components/shared/SiteNavigation.vue` — общая разметка,
+  условия иконки, inert/aria-hidden и положения групп.
+- `frontend/client/app/assets/css/tokens.css`, `overlays.css` — общий motion.
+- `frontend/client/e2e/navigation-submenu-motion.spec.ts` — новые браузерные
+  регрессии движения/высоты, закрытия, повторного открытия и пяти ширин.
+- `frontend/client/e2e/navigation-submenus.spec.ts` — ожидание конечной opacity
+  перед статичным screenshot сохранённого preview.
+- `docs/CLIENT_UI_KIT.md` — правило UI-014 и актуальный визуальный контракт;
+  `docs/CONTENT_WORKSPACE_UX.md`, tasks и этот отчёт.
+
+Независимая правка ссылки логотипа в SiteHeader с `/#home` на `/`, появившаяся
+в рабочем дереве при продолжении, сохранена; файл только форматирован Prettier.
+API, БД, миграции и Admin не менялись. Палитра и остальные motion-правила сохранены.

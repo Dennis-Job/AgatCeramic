@@ -1,4 +1,6 @@
-# Алфавитное меню брендов — 2026-11-17
+# Алфавитное меню брендов
+
+- **Дата.** 2026-11-17
 
 ## Уточнение: компактная полоса по центру
 
@@ -59,7 +61,7 @@ Windows/Linux PNG и независимого UI Design Guard обновлены
 
 Статус: реализовано, независимый UI Design Guard PASS. Коммит не создавался.
 
-## Результат
+## Изменения
 
 На `/catalog` под категориями добавлено меню выбранных активных брендов.
 Показываются только непустые группы: `0–9`, латинские начальные буквы, `РУС`.
@@ -81,53 +83,6 @@ desktop, две от 640 px и одну ниже 640 px. Работают нав
 (`APP_ENV=local`, database `agatceramic`). Другие миграции не запускались,
 настройки конкретных брендов не изменялись. Реальный API после миграции
 вернул `brand_navigation: []` и прежние 11 товаров.
-
-## Изменённые файлы
-
-Backend:
-
-- `backend/database/migrations/2026_11_17_000001_add_show_in_catalog_menu_to_brands.php`
-- `backend/app/Models/Brand.php`
-- `backend/app/Http/Requests/Api/V1/Admin/StoreBrandRequest.php`
-- `backend/app/Http/Requests/Api/V1/Admin/UpdateBrandRequest.php`
-- `backend/app/Http/Resources/Catalog/BrandResource.php`
-- `backend/app/Http/Resources/PublicCatalogBrandResource.php`
-- `backend/app/Http/Controllers/Api/V1/CatalogController.php`
-- `backend/app/Queries/PublicCatalogQuery.php`
-- `backend/app/Services/AuditSnapshotService.php`
-- `backend/app/Support/AuditLabels.php`
-- `backend/tests/Feature/Api/BrandCatalogNavigationTest.php`
-- `backend/tests/Unit/OpenApiCatalogContractTest.php`
-
-Admin:
-
-- `frontend/admin/src/features/brands/types/brand.types.ts`
-- `frontend/admin/src/features/brands/validation/brand.schema.ts`
-- `frontend/admin/src/features/brands/composables/useBrandForm.ts`
-- `frontend/admin/src/features/brands/components/BrandFormDialog.vue`
-- `frontend/admin/tests/brandCatalogMenu.test.ts`
-- `frontend/admin/tests/brandSearch.test.ts`
-- `frontend/admin/e2e/brandCatalogMenu.spec.ts`
-- `frontend/admin/e2e/catalogApi.ts`
-
-Client:
-
-- `frontend/client/app/features/catalog/types/catalog.ts`
-- `frontend/client/app/features/catalog/services/catalog.ts`
-- `frontend/client/app/features/catalog/components/CatalogPageBody.vue`
-- `frontend/client/app/features/catalog/components/CatalogBrandNavigation.vue`
-- `frontend/client/app/features/catalog/composables/useBrandAlphabetMenu.ts`
-- `frontend/client/app/features/catalog/utils/brandAlphabet.ts`
-- `frontend/client/e2e/catalog-brand-menu.spec.ts`
-- `frontend/client/e2e/fixtures/catalog-api.mjs`
-
-Контракт, документация и задачи:
-
-- `docs/API.md`, `docs/openapi.json`, `docs/OPENAPI_MIGRATION_PLAN.md`
-- `docs/ADMIN_BRANDS_REDESIGN.md`, `docs/CLIENT_UI_KIT.md`
-- `docs/superpowers/specs/2026-11-17-catalog-brand-alphabet-design.md`
-- `docs/superpowers/plans/2026-11-17-catalog-brand-alphabet.md`
-- этот отчёт, `tasks/TODO.md`, `tasks/DONE.md`
 
 ## Проверки
 
@@ -175,3 +130,50 @@ GHSA-63hm-g96r-2m2q. Зависимости в рамках этой задач�
 `.tmp/catalog-brand-client-regression.log`, Client скриншоты
 `.tmp/catalog-brand-menu/brand-menu-{width}.png`, Admin скриншоты
 `.tmp/brand-catalog-menu/form-{width}.png`.
+
+## Изменённые файлы
+
+Backend:
+
+- `backend/database/migrations/2026_11_17_000001_add_show_in_catalog_menu_to_brands.php`
+- `backend/app/Models/Brand.php`
+- `backend/app/Http/Requests/Api/V1/Admin/StoreBrandRequest.php`
+- `backend/app/Http/Requests/Api/V1/Admin/UpdateBrandRequest.php`
+- `backend/app/Http/Resources/Catalog/BrandResource.php`
+- `backend/app/Http/Resources/PublicCatalogBrandResource.php`
+- `backend/app/Http/Controllers/Api/V1/CatalogController.php`
+- `backend/app/Queries/PublicCatalogQuery.php`
+- `backend/app/Services/AuditSnapshotService.php`
+- `backend/app/Support/AuditLabels.php`
+- `backend/tests/Feature/Api/BrandCatalogNavigationTest.php`
+- `backend/tests/Unit/OpenApiCatalogContractTest.php`
+
+Admin:
+
+- `frontend/admin/src/features/brands/types/brand.types.ts`
+- `frontend/admin/src/features/brands/validation/brand.schema.ts`
+- `frontend/admin/src/features/brands/composables/useBrandForm.ts`
+- `frontend/admin/src/features/brands/components/BrandFormDialog.vue`
+- `frontend/admin/tests/brandCatalogMenu.test.ts`
+- `frontend/admin/tests/brandSearch.test.ts`
+- `frontend/admin/e2e/brandCatalogMenu.spec.ts`
+- `frontend/admin/e2e/catalogApi.ts`
+
+Client:
+
+- `frontend/client/app/features/catalog/types/catalog.ts`
+- `frontend/client/app/features/catalog/services/catalog.ts`
+- `frontend/client/app/features/catalog/components/CatalogPageBody.vue`
+- `frontend/client/app/features/catalog/components/CatalogBrandNavigation.vue`
+- `frontend/client/app/features/catalog/composables/useBrandAlphabetMenu.ts`
+- `frontend/client/app/features/catalog/utils/brandAlphabet.ts`
+- `frontend/client/e2e/catalog-brand-menu.spec.ts`
+- `frontend/client/e2e/fixtures/catalog-api.mjs`
+
+Контракт, документация и задачи:
+
+- `docs/API.md`, `docs/openapi.json`, `docs/OPENAPI_MIGRATION_PLAN.md`
+- `docs/ADMIN_BRANDS_REDESIGN.md`, `docs/CLIENT_UI_KIT.md`
+- `docs/superpowers/specs/2026-11-17-catalog-brand-alphabet-design.md`
+- `docs/superpowers/plans/2026-11-17-catalog-brand-alphabet.md`
+- этот отчёт, `tasks/TODO.md`, `tasks/DONE.md`

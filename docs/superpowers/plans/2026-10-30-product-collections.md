@@ -2,13 +2,15 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
+## Context
+
 **Goal:** Управляемые коллекции брендов, назначение товарам и условный блок коллекции на витрине с безопасным переносом старой характеристики.
 
 **Architecture:** ProductCollection — отдельная сущность каталога. Laravel владеет связями/инвариантами и REST API, Vue Admin редактирует данные, Nuxt отображает публичную проекцию. Старые значения сохраняются для проверки, новый источник — collection_id.
 
 **Tech Stack:** Laravel 13/PHP/PostgreSQL, Vue 3/TypeScript/Vite, Nuxt 4, существующая медиатека и UI-kit.
 
-**Spec:** ../specs/2026-10-30-product-collections-design.md
+**Spec:** [`2026-10-30-product-collections-design.md`](../specs/2026-10-30-product-collections-design.md)
 
 ## Global Constraints
 
@@ -29,6 +31,8 @@
 - Бренд/категория/коллекция, изменённые параллельно, не оставляют несовместимую связь — Task 1.
 - Картинка из private media не должна попасть в публичный блок — Task 1/5.
 - Неоднозначный регистр/тип legacy-значений не должен создавать догаданные связи — Task 3.
+
+## Tasks
 
 ### Task 1: Backend collection boundary and public projection
 
@@ -58,7 +62,8 @@ Public collection adds id,slug,headline,description,country_code,image_url,image
 
 **Files:** create frontend/admin/src/features/collections/{components,composables,services,types,validation},
 CollectionsView.vue; modify router/navigation, categories forms/types and products form/types/editor.
-Tests: tests/productCollections.test.ts, e2e/productCollections.spec.ts.
+
+**Tests:** tests/productCollections.test.ts, e2e/productCollections.spec.ts.
 
 **Interfaces:** consumes Task 1 REST/resource fields; collection selectors filter by brand_id;
 current inactive record may be retained but not selected anew. Uses existing Ui*/MediaImageEditor.

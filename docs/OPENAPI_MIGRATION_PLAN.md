@@ -1,5 +1,9 @@
 # OpenAPI migration plan — version history
 
+Редакции контракта перечислены от новой к старой. В записи редакции указаны изменения
+и порядок перехода. Машиночитаемый контракт находится в [openapi.json](openapi.json),
+пояснения к действующим операциям — в [API.md](API.md).
+
 ## v30.0 — Catalog filter display limit
 
 Date 2026-12-02. TASK-120 adds a saved appearance setting for the initial

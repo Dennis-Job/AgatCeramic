@@ -1,4 +1,6 @@
-# Вступительные блоки страниц — 2026-11-10
+# Вступительные блоки страниц
+
+- **Дата.** 2026-11-10
 
 После сравнения двух HTML-макетов реализован выбранный «Фон на всю ширину»:
 изображение заполняет весь баннер, название и подпись поверх него в контейнере,
@@ -30,23 +32,6 @@ cover и кадрируется под экран; важные детали л�
 страницы, сохраняет занятые draft/published slug и не удаляет контент при откате.
 Подвал и навигация владельца не изменяются. У остальных новых slug используется нейтральная
 композиция до выбора своего фото.
-
-## Изменённые файлы
-
-- Client: `app/components/shared/PageIntro.vue`, `app/utils/pageIntro.ts`,
-  `app/types/contentPage.ts`, services `contentPages.ts`/`homePage.ts`,
-  `ContentPageBody.vue`/`ContentPageView.vue`, preview types/service.
-- Admin: `PageIntroEditor.vue`, `PageBlocksEditor.vue`, `usePageBlocks.ts`,
-  `page.types.ts`, совместимый prop подписи у `MediaImageEditor.vue`.
-- Backend: Page, ValidatesPageContent, PageResource, PageBlocks,
-  PageManagementService, PublishedPageQuery, ContentPreviewQuery,
-  MediaUsageQuery. Nullable JSONB migration
-  `2026_11_10_000001_add_intro_to_pages.php` применена к локальной базе.
-- Тесты: Backend `PageIntroTest.php`; Admin `pageIntro.test.ts`,
-  `pageBlocks.test.ts`, `e2e/page-intro.spec.ts`; Client
-  `e2e/page-intro.spec.ts` и сценарии `mock-api.mjs`.
-- Контракт и документация: API.md, openapi.json, OPENAPI_MIGRATION_PLAN.md,
-  CLIENT_UI_KIT.md (UI-030), CONTENT_WORKSPACE_UX.md, design-qa.md и план.
 
 ## Проверки
 
@@ -113,6 +98,23 @@ production-сборка выполнена в текущем Linux-контей�
 Реальный каталог проверен в IAB на desktop и 320 px. Реальный Admin требует
 сессии сотрудника, поэтому загрузка и публикация проверены production E2E с
 изолированными фикстурами; реальные страницы ради теста не публиковались.
+
+## Изменённые файлы
+
+- Client: `app/components/shared/PageIntro.vue`, `app/utils/pageIntro.ts`,
+  `app/types/contentPage.ts`, services `contentPages.ts`/`homePage.ts`,
+  `ContentPageBody.vue`/`ContentPageView.vue`, preview types/service.
+- Admin: `PageIntroEditor.vue`, `PageBlocksEditor.vue`, `usePageBlocks.ts`,
+  `page.types.ts`, совместимый prop подписи у `MediaImageEditor.vue`.
+- Backend: Page, ValidatesPageContent, PageResource, PageBlocks,
+  PageManagementService, PublishedPageQuery, ContentPreviewQuery,
+  MediaUsageQuery. Nullable JSONB migration
+  `2026_11_10_000001_add_intro_to_pages.php` применена к локальной базе.
+- Тесты: Backend `PageIntroTest.php`; Admin `pageIntro.test.ts`,
+  `pageBlocks.test.ts`, `e2e/page-intro.spec.ts`; Client
+  `e2e/page-intro.spec.ts` и сценарии `mock-api.mjs`.
+- Контракт и документация: API.md, openapi.json, OPENAPI_MIGRATION_PLAN.md,
+  CLIENT_UI_KIT.md (UI-030), CONTENT_WORKSPACE_UX.md, design-qa.md и план.
 
 ## Иллюстрации
 

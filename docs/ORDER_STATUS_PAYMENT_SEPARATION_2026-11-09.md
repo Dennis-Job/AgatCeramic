@@ -1,6 +1,10 @@
 # Разделение этапов заказа и оплаты
 
-Дата: 2026-11-09. Выполнено по замечанию владельца к карточке заказа.
+- **Дата.** 2026-11-09
+
+## Изменения
+
+Выполнено по замечанию владельца к карточке заказа.
 
 «Ожидает оплаты» и «Оплачен» удалены из выбора нового статуса заказа.
 Отдельный статус оплаты сохраняет все варианты. Сервер отклоняет переход в
@@ -12,20 +16,6 @@
 доступности; отфильтровать варианты общего UiSelect; проверить старые заказы,
 документировать контракт и провести независимое UI-ревью. Схема/данные БД,
 палитра и общий UI-kit не менялись. Миграций и commit нет.
-
-## Изменённые файлы
-
-- `backend/app/Support/OrderStatusSelection.php` — единое правило доступности.
-- `backend/app/Http/Resources/OrderStatusResource.php` — серверный `is_selectable`.
-- `backend/app/Services/OrderStatusManagementService.php` — защита переходов.
-- `backend/tests/Feature/Api/OrderStatusManagementTest.php` — API-регрессии.
-- `frontend/admin/src/features/orders/types/order.types.ts` — совместимое поле.
-- `frontend/admin/src/features/orders/components/OrderDetails.vue` — варианты,
-  legacy-подпись и disabled save до выбора разрешённого этапа.
-- `frontend/admin/e2e/orders.spec.ts` — обычные/legacy-заказы и отдельная оплата.
-- `docs/API.md`, `docs/DATABASE.md`, `docs/openapi.json`,
-  `docs/OPENAPI_MIGRATION_PLAN.md` — контракт v18.0 и сохранение старых данных.
-- Этот отчёт и `tasks/DONE.md` — результат и статус задачи.
 
 ## Проверки
 
@@ -52,3 +42,17 @@
 не загружает pdo_pgsql, в том числе при явном пути к установленной DLL.
 Рабочая БД не затрагивалась. Полный SQLite-прогон не заменяет PostgreSQL-проверку.
 Build сохраняет существующее предупреждение о bundle >500 kB.
+
+## Изменённые файлы
+
+- `backend/app/Support/OrderStatusSelection.php` — единое правило доступности.
+- `backend/app/Http/Resources/OrderStatusResource.php` — серверный `is_selectable`.
+- `backend/app/Services/OrderStatusManagementService.php` — защита переходов.
+- `backend/tests/Feature/Api/OrderStatusManagementTest.php` — API-регрессии.
+- `frontend/admin/src/features/orders/types/order.types.ts` — совместимое поле.
+- `frontend/admin/src/features/orders/components/OrderDetails.vue` — варианты,
+  legacy-подпись и disabled save до выбора разрешённого этапа.
+- `frontend/admin/e2e/orders.spec.ts` — обычные/legacy-заказы и отдельная оплата.
+- `docs/API.md`, `docs/DATABASE.md`, `docs/openapi.json`,
+  `docs/OPENAPI_MIGRATION_PLAN.md` — контракт v18.0 и сохранение старых данных.
+- Этот отчёт и `tasks/DONE.md` — результат и статус задачи.

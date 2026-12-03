@@ -2,13 +2,15 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox syntax for tracking. Selective parallel work follows the repository AGENTS.md; no commits without owner instruction.
 
+## Context
+
 **Goal:** Admin-managed optional one-level navigation submenus with disclosure-only parents.
 
 **Architecture:** Extend header.navigation with a union of existing {label,to} links and {label,children:SiteLink[]} groups. Keep JSON storage and publication workflow. Separate Admin navigation editing from chrome sections; Client uses a shared navigation component and composable for menu lifecycle.
 
 **Tech Stack:** Laravel/PHP, Vue 3/TypeScript, Nuxt 4, Playwright, Vitest, PHPUnit.
 
-**Spec:** docs/superpowers/specs/2026-10-28-navigation-submenus-design.md (approved).
+**Spec:** [`2026-10-28-navigation-submenus-design.md`](../specs/2026-10-28-navigation-submenus-design.md) (approved).
 
 ## Global Constraints
 
@@ -26,7 +28,9 @@
 - Escape must close child disclosure before the modal panel, without losing focus or scroll lock.
 - Legacy read/write and genuine saved preview must preserve groups through every appearance projection and validate nested URLs.
 
-## Task 1: API and contract (backend owner)
+## Tasks
+
+### Task 1: API and contract (backend owner)
 
 **Files:** backend/app/Http/Requests/Api/V1/Admin/UpdateHomePageRequest.php; backend/app/Http/Requests/Api/V1/Admin/Concerns/ValidatesPageContent.php; relevant appearance queries/resources; backend/tests/Feature/Api/NavigationSubmenusTest.php; docs/openapi.json; docs/OPENAPI_MIGRATION_PLAN.md.
 
@@ -38,7 +42,7 @@
 - [x] Extend OpenAPI input/output schemas and migration compatibility notes.
 - [x] Run focused and full backend tests, formatting/static analysis, architecture and API contract checks; report actual outputs.
 
-## Task 2: Admin editor (Admin owner)
+### Task 2: Admin editor (Admin owner)
 
 **Files:** frontend/admin/src/features/appearance/types/appearance.types.ts; components/SiteChromeEditor.vue; new components/NavigationEditor.vue; any focused editor composable/types; frontend/admin tests and e2e/appearance.spec.ts.
 
@@ -50,7 +54,7 @@
 - [x] Add save/reload/publish/error responsive E2E with exact API contract and screenshot evidence on five widths.
 - [x] Run Admin lint/format/unit/build and focused E2E. Coordinate real Nuxt preview separately with root.
 
-## Task 3: Client navigation (root)
+### Task 3: Client navigation (root)
 
 **Files:** frontend/client/app/types/homePage.ts; app/services/homePage.ts; app/components/shared/SiteHeader.vue; new SiteNavigation.vue and composables/useNavigationDisclosure.ts as justified; e2e/mock-api.mjs; new e2e/navigation-submenus.spec.ts.
 
@@ -62,7 +66,7 @@
 - [x] Integrate panel Escape ordering, close on route/panel change and responsive viewport lifecycle; retain existing overlays/animation conventions.
 - [x] Run typecheck/format/build, focused then full Client E2E, and actual saved-preview/iframe checks as relevant.
 
-## Task 4: Integration, review and documentation (root)
+### Task 4: Integration, review and documentation (root)
 
 **Files:** docs/CLIENT_UI_KIT.md; docs/CONTENT_WORKSPACE_UX.md; docs/API.md when applicable; tasks/IN_PROGRESS.md and tasks/DONE.md; docs/NAVIGATION_SUBMENUS_2026-10-28.md.
 
@@ -75,10 +79,10 @@
 
 ## Execution notes
 
-Status: complete 2026-10-28. Detailed results and changed files:
+**Status:** complete 2026-10-28. Detailed results and changed files:
 `docs/NAVIGATION_SUBMENUS_2026-10-28.md`.
 
-Verification: Backend 617 passed/1 existing SQLite skip; focused 33/335 assertions.
+**Verification:** Backend 617 passed/1 existing SQLite skip; focused 33/335 assertions.
 Admin 268 units, 26 appearance E2E, lint/format/build passed. Client 74 E2E,
 typecheck/format/build passed. Real Admin/Nuxt iframe 4 repeated checks and
 development iframe 2 checks passed. Independent UI Design Guard accepted after

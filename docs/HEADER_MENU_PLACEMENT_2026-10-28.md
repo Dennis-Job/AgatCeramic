@@ -1,9 +1,11 @@
-# Бургер и положение подменю — 2026-10-28
+# Бургер и положение подменю
+
+- **Дата.** 2026-10-28
 
 Запрос владельца: показывать бургер только на маленьких экранах и открывать
 desktop-подменю сразу под шапкой, не накладывая его на шапку.
 
-## Результат
+## Изменения
 
 Используется действующий breakpoint: до 1024 px включительно виден бургер,
 выше 1024 px — основная навигация без бургера. CSS скрывает control также
@@ -24,21 +26,6 @@ scroll/resize и изменении высоты шапки. Верх подме
 native popover, inert закрывающихся ссылок, reduced motion и меню из Admin.
 Незакоммиченные изменения предыдущей задачи и ссылка логотипа `/` сохранены.
 
-## Файлы
-
-- Client source: `app/components/shared/SiteHeader.vue`, `SiteNavigation.vue`,
-  `app/assets/css/overlays.css`.
-- Новый `e2e/header-menu-placement.spec.ts`: breakpoint 1024/1025, шесть размеров,
-  закрытие при расширении с focus/scroll cleanup; положение dropdown при
-  начале/середине/конце анимации, sticky scroll и oversized short viewport.
-- Актуализированы существующие E2E, ожидавшие drawer на desktop:
-  `header-navigation`, `navigation-submenus`, `navigation-submenu-motion`,
-  `callback`, `content-pages`, `preview`, `overlay-motion`,
-  `scrollbar-stability`, `ui-kit`. Drawer-сценарии остаются на малых ширинах,
-  desktop проверяет основную навигацию; modal/search сохраняют desktop coverage.
-- `docs/CLIENT_UI_KIT.md` (UI-015), `docs/CONTENT_WORKSPACE_UX.md`, этот отчёт,
-  `tasks/DONE.md`.
-
 ## Проверки
 
 RED: оба новых теста воспроизвели видимый desktop-бургер и начало dropdown
@@ -54,3 +41,18 @@ Client typecheck, build, format:check, форматирование затрон
 
 Backend, API, миграции, данные и Admin не менялись. Новых зависимостей,
 коммитов, push и публикации содержимого нет. Рабочая ветка `codex/submenu-motion`.
+
+## Изменённые файлы
+
+- Client source: `app/components/shared/SiteHeader.vue`, `SiteNavigation.vue`,
+  `app/assets/css/overlays.css`.
+- Новый `e2e/header-menu-placement.spec.ts`: breakpoint 1024/1025, шесть размеров,
+  закрытие при расширении с focus/scroll cleanup; положение dropdown при
+  начале/середине/конце анимации, sticky scroll и oversized short viewport.
+- Актуализированы существующие E2E, ожидавшие drawer на desktop:
+  `header-navigation`, `navigation-submenus`, `navigation-submenu-motion`,
+  `callback`, `content-pages`, `preview`, `overlay-motion`,
+  `scrollbar-stability`, `ui-kit`. Drawer-сценарии остаются на малых ширинах,
+  desktop проверяет основную навигацию; modal/search сохраняют desktop coverage.
+- `docs/CLIENT_UI_KIT.md` (UI-015), `docs/CONTENT_WORKSPACE_UX.md`, этот отчёт,
+  `tasks/DONE.md`.

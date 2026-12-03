@@ -1,5 +1,9 @@
 # Редактируемые ссылки подвала
 
+- **Дата.** 2026-10-28
+
+## Изменения
+
 Запрос владельца 2026-10-28: независимая навигация подвала, колонка «Мы в
 соцсетях» по exampleSite.html, текст со ссылкой справа в нижней строке.
 
@@ -19,20 +23,7 @@
 независимый UI Design Guard PASS; evidence `client-hover-build.log`,
 `client-hover-e2e.log`, `hover/**` внутри `.tmp/footer-links/`.
 
-Основные файлы:
-
-- Backend: `Support/SiteFooter.php`, `UpdateHomePageRequest.php`,
-  `HomePageManagementService.php`, queries `SiteAppearanceQuery`,
-  `HomePageContentQuery`, `PublishedPageQuery`; `FooterLinksTest.php`.
-- Admin: `FooterLinksEditor.vue`, `SiteChromeEditor.vue`, `useAppearance.ts`,
-  `services/appearance.ts`, `appearance.types.ts`, `validation/footer.ts`,
-  общий `linkError` в `validation/navigation.ts`; `footerLinks.test.ts`,
-  `e2e/appearance.spec.ts`.
-- Client: `SiteFooter.vue`, `services/homePage.ts`, `types/homePage.ts`,
-  `layouts/default.vue`, `pages/preview/[slug].vue`, E2E fixture и
-  `footer-links.spec.ts`.
-- Контракт/правила: `API.md`, `openapi.json` v11.0,
-  `OPENAPI_MIGRATION_PLAN.md`, `CLIENT_UI_KIT.md`, `CONTENT_WORKSPACE_UX.md`.
+## Данные и API
 
 Данные остаются в существующем JSON; миграций БД нет. Старые writers сохраняют
 новые поля при их отсутствии в запросе. Backend самостоятельно проверяет
@@ -40,7 +31,7 @@
 существующему контракту minItems=0. Максимум навигации 256 сохраняет прежние
 16×16 подпунктов без обрезки; остальные списки — до 12 ссылок.
 
-Проверки:
+## Проверки
 
 - Backend: 656 passed, 1 существующий PostgreSQL-only skip под SQLite,
   7264 assertions; профильные footer tests 39/214 assertions.
@@ -61,7 +52,25 @@
 
 Evidence: `.tmp/footer-links/admin-e2e-verified.log`, `admin-verified/**`,
 `client-e2e.log`, `client/**`, `client-build-native.log`, `admin-format.log`.
+
+## Ограничения
+
 Composer audit не подтвердился: Packagist security feed завершился timeout;
 зависимости этой задачей не менялись. Существующее перекрытие sticky-действий
 уведомлением и hover-меню не менялось; E2E закрывает уведомление и убирает
 указатель с шапки перед responsive-проверкой.
+
+## Изменённые файлы
+
+- Backend: `Support/SiteFooter.php`, `UpdateHomePageRequest.php`,
+  `HomePageManagementService.php`, queries `SiteAppearanceQuery`,
+  `HomePageContentQuery`, `PublishedPageQuery`; `FooterLinksTest.php`.
+- Admin: `FooterLinksEditor.vue`, `SiteChromeEditor.vue`, `useAppearance.ts`,
+  `services/appearance.ts`, `appearance.types.ts`, `validation/footer.ts`,
+  общий `linkError` в `validation/navigation.ts`; `footerLinks.test.ts`,
+  `e2e/appearance.spec.ts`.
+- Client: `SiteFooter.vue`, `services/homePage.ts`, `types/homePage.ts`,
+  `layouts/default.vue`, `pages/preview/[slug].vue`, E2E fixture и
+  `footer-links.spec.ts`.
+- Контракт/правила: `API.md`, `openapi.json` v11.0,
+  `OPENAPI_MIGRATION_PLAN.md`, `CLIENT_UI_KIT.md`, `CONTENT_WORKSPACE_UX.md`.

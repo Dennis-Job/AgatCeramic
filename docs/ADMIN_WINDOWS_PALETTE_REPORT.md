@@ -1,4 +1,6 @@
-# Утверждённая палитра macOS на Windows — 2026-10-13
+# Утверждённая палитра macOS на Windows
+
+- **Дата.** 2026-10-13
 
 Выполнены пункты 2 и 4 [Windows-проверки](WINDOWS_VERIFICATION_2026-10-13.md)
 по прямому указанию владельца: все текущие цвета, утверждённые на macOS,
@@ -103,6 +105,16 @@ Generated артефакты не добавляются в Git. Финальн�
 `linux/cleanup-verified.json` подтверждает 0 собственных containers, volumes,
 networks и image tags. Рабочие сервисы и данные не затрагивались.
 
+## Ограничения
+
+Backend, migrations, API, dependency lock-файлы, аудит уязвимостей и рабочие
+данные не изменялись. macOS runner в этой сессии не использовался: источником
+утверждения macOS-стилей служит прямое указание владельца и текущий shared UI.
+Darwin snapshots нельзя считать перепроверенными этим запуском.
+
+Исправления backend XLSX, dependency audit и старых repository links остаются
+вне выбранных пунктов 2 и 4. Коммит и публикация не выполнялись.
+
 ## Изменённые файлы
 
 - `frontend/admin/src/components/shared/UiKitShowcase.vue` — полнота каталога
@@ -121,13 +133,3 @@ networks и image tags. Рабочие сервисы и данные не за�
   — детерминированные даты и Windows CI gate.
 - `docs/{ADMIN_APPROVED_PALETTE_TESTS,ADMIN_WINDOWS_PALETTE_REPORT,CI,CURRENT_STATE}.md`,
   `tasks/{IN_PROGRESS,DONE}.md` — политика, доказательства и статус.
-
-## Границы
-
-Backend, migrations, API, dependency lock-файлы, аудит уязвимостей и рабочие
-данные не изменялись. macOS runner в этой сессии не использовался: источником
-утверждения macOS-стилей служит прямое указание владельца и текущий shared UI.
-Darwin snapshots нельзя считать перепроверенными этим запуском.
-
-Исправления backend XLSX, dependency audit и старых repository links остаются
-вне выбранных пунктов 2 и 4. Коммит и публикация не выполнялись.

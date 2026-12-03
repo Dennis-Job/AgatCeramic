@@ -1,10 +1,10 @@
 # Исторический аудит моделей, БД и целостности (TASK-A010)
 
-> **Статус:** исторический evidence-снимок на дату проверки. Указанные ниже пути, количества и
+> **Статус.** исторический evidence-снимок на дату проверки. Указанные ниже пути, количества и
 > результаты тестов не являются текущими метриками. Актуальное состояние описано в
 > [`CURRENT_STATE.md`](CURRENT_STATE.md), действующие проверки — в [`CI.md`](CI.md).
 
-Дата аудита: 2026-09-09.
+- **Дата.** 2026-09-09
 
 ## Confirmed structure
 
@@ -22,7 +22,7 @@ PostgreSQL-specific partial/expression indexes protecting a single primary produ
 unordered product-relation invariants. Services use locked reads for the catalog/cart/order/contact
 operations that require concurrency protection.
 
-## Confirmed findings
+## Выявленные проблемы
 
 ### A010-1 — static model/factory declarations are incomplete
 
@@ -47,7 +47,7 @@ and currently used for active importer revalidation, but the architecture prohib
 in models. Relocating it affects authorization/queue behaviour and should be designed with TASK-A009
 and A012 rather than moved mechanically during this audit.
 
-## Resolution
+## Итог
 
 Model casts and factory definitions now declare `#[Override]`; missing relation generics and Faker
 type ambiguity were corrected. `User::hasPermission()` was removed: policies and services use the

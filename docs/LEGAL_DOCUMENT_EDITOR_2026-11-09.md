@@ -1,10 +1,12 @@
 # Визуальный редактор юридических документов
 
+- **Дата.** 2026-11-09
+
 По двум замечаниям владельца на `/settings` статусы документов выровнены
 grid-колонкой, а textarea заменена визуальным редактором. Уточнение владельца:
 выравнивание абзацев по левому/правому краю и по ширине. Цвета сохранены.
 
-## Поведение
+## Изменения
 
 - Абзацы, H2/H3, жирный, курсив, списки, ссылки, undo/redo и left/right/justify.
 - Форматирование видно при вводе и в предпросмотре сохранённой версии.
@@ -36,7 +38,7 @@ grid-колонкой, а textarea заменена визуальным ред�
 - Client: UiFormattedText/formattedText, legal page/service, UI-kit,
   legal E2E и изолированный mock API.
 
-## Проверка
+## Проверки
 
 Независимый UI Design Guard — PASS после исправления двух замечаний:
 контракты описаны в UI-kit, Client использует script setup. Вручную просмотрены
@@ -67,7 +69,7 @@ darwin/linux). Products/roles отличаются локально; точна�
 остальных расхождений не установлена. Новые стили ограничены `.ui-rich-text`
 и `.ui-formatted-text`; глобальные CSS/tokens не менялись.
 
-## Файлы
+## Изменённые файлы
 
 - `backend/app/Http/Requests/Api/V1/Admin/StoreLegalDocumentVersionRequest.php`
 - `backend/app/Http/Resources/LegalDocumentVersionResource.php`

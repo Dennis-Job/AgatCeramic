@@ -1,9 +1,10 @@
 # TASK-A059 — режимы ширины и подробная таблица товаров
 
-Дата: 2026-10-01. Ветка: `codex/admin-seller-redesign`.
-Статус: завершена; независимый UI Design Guard принял результат Windows/Linux.
+- **Дата.** 2026-10-01
+- **Ветка.** `codex/admin-seller-redesign`
+- **Статус.** завершена; независимый UI Design Guard принял результат Windows/Linux.
 
-## Результат
+## Изменения
 
 Общий `AdminWorkspace` задаёт явные режимы `overview`, `list`, `editor`, `form`.
 Обзор ограничен 1280 px, простая форма — 960 px; список и редактор используют
@@ -38,7 +39,7 @@
 и loading/empty/error/denied состояния. Backend, Client, API/OpenAPI и миграции
 не изменялись. Commit и push не создавались.
 
-## Проверки и независимое ревью
+## Проверки
 
 - `npm run lint` — пройдено.
 - `npm run build` — пройдено; существующее предупреждение о JS chunk >500 kB.

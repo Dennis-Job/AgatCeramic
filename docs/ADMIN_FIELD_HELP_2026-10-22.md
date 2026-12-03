@@ -1,6 +1,8 @@
-# Подсказки полей Admin — 2026-10-22
+# Подсказки полей Admin
 
-## Поведение
+- **Дата.** 2026-10-22
+
+## Изменения
 
 По указанию владельца пояснения `UiField help` во всей админке перенесены из
 текста под control в иконку «!» в кружке справа от label. Используется
@@ -67,7 +69,7 @@ UI Guard отдельно просмотрел и разрешил принят�
 Артефакты: `frontend/admin/.tmp/field-help-*`; журналы проверок —
 `/tmp/agat-field-help-*.log`.
 
-## Файлы
+## Изменённые файлы
 
 - `frontend/admin/src/components/ui/UiField.vue`, `tooltip.ts` — общий паттерн.
 - `frontend/admin/src/components/shared/UiKitShowcase.vue`, `UI_KIT.md` — пример и контракт.

@@ -1,10 +1,12 @@
-# Команда и доступ — 2026-10-16
+# Команда и доступ
+
+- **Дата.** 2026-10-16
 
 По выбору владельца объединены вариант 3 (карточки сотрудников) и вариант 2
 (навигация по ролям слева, сведения и права справа). Используются существующие
 Seller tokens, UiCard и CatalogReferenceLayout; палитра и шрифты сохранены.
 
-## Поведение
+## Изменения
 
 - В меню «Управление» три ссылки заменены пунктом «Команда и доступ».
   Он открывает первый доступный сотруднику подраздел: сотрудники, роли или
@@ -45,27 +47,6 @@ API: обновление системной роли теперь отправ�
 Backend, OpenAPI и миграции не менялись. Рабочие данные не менялись:
 браузерные сценарии выполнялись с изолированными API fixtures.
 
-## Изменённые файлы
-
-- `frontend/admin/src/features/employees/components/EmployeesList.vue`,
-  `EmployeesWorkspace.vue` — карточки и заголовок раздела.
-- `frontend/admin/src/features/access-control/components/RolesWorkspace.vue`,
-  `RolesNavigation.vue`, `PermissionGroups.vue`, `PermissionsWorkspace.vue`,
-  `RoleFormDialog.vue` — просмотр и редактирование ролей/прав.
-- `frontend/admin/src/features/access-control/composables/useRolesWorkspace.ts`,
-  `usePermissionCatalogue.ts`, `utils/permissions.ts` — выбор, поиск и группировка.
-- `frontend/admin/src/features/access-control/services/roles.ts`,
-  `types/access.types.ts` — тип запроса системной роли.
-- `frontend/admin/src/layouts/navigation.ts`,
-  `layouts/components/TeamAccessNavigation.vue`, `src/router/index.ts`,
-  `src/views/EmployeesView.vue`, `RolesView.vue`, `PermissionsView.vue` — навигация
-  и тонкая route-level композиция.
-- `frontend/admin/tests/teamAccessNavigation.test.ts`, `rolesWorkspace.test.ts`;
-  `frontend/admin/e2e/teamAccess.spec.ts`, `navigation.spec.ts`,
-  `accessSalesContacts.spec.ts`, `sellerWorkspaces.spec.ts`, `adminBaseline.spec.ts`;
-  12 Windows PNG страниц сотрудников, ролей и прав — регрессия и эталоны.
-- Этот отчёт и `tasks/DONE.md` — статус работы.
-
 ## Проверки
 
 - Build, ESLint и Prettier проверены на финальной реализации.
@@ -93,3 +74,24 @@ Backend, OpenAPI и миграции не менялись. Рабочие да�
 
 Linux/macOS baseline этой задачи не обновлялись и не проверялись; PNG Windows
 не заменяют эталоны других платформ. Полный ручной screen-reader audit не выполнялся.
+
+## Изменённые файлы
+
+- `frontend/admin/src/features/employees/components/EmployeesList.vue`,
+  `EmployeesWorkspace.vue` — карточки и заголовок раздела.
+- `frontend/admin/src/features/access-control/components/RolesWorkspace.vue`,
+  `RolesNavigation.vue`, `PermissionGroups.vue`, `PermissionsWorkspace.vue`,
+  `RoleFormDialog.vue` — просмотр и редактирование ролей/прав.
+- `frontend/admin/src/features/access-control/composables/useRolesWorkspace.ts`,
+  `usePermissionCatalogue.ts`, `utils/permissions.ts` — выбор, поиск и группировка.
+- `frontend/admin/src/features/access-control/services/roles.ts`,
+  `types/access.types.ts` — тип запроса системной роли.
+- `frontend/admin/src/layouts/navigation.ts`,
+  `layouts/components/TeamAccessNavigation.vue`, `src/router/index.ts`,
+  `src/views/EmployeesView.vue`, `RolesView.vue`, `PermissionsView.vue` — навигация
+  и тонкая route-level композиция.
+- `frontend/admin/tests/teamAccessNavigation.test.ts`, `rolesWorkspace.test.ts`;
+  `frontend/admin/e2e/teamAccess.spec.ts`, `navigation.spec.ts`,
+  `accessSalesContacts.spec.ts`, `sellerWorkspaces.spec.ts`, `adminBaseline.spec.ts`;
+  12 Windows PNG страниц сотрудников, ролей и прав — регрессия и эталоны.
+- Этот отчёт и `tasks/DONE.md` — статус работы.

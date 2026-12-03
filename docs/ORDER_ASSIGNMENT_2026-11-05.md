@@ -1,5 +1,7 @@
 # Ответственный менеджер заказа
 
+- **Дата.** 2026-11-05
+
 Заказ можно вручную закрепить за сотрудником, сменить ответственного или снять
 назначение. Интерфейс следует обращениям: в карточке заказа поле «Ответственный»
 сохраняется при выборе, а список показывает менеджера и фильтр по сотруднику.
@@ -53,21 +55,6 @@ admin-поля требуют major-версии и обновления стр�
 совместным развёртыванием Admin/backend. Инструкция — в OPENAPI_MIGRATION_PLAN.md;
 compatibility checker учитывает объявленный major release, проверки не ослаблялись.
 
-## Файлы
-
-- Backend: OrderAssignmentController, AssignOrderRequest, OrderAssignmentService,
-  OrderAssigneeQuery, Order/OrderPolicy, OrderQuery, ListOrdersRequest,
-  AdminOrderResource, AuditLabels, routes/api/v1/admin.php, новая миграция и
-  OrderAssignmentTest. Предыдущий statuses[] сохранён.
-- Admin orders: useOrderAssignees, useOrdersWorkspace, services/orders,
-  types/order.types, OrdersWorkspace, OrdersList, OrderDetails.
-- Audit UI: features/audit-log/utils/auditActions.ts.
-- Tests/fixtures: orderAssignment, adminNotifications, orders, adminBaseline/
-  adminBaselineApi, accessSalesContacts, contactNotifications, navigation;
-  восемь принятых Windows/Linux route-orders snapshots.
-- Документация: API.md, openapi.json, OPENAPI_MIGRATION_PLAN.md, этот отчёт,
-  docs/superpowers/plans/2026-11-05-order-assignment.md, tasks/DONE.md.
-
 ## Проверки
 
 - Admin build, lint, format — PASS; полный unit 306 tests / 59 files PASS.
@@ -101,3 +88,18 @@ compatibility checker учитывает объявленный major release, �
 `order-assignment-final-build.log` и соответствующие каталоги PNG.
 Полный Admin E2E не повторялся: shared UI/layout/tokens не менялись.
 Новые зависимости и коммиты не создавались.
+
+## Изменённые файлы
+
+- Backend: OrderAssignmentController, AssignOrderRequest, OrderAssignmentService,
+  OrderAssigneeQuery, Order/OrderPolicy, OrderQuery, ListOrdersRequest,
+  AdminOrderResource, AuditLabels, routes/api/v1/admin.php, новая миграция и
+  OrderAssignmentTest. Предыдущий statuses[] сохранён.
+- Admin orders: useOrderAssignees, useOrdersWorkspace, services/orders,
+  types/order.types, OrdersWorkspace, OrdersList, OrderDetails.
+- Audit UI: features/audit-log/utils/auditActions.ts.
+- Tests/fixtures: orderAssignment, adminNotifications, orders, adminBaseline/
+  adminBaselineApi, accessSalesContacts, contactNotifications, navigation;
+  восемь принятых Windows/Linux route-orders snapshots.
+- Документация: API.md, openapi.json, OPENAPI_MIGRATION_PLAN.md, этот отчёт,
+  docs/superpowers/plans/2026-11-05-order-assignment.md, tasks/DONE.md.

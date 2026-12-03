@@ -2,10 +2,15 @@
 
 > **For agentic workers:** use test-driven-development; selective parallel implementation of Backend, Admin, and Client with one independent final UI/code review. Do not commit.
 
+## Context
+
 **Goal:** Алфавитное меню выбранных брендов под категориями каталога.
+
 **Architecture:** Brand boolean → validated admin CRUD → global public `brand_navigation` → SSR catalog feature component. Existing product filtering remains the destination.
+
 **Tech Stack:** Laravel/PostgreSQL, Vue 3 Admin, Nuxt 4 Client, Playwright.
-**Spec:** `docs/superpowers/specs/2026-11-17-catalog-brand-alphabet-design.md`
+
+**Spec:** [`2026-11-17-catalog-brand-alphabet-design.md`](../specs/2026-11-17-catalog-brand-alphabet-design.md)
 
 ## Global Constraints
 
@@ -22,13 +27,15 @@
 - Menu must not be clipped by sticky category overflow or cover sticky header.
 - A renamed/deactivated brand must disappear or move groups after fresh data arrives.
 
+## Tasks
+
 ### Task 1: Backend (independent)
 
-Files: Brand model, new migration, Store/UpdateBrandRequest, BrandResource,
+**Files:** Brand model, new migration, Store/UpdateBrandRequest, BrandResource,
 PublicCatalogQuery, public Brand navigation Resource, CatalogController,
 backend feature tests, docs/API.md, docs/openapi.json.
 
-Produces: validated boolean admin field; global `brand_navigation` public metadata.
+**Produces:** validated boolean admin field; global `brand_navigation` public metadata.
 
 - [x] Write and run failing tests for CRUD/default/PATCH/validation/permissions and public selection independent of scope/page.
 - [x] Implement minimal schema, casts, request/resource/query/controller changes.
@@ -37,10 +44,10 @@ Produces: validated boolean admin field; global `brand_navigation` public metada
 
 ### Task 2: Admin (independent)
 
-Files: brand.types.ts, brand.schema.ts, useBrandForm.ts, BrandFormDialog.vue,
+**Files:** brand.types.ts, brand.schema.ts, useBrandForm.ts, BrandFormDialog.vue,
 brand form unit/E2E tests and feature documentation.
 
-Consumes: `show_in_catalog_menu: boolean` in Brand and create/update payload.
+**Consumes:** `show_in_catalog_menu: boolean` in Brand and create/update payload.
 
 - [x] Write/run a failing behavior test for default off and create/edit persistence.
 - [x] Use existing switch primitive with label «Показывать в алфавитном меню каталога».
@@ -48,10 +55,10 @@ Consumes: `show_in_catalog_menu: boolean` in Brand and create/update payload.
 
 ### Task 3: Client (primary agent)
 
-Files: catalog types/service/PageBody, new CatalogBrandNavigation.vue and
+**Files:** catalog types/service/PageBody, new CatalogBrandNavigation.vue and
 grouping utility/composable as needed; catalog E2E fixture and new test.
 
-Consumes: `brand_navigation` list; tolerates missing field as empty for old APIs.
+**Consumes:** `brand_navigation` list; tolerates missing field as empty for old APIs.
 
 - [x] Add E2E scenarios and failing checks for nonempty grouping/SSR, hover/click/keyboard/touch, links and width/columns.
 - [x] Implement SSR groups and panel using existing tokens/overlay motion. Links reset prior filters and go to selected brand.

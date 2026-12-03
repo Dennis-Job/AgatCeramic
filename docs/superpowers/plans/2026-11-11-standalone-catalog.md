@@ -2,10 +2,15 @@
 
 > **For agentic workers:** Use superpowers:subagent-driven-development for independent API/client tasks and integrated review. Track steps below. User approved execution; no further planning approval or commits.
 
+## Context
+
 **Goal:** Independent `/catalog` with complete category-scoped filtering and admin-controlled category order.
+
 **Architecture:** Extend the existing Laravel public catalog with opt-in filter metadata; add a Nuxt catalog feature independent of CMS blocks. CMS title/intro/SEO are optional. Keep existing block renderer and public card projection compatible.
+
 **Tech Stack:** Laravel 13, PostgreSQL/SQLite, Nuxt 4, Vue 3, TypeScript, Playwright.
-**Spec:** `docs/superpowers/specs/2026-11-11-standalone-catalog-design.md`
+
+**Spec:** [`2026-11-11-standalone-catalog-design.md`](../specs/2026-11-11-standalone-catalog-design.md)
 
 ## Global Constraints
 
@@ -40,7 +45,9 @@ Extend `GET /api/v1/catalog`:
 - Parent category and inactive ancestors must preserve product visibility and reachable navigation.
 - Drawer, stale requests, back/forward, draft vs applied filters must retain usable state/focus.
 
-## Task 1 — API and server regression tests (backend implementer)
+## Tasks
+
+### Task 1 — API and server regression tests (backend implementer)
 
 **Owns:** `backend/app/Queries/PublicCatalog*`, filter query collaborators, `backend/app/Http/Requests/Api/V1/PublicCatalogRequest.php`, `backend/app/Http/Controllers/Api/V1/CatalogController.php`, category/filter resources, backend tests, `docs/openapi.json`, catalog section of `docs/API.md`.
 
@@ -49,7 +56,7 @@ Extend `GET /api/v1/catalog`:
 - [x] Run focused catalog/product/collection tests, contract tests, Pint and PHPStan/architecture checks as available; record results, including PostgreSQL coverage or limitation.
 - [x] Update API/OpenAPI to exact interface above; do not touch frontend files.
 
-## Task 2 — Nuxt standalone catalog (client implementer)
+### Task 2 — Nuxt standalone catalog (client implementer)
 
 **Owns:** `frontend/client/app/features/catalog/**`, `app/pages/catalog.vue`, `app/pages/preview/[slug].vue`, new UI primitives if needed, `frontend/client/e2e/catalog.spec.ts`, `e2e/fixtures/catalog-api.mjs`, mock-api hook and relevant existing catalog regression expectations; `docs/CLIENT_UI_KIT.md` catalog rules.
 
@@ -61,7 +68,7 @@ Extend `GET /api/v1/catalog`:
 - [x] Test drawer dismissal/focus/reduced motion, five viewport widths, long values, console/hydration and axe; update old tests that explicitly assumed old /catalog layout while preserving CMS renderer regression coverage.
 - [x] Run typecheck/build/format and targeted E2E, document tokens/components/states in UI-kit.
 
-## Task 3 — Admin guidance and integrated review (primary)
+### Task 3 — Admin guidance and integrated review (primary)
 
 **Owns:** category sort helper, `frontend/admin/src/features/appearance/components/AppearanceWorkspace.vue`, `frontend/admin/src/features/pages/components/PageBlocksEditor.vue`, admin tests as appropriate, `docs/CONTENT_WORKSPACE_UX.md`, tasks and progress record.
 

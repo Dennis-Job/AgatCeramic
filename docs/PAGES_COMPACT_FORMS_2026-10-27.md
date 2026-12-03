@@ -1,10 +1,12 @@
 # Компактные формы страниц
 
-Дата: 2026-10-27. Уточнение владельца к секционному оформлению от 2026-10-26:
+- **Дата.** 2026-10-27
+
+Уточнение владельца к секционному оформлению от 2026-10-26:
 обёрток UiCard недостаточно; нужны компактные загрузки по UI-kit, небольшие фото
 и понятная связь полей с настраиваемым содержимым.
 
-## Решение
+## Изменения
 
 Использован готовый редактор логотипа `MediaImageEditor compact`, без второй
 копии upload UI. У материалов, блока «О проекте», Open Graph и баннера в контексте
@@ -24,18 +26,6 @@
 по разным полям, permissions, стабильные ключи материалов и guards. Явный
 `disabled` блокирует также drop. Полноэкранный просмотр баннера временно
 приостанавливает родительский dialog и возвращает фокус при закрытии.
-
-## Файлы
-
-- `frontend/admin/src/components/ui/UiTextarea.vue` — опциональная компактная высота.
-- `frontend/admin/src/components/shared/UiKitShowcase.vue`, `UI_KIT.md` — образец и контракт.
-- `frontend/admin/src/features/media/components/MediaImageEditor.vue` — единый source/fallback preview и слот связанных полей.
-- `frontend/admin/src/features/media/utils/contentImageUrl.ts` — origin локальных изображений.
-- `frontend/admin/src/features/homepage/components/HomePageBodyEditor.vue`, `HomePageSeoEditor.vue` — компактные формы и единая загрузка.
-- `frontend/admin/src/features/pages/components/PageBlocksEditor.vue`, `BlockSettings.vue`, `SliderBlockEditor.vue` — плотность, строки баннеров и disabled.
-- `frontend/admin/src/features/banners/components/BannerFormDialog.vue` — загрузка и вложенный просмотр в контексте страницы.
-- `frontend/admin/tests/appearanceLogo.test.ts`, `pageSeo.test.ts`, `e2e/slider-blocks.spec.ts` — источник фото, отсутствие подмены, disabled drop, nullable URL и вложенный просмотр.
-- `docs/CONTENT_WORKSPACE_UX.md`, этот отчёт, `design-qa.md`, `tasks/DONE.md` — уточнение и результаты.
 
 ## Проверки
 
@@ -69,3 +59,15 @@ Evidence: `.tmp/pages-compact/full-e2e.json`, `seo-rerun.json`, `full-e2e/`,
 `docker compose --profile test run --rm admin-e2e node node_modules/@playwright/test/cli.js test --workers=4`.
 Текущий прогон использует reporter JSON и отдельный каталог артефактов;
 намеренного обновления visual baseline не требуется.
+
+## Изменённые файлы
+
+- `frontend/admin/src/components/ui/UiTextarea.vue` — опциональная компактная высота.
+- `frontend/admin/src/components/shared/UiKitShowcase.vue`, `UI_KIT.md` — образец и контракт.
+- `frontend/admin/src/features/media/components/MediaImageEditor.vue` — единый source/fallback preview и слот связанных полей.
+- `frontend/admin/src/features/media/utils/contentImageUrl.ts` — origin локальных изображений.
+- `frontend/admin/src/features/homepage/components/HomePageBodyEditor.vue`, `HomePageSeoEditor.vue` — компактные формы и единая загрузка.
+- `frontend/admin/src/features/pages/components/PageBlocksEditor.vue`, `BlockSettings.vue`, `SliderBlockEditor.vue` — плотность, строки баннеров и disabled.
+- `frontend/admin/src/features/banners/components/BannerFormDialog.vue` — загрузка и вложенный просмотр в контексте страницы.
+- `frontend/admin/tests/appearanceLogo.test.ts`, `pageSeo.test.ts`, `e2e/slider-blocks.spec.ts` — источник фото, отсутствие подмены, disabled drop, nullable URL и вложенный просмотр.
+- `docs/CONTENT_WORKSPACE_UX.md`, этот отчёт, `design-qa.md`, `tasks/DONE.md` — уточнение и результаты.

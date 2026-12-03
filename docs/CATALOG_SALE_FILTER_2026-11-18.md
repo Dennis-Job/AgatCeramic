@@ -1,4 +1,6 @@
-# Фильтр «Распродажа» — 2026-11-18
+# Фильтр «Распродажа»
+
+- **Дата.** 2026-11-18
 
 По запросу владельца сразу после «В наличии» добавлен checkbox «Распродажа».
 Используется существующий общий `UiCheckbox size="compact"`, без изменения
@@ -13,7 +15,7 @@
 Независимый UI Guard повторно проверил код и свежие PNG на пяти ширинах:
 PASS, обрезки, пересечения и blocking findings нет.
 
-## Поведение
+## Изменения
 
 `is_on_sale=1` оставляет товары, у которых установлен тот же признак, что
 управляет бейджем «Распродажа». Наличие старой цены не служит признаком
@@ -27,25 +29,6 @@ PASS, обрезки, пересечения и blocking findings нет.
 История и reload восстанавливают выбор. Общий сброс снимает распродажу,
 сохраняя scope; «Весь каталог» снимает также бренд/категорию. В мобильной
 панели закрытие отменяет черновик, а её кнопка сброса не меняет выдачу до Apply.
-
-## Файлы задачи
-
-- `backend/app/Http/Requests/Api/V1/PublicCatalogRequest.php` — boolean validation.
-- `backend/app/Queries/PublicCatalogQuery.php` — ограничение выдачи до pagination.
-- `backend/tests/Feature/Api/PublicCatalogSaleFilterTest.php` — реальная фильтрация,
-  stock/category/visibility, страницы, независимые facets/navigation, ошибки.
-- `backend/tests/Unit/OpenApiCatalogContractTest.php`, `docs/openapi.json`,
-  `docs/API.md` — optional query parameter и контракт.
-- `frontend/client/app/features/catalog/components/CatalogFilterForm.vue` — checkbox.
-- `frontend/client/app/features/catalog/types/catalog.ts`,
-  `composables/useCatalog.ts`, `composables/useCatalogAppliedFilters.ts` того же
-  feature — draft, URL, применение и chip.
-- `frontend/client/e2e/catalog-sale.spec.ts`, `e2e/fixtures/catalog-api.mjs` —
-  смешанная тестовая выдача, stock, история, reset, mobile, SSR и brand.
-- `docs/CLIENT_UI_KIT.md` — UI-035; план задачи и `tasks/DONE.md`.
-
-Существующие изменения компактности controls, сделанные до этой задачи,
-сохранены. Миграции и изменения Admin не требуются. Коммит не создавался.
 
 ## Проверки
 
@@ -77,3 +60,22 @@ PASS, обрезки, пересечения и blocking findings нет.
 завершились с exit code 0. Локальный Nuxt-контейнер перезапущен для обновления
 файлов из Windows. Dependency audit обнаружил прежний low Laravel
 CVE-2026-128083; зависимости в этой задаче не менялись.
+
+## Изменённые файлы
+
+- `backend/app/Http/Requests/Api/V1/PublicCatalogRequest.php` — boolean validation.
+- `backend/app/Queries/PublicCatalogQuery.php` — ограничение выдачи до pagination.
+- `backend/tests/Feature/Api/PublicCatalogSaleFilterTest.php` — реальная фильтрация,
+  stock/category/visibility, страницы, независимые facets/navigation, ошибки.
+- `backend/tests/Unit/OpenApiCatalogContractTest.php`, `docs/openapi.json`,
+  `docs/API.md` — optional query parameter и контракт.
+- `frontend/client/app/features/catalog/components/CatalogFilterForm.vue` — checkbox.
+- `frontend/client/app/features/catalog/types/catalog.ts`,
+  `composables/useCatalog.ts`, `composables/useCatalogAppliedFilters.ts` того же
+  feature — draft, URL, применение и chip.
+- `frontend/client/e2e/catalog-sale.spec.ts`, `e2e/fixtures/catalog-api.mjs` —
+  смешанная тестовая выдача, stock, история, reset, mobile, SSR и brand.
+- `docs/CLIENT_UI_KIT.md` — UI-035; план задачи и `tasks/DONE.md`.
+
+Существующие изменения компактности controls, сделанные до этой задачи,
+сохранены. Миграции и изменения Admin не требуются. Коммит не создавался.

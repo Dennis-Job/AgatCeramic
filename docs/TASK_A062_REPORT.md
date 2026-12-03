@@ -1,6 +1,8 @@
 # TASK-A062 — финальная приёмка Seller-редизайна
 
-Дата: 2026-10-01. Исходный commit: `670406a`, ветка `codex/admin-seller-redesign`.
+- **Дата.** 2026-10-01
+
+Исходный commit: `670406a`, ветка `codex/admin-seller-redesign`.
 Статус: завершена; независимый UI Design Guard принял фактически проверенные Linux/macOS.
 
 ## Результат и границы
@@ -49,7 +51,7 @@ Default viewport screenshots не подменяют проверку скрыт
 и dialogs проверяются отдельными сценариями полного E2E и соответствующими
 screenshot evidence предыдущих этапов.
 
-## Фактические проверки
+## Проверки
 
 - Локальный Admin `npm run check` — lint/format/unit/build пройдены; 64 unit.
 - Финальные полные Linux и macOS strict E2E — 223/223 на каждой OS,

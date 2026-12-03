@@ -5,9 +5,11 @@
 ## Core
 
 ### users
+
 Администраторы.
 
 TASK-020 adds these `users` fields:
+
 - `name`;
 - `email` (unique);
 - `password` (one-way hash);
@@ -20,27 +22,32 @@ endpoints require a valid active administrator session; individual authorization
 are enforced by Laravel policies added in TASK-024.
 
 ### roles
+
 Administrative roles. TASK-022 stores a human-readable unique `name`, a stable unique `slug`,
 an optional `description`, and timestamps. Baseline roles are seeded without permissions:
 `super-admin`, `administrator`, `catalog-manager`, `order-manager`, `content-manager`,
 `seo-manager`, and `analyst`.
 
 ### permissions
+
 Granular permissions. TASK-023 stores a human-readable unique `name`, a stable unique
 `code` in the `module.action` format, an optional `description`, and timestamps. Permissions
 are granted only through roles; users do not receive direct permission assignments.
 
 ### role_permissions
+
 Many-to-many assignment of permissions to roles. The composite primary key prevents duplicate
 assignments; deleting a role or permission removes its pivot rows.
 
 ### user_roles
+
 Many-to-many assignment of staff accounts to roles. The composite primary key prevents duplicate
 assignments; deleting a staff account or role removes its pivot rows.
 
 ## Catalog
 
 ### categories
+
 - id
 - parent_id
 - name
@@ -65,14 +72,17 @@ descendants inherit the same value. The allocation order is therefore `1`–`9`,
 creation but never rewrites existing product SKUs.
 
 ### catalog_counters
+
 Concurrency-safe transactional counters used for category type prefixes and the global six-digit
 product number. Counter rows are locked before incrementing, so parallel product creation cannot
 issue the same number.
 
 ### attribute_groups
+
 Группы характеристик.
 
 ### attributes
+
 TASK-033 creates the shared attribute catalogue. An attribute can belong to an optional
 attribute group and has a stable unique `name` and `slug`. TASK-041M completes `type` with
 `string`, `text`, `integer`, `decimal`, `boolean`, `select`, `multiselect`, and `date`.
@@ -87,6 +97,7 @@ legacy migration state and is no longer writable through the API. Choice types k
 Характеристики.
 
 ### attribute_options
+
 Each option belongs to one attribute and stores a stable per-attribute `value`, a human-readable
 `label`, and `sort_order`. Attribute deletion cascades to its options; deleting an attribute group
 keeps its attributes and clears their group reference.
@@ -113,11 +124,13 @@ option label is the human-readable color name and its option code may be a HEX v
 Значения select/multiselect.
 
 ### category_attributes
+
 Defines which characteristics a category uses, their assignment-specific `is_required` flag, and
 their display order. Inactive drafts may omit required values; activation requires every required
 assignment to have a valid product value.
 
 ### brands
+
 Бренды. TASK-035 хранит уникальные `name` и `slug`, необязательное описание,
 двухбуквенный ISO 3166-1 alpha-2 `country_code` страны происхождения, будущую ссылку
 `logo_id` и флаг `is_active`.
@@ -128,6 +141,7 @@ refuses any pre-existing non-null placeholder. Ordered brand documents use
 absent; `TASK-100` (Phase 8) owns brand metadata through the separate `seo_metadata` layer.
 
 ### products
+
 Phase 3.1 makes `products` the only sellable catalogue entity. In addition to required
 `category_id`, optional `brand_id`, name, unique URL-safe slug, optional description, activation
 state, and timestamps, each product owns a globally unique SKU, optional globally unique article
@@ -158,6 +172,7 @@ for every sale unit. Historical product records can still contain `NULL`.
 и сохраняет расширение. [Замеры и проверка планов](ADMIN_PRODUCT_QUERY_PERFORMANCE_2026-11-25.md).
 
 ### product_variants
+
 Legacy-only storage during Phase 3.1 migration. Existing rows are expanded into standalone products
 by an idempotent command with explicit dry-run and apply modes. The command reports identifier,
 attribute, image, and grouping conflicts before writes. Nested-variant API writes are removed; only
@@ -168,6 +183,7 @@ the explicitly invoked migration in `database/finalization-migrations` refuses n
 and then drops both legacy variant tables; it is intentionally excluded from the ordinary migration path.
 
 ### product_attribute_values
+
 TASK-038 stores one JSON value per product and category-assigned attribute. The product and
 attribute pair is unique; deleting a product removes its values. Attribute deletion is restricted
 while a value exists.
@@ -175,6 +191,7 @@ while a value exists.
 Значения характеристик.
 
 ### product_variant_attribute_values
+
 Legacy-only values consumed by the Phase 3.1 migration. Their values are merged with the former
 parent product values when creating each standalone product; a conflict is reported and never
 silently resolved. This table is removed together with `product_variants` by the opt-in finalization migration.
@@ -185,6 +202,7 @@ not inactive draft persistence. An assigned attribute cannot be detached while c
 use it. Writers repeat assignment validation inside the transaction.
 
 ### product_images
+
 TASK-039 stores product-owned image metadata: public-disk path, MIME type, byte size, optional
 alt text, primary-image flag, and sort order. Image files use generated names under
 `product-images/{product_id}`; deleting a product cascades to its image records.
@@ -192,6 +210,7 @@ alt text, primary-image flag, and sort order. Image files use generated names un
 Изображения.
 
 ### product_relations
+
 TASK-040 stores directed `related` or `recommended` relationships between products with sort
 order. The source/product/type combination is unique; deleting either product cascades to its
 relations.
@@ -199,6 +218,7 @@ relations.
 Связанные/рекомендуемые товары.
 
 ### product_groups
+
 Variation-family metadata with a unique stable `code` and display `name`. A group has at least two
 standalone products through `product_group_members` and one or more ordered axis attributes through
 `product_group_axes`. Ordered local-only roles are stored in
@@ -221,6 +241,7 @@ the subsequent plain membership `SELECT` sees any group that committed while the
 ## Orders
 
 ### carts
+
 Анонимная корзина. Содержит внутренний идентификатор, уникальный `token_hash` (HMAC-SHA-256 от
 256-битного bearer-токена), `expires_at`, nullable `checked_out_at` и timestamps. Исходный токен
 выдаётся только при первом `GET /cart`, хранится клиентом и передаётся исключительно в заголовке
@@ -236,12 +257,14 @@ abandoned TTL; удаление последней позиции снова п�
 pre-migration backup, потому что исходный bearer-токен из HMAC восстановить нельзя.
 
 ### cart_items
+
 Позиции корзины: `cart_id`, `product_id`, `quantity` и timestamps. Пара (`cart_id`, `product_id`)
 уникальна, поэтому один товар представлен только одной позицией с агрегированным количеством. Обе
 внешние связи каскадно удаляют позиции при удалении корзины или товара. Цена здесь намеренно не
 сохраняется: checkout в Phase 5 читает и фиксирует актуальную цену в `order_items`.
 
 ### customers
+
 Минимальная техническая запись покупателя без регистрации: `id`, nullable unique `phone`
 в каноническом формате, `last_order_sequence` и timestamps. Один телефон означает одного
 клиента независимо от ФИО/email. Контактные снимки остаются в заказах.
@@ -252,6 +275,7 @@ UPSERT телефона блокирует существующую запись
 их нельзя повторно использовать. Следующая покупка после очистки получает новый ID.
 
 ### orders
+
 Заказ хранит уникальный `order_number` длиной до 64 символов, контакты и адрес клиента, необязательный
 комментарий, начальные `status`/`payment_status`, серверный `total_amount`, а также `created_at`,
 `paid_at` и `completed_at`. Контакты являются PII и не возвращаются в ответе на создание заказа.
@@ -301,6 +325,7 @@ FK `order_id` удаляется каскадно. Статус ограниче
 заказ пропускается; старые заказы миграция не ставит в очередь.
 
 ### order_statuses
+
 Управляемый каталог статусов заказа: стабильный уникальный `code`, русское `name`, уникальный
 `sort_order`, флаги `is_active`, `is_terminal` и `sets_completed_at`. Базовые записи создаются миграцией:
 `new`, `processing`, `awaiting_clarification`, `confirmed`, `awaiting_payment`, `paid`, `picking`,
@@ -313,6 +338,7 @@ FK `order_id` удаляется каскадно. Статус ограниче
 Схема и существующие данные не меняются; миграция не требуется.
 
 ### order_items
+
 Immutable snapshot: nullable `product_id` (`nullOnDelete` сохраняет историю при удалении товара),
 `product_name`, `product_sku`, `unit_price`, `quantity` и `line_total`. Коммерческие значения не
 меняются после checkout и не читаются повторно из каталога.
@@ -326,6 +352,7 @@ Immutable snapshot: nullable `product_id` (`nullOnDelete` сохраняет и�
 `order_id` поддерживает выборку позиций заказов, отобранных по дате оплаты.
 
 ### order_status_history
+
 Append-only история фактических переходов статуса заказа: обязательные `from_status`, `to_status` и
 `occurred_at`, ссылка `actor_id` с `nullOnDelete` и `actor_snapshot` с именем сотрудника на момент
 действия. Она пишется в той же транзакции, что и смена статуса, и не создаётся при повторном выборе
@@ -333,6 +360,7 @@ Append-only история фактических переходов стату�
 хронологическом порядке. Эта доменная история не дублирует payment audit и будущие комментарии.
 
 ### order_comments
+
 Неизменяемые внутренние комментарии к заказу: `order_id`, nullable `author_id` с `nullOnDelete`,
 `author_snapshot`, текст `body` и `created_at`. Текст не дублируется в audit payload или обычных
 логах. Индекс `(order_id, created_at, id)` поддерживает хронологическое постраничное чтение;
@@ -341,6 +369,7 @@ Append-only история фактических переходов стату�
 ## Contacts
 
 ### contact_requests
+
 Обратные звонки и email requests. TASK-080 создаёт начальный общий контур: `type`, nullable
 `name`/`phone`/`email`/`message`, server-assigned `source` и timestamps. Для публичного обратного
 звонка сохраняются только `type=callback`, нормализованные имя и телефон; для email-запроса —
@@ -353,12 +382,14 @@ TASK-083 добавляет nullable `assignee_id` с `nullOnDelete` и `assigne
 аудит без PII и не изменяет состояние будущего workflow.
 
 ### contact_request_comments
+
 Неизменяемые внутренние комментарии: `contact_request_id`, nullable `author_id` с `nullOnDelete`,
 `author_snapshot`, `body` и `created_at`. Индекс `(contact_request_id, created_at, id)` поддерживает
 хронологическое постраничное чтение. История переходов хранится отдельно в
 `contact_request_status_histories` с начальным/целевым статусом, снимком автора и `occurred_at`.
 
 ### callback_mail_deliveries
+
 Устойчивые задачи писем по новым обратным звонкам, партнёрским и email-обращениям: FK `contact_request_id` с
 `cascadeOnDelete`, получатель `admin` или `customer`, статус `pending`/`sent`/`skipped`,
 число попыток, время dispatch/attempt/success. Unique `(contact_request_id, recipient)`
@@ -527,6 +558,7 @@ empty. [Operations and precedence](API.md#seo-редиректы).
 Не хранить избыточные PII ради аналитики.
 
 Для финансовой аналитики основными датами являются:
+
 - order.created_at;
 - order.paid_at;
 - order.completed_at.

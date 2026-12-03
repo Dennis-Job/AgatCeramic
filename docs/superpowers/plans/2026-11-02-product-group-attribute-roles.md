@@ -2,13 +2,15 @@
 
 > **For agentic workers:** Use superpowers:executing-plans for integration; delegate independent backend and Excel work as authorized by AGENTS.md. No commits requested.
 
+## Context
+
 **Goal:** Сохранение трёх ролей характеристик единообразно в Admin и Excel.
 
 **Architecture:** Существующие оси плюс новая связь индивидуальных характеристик; общий список вычисляется как дополнение. Самостоятельные товары и SKU сохраняются.
 
 **Tech Stack:** Laravel/PostgreSQL, PhpSpreadsheet, Vue 3/TypeScript, Vitest/Playwright.
 
-**Spec:** `docs/superpowers/specs/2026-11-02-product-group-attribute-roles-design.md`.
+**Spec:** [`2026-11-02-product-group-attribute-roles-design.md`](../specs/2026-11-02-product-group-attribute-roles-design.md).
 
 ## Global Constraints
 

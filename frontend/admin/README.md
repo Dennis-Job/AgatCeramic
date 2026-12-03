@@ -1,8 +1,11 @@
 # AgatCeramic Admin
 
-Административная SPA для AgatCeramic: Vue 3, TypeScript, Vite, Vue Router, Pinia и Tailwind CSS.
+Административная SPA AgatCeramic на Vue 3, TypeScript, Vite, Vue Router, Pinia и Tailwind CSS.
 
-Визуальная основа — TailAdmin Vue style. Бизнес-правила и доступ к данным остаются в Laravel API.
+Интерфейс использует собственный [Seller UI-kit](../../docs/ADMIN_SELLER_REDESIGN_PLAN.md).
+Бизнес-правила и доступ к данным находятся в Laravel API.
+
+## Рабочие области контента
 
 «Контент» → «Страницы» (`/content`, право `content.manage`) содержит типизированный
 редактор блоков выбранной страницы. Главная использует тот же редактор блоков и SEO;
@@ -13,8 +16,8 @@
 
 Вкладки «Контента» — «Страницы», «Общее оформление», «Магазины». Шапка, навигация
 и подвал сохраняются/публикуются отдельно от страниц; выбор панели — `panel=header|footer|filters`.
-Логотип поддерживает выбор и inline-загрузку с `media.manage`. Панель представления
-фильтров сообщает, что клиентские фильтры ещё не реализованы. Формы магазинов
+Логотип поддерживает выбор и inline-загрузку с `media.manage`. В панели «Фильтры»
+настраивается число видимых вариантов характеристики в каталоге витрины. Формы магазинов
 и расписания защищают несохранённые правки. Старый `/home-page` ведёт в редактор главной
 внутри `/content`; дублирующий пункт sidebar удалён. Legacy URL баннеров/слайдеров
 перенаправляются к страницам с сохранением page/block; верхних вкладок для них нет.
@@ -31,11 +34,11 @@
 
 ## Authentication
 
-Admin SPA uses Laravel Sanctum cookie sessions. On startup it restores the active session,
-redirects unauthenticated users to `/login`, requests the CSRF cookie before state-changing
-requests, and supports logout from the application header.
+Admin использует cookie-сессии Laravel Sanctum. При запуске приложение восстанавливает
+действующую сессию и перенаправляет пользователя без сессии на `/login`. Перед запросами,
+изменяющими данные, приложение получает CSRF-cookie. Выход доступен из шапки.
 
-## Commands
+## Локальные команды
 
 ```bash
 npm ci
@@ -56,9 +59,9 @@ npm run test:ci
 не повторяет упавшие тесты ни локально, ни в CI: любой нестабильный результат сразу завершает
 команду с ошибкой.
 
-## Initial structure
+## Структура
 
-- `src/components` — shared UI components;
-- `src/layouts` — application layouts;
-- `src/views` — route views;
-- `src/router` — SPA routing.
+- [`src/components`](src/components) — общие компоненты интерфейса.
+- [`src/layouts`](src/layouts) — компоновки приложения.
+- [`src/views`](src/views) — представления маршрутов.
+- [`src/router`](src/router) — маршрутизация SPA.

@@ -1,6 +1,9 @@
 # Ранняя проверка категории Excel-шаблона
 
-Дата: 2026-10-06. Статус: выполнено.
+- **Дата.** 2026-10-06
+- **Статус.** выполнено.
+
+## Изменения
 
 Шаблоны уже содержат маркер `AGAT_CATEGORY_TEMPLATE_V1`, ID и название категории
 в первой строке скрытого листа «Справочники». Раньше worker проверял их после
@@ -26,16 +29,6 @@ Worker повторяет проверку перед разбором коло�
 категории больше не требуется. Временный кеш имеет отдельный каталог с правами
 0700 и удаляется в `finally`, включая частичный сбой открытия XLSX.
 
-## Изменённые файлы
-
-- `backend/app/Services/ProductImportTemplateCategoryValidator.php` — проверка метаданных и очистка кеша.
-- `backend/app/Services/ImportSubmissionService.php` — проверка до файловых/DB/queue операций.
-- `backend/app/Services/ProductImportTemplateReader.php` — повторная проверка перед чтением товаров.
-- `backend/tests/Feature/Api/CategoryProductImportTest.php` — пять регрессионных сценариев, включая create/edit, переименование и одинаковые колонки/названия при разных ID.
-- `backend/tests/Unit/Services/ProductImportTemplateCategoryValidatorTest.php` — очистка кеша после повреждённого XLSX.
-- `docs/API.md`, `docs/openapi.json` — контракт раннего отказа.
-- `docs/PRODUCT_IMPORT_CATEGORY_PREFLIGHT.md`, `tasks/DONE.md` — результат и статус задачи.
-
 ## Проверки
 
 - `composer test`: 362 passed, 5073 assertions.
@@ -58,3 +51,13 @@ PostgreSQL-прогон пересёкся с тестами ревьюера: �
 service/composable выводит первую ошибку `error.details.file` через действующее
 уведомление страницы. UI Design Guard не требуется для backend-only изменения
 согласно `docs/UI_DESIGN_REVIEW.md`.
+
+## Изменённые файлы
+
+- `backend/app/Services/ProductImportTemplateCategoryValidator.php` — проверка метаданных и очистка кеша.
+- `backend/app/Services/ImportSubmissionService.php` — проверка до файловых/DB/queue операций.
+- `backend/app/Services/ProductImportTemplateReader.php` — повторная проверка перед чтением товаров.
+- `backend/tests/Feature/Api/CategoryProductImportTest.php` — пять регрессионных сценариев, включая create/edit, переименование и одинаковые колонки/названия при разных ID.
+- `backend/tests/Unit/Services/ProductImportTemplateCategoryValidatorTest.php` — очистка кеша после повреждённого XLSX.
+- `docs/API.md`, `docs/openapi.json` — контракт раннего отказа.
+- `docs/PRODUCT_IMPORT_CATEGORY_PREFLIGHT.md`, `tasks/DONE.md` — результат и статус задачи.

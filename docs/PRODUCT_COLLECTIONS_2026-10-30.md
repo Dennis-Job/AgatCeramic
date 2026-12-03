@@ -1,4 +1,6 @@
-# Коллекции товаров — 2026-10-30
+# Коллекции товаров
+
+- **Дата.** 2026-10-30
 
 Спецификация утверждена владельцем: [design](superpowers/specs/2026-10-30-product-collections-design.md).
 План и прогресс: [plan](superpowers/plans/2026-10-30-product-collections.md),
@@ -118,7 +120,7 @@ API товара и настоящая SSR-карточка возвращают
 Временный `agatceramic-collections-test-pg` удалён вместе с tmpfs-копиями данных;
 защищённые backups сохранены только в основном PostgreSQL volume.
 
-## Проверки и независимое ревью
+## Проверки
 
 - Backend SQLite: 699 tests, 7728 assertions, 4 ожидаемых skip, без failures.
 - PostgreSQL feature коллекций/переноса/публичной карточки: 27 tests/189 assertions.

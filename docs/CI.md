@@ -5,6 +5,8 @@ GitHub Actions запускает workflow [`ci.yml`](../.github/workflows/ci.ym
 Workflow получает только право `contents: read`. Для OpenAPI tooling, Admin и
 Client в шагах `actions/setup-node` закреплён Node 24.19.0.
 
+## Проверки в GitHub Actions
+
 | Job | Проверки |
 | --- | --- |
 | Repository security | Внутренние Markdown-ссылки и tracked artifacts, проверка database dumps/backups в дереве и publication refs, Gitleaks scan полной истории с маскированием находок |
@@ -15,6 +17,8 @@ Client в шагах `actions/setup-node` закреплён Node 24.19.0.
 | Admin checks | `npm ci`, audit production-зависимостей, ESLint без warnings, Prettier format check, Vitest component/unit-тесты, TypeScript/Vite build, Playwright E2E в Chromium и axe accessibility scan |
 | Client checks | `npm ci`, audit production-зависимостей, Prettier format check, Nuxt typecheck, SSR build и production Playwright E2E в Chromium, включая content, preview и axe |
 | Compose bootstrap | Валидация `compose.yaml`, проверка зависимостей запуска Admin smoke, clean-volume и stale-volume smoke для общего Composer volume и отдельных Admin/Client npm volumes |
+
+### Проверки Admin на Windows
 
 Отдельный workflow [Admin Windows approved UI](../.github/workflows/admin-windows-ui.yml)
 запускается при push в `main` и pull request с изменениями в `frontend/admin/`
@@ -27,6 +31,8 @@ Production CI/CD и deployment относятся к
 
 `Admin checks` на Linux и отдельный Windows workflow сохраняют browser
 `test-results/` при падении на семь дней. [История исправлений PR #5](CI_PR5_REPAIR_2026-10-19.md).
+
+## Client
 
 `Client checks` после сборки запускает production SSR (`127.0.0.1:3015`) и
 изолированный mock API (`127.0.0.1:8015`) через существующую конфигурацию Playwright.
@@ -51,18 +57,7 @@ CI=true npm run test:e2e
 Текстовые файлы Frontend используют LF по правилам `.gitattributes`. Prettier
 запускается со стандартной настройкой конца строки.
 
-В `frontend/admin` команда `npm run format:check` запускает `prettier . --check`.
-Она охватывает поддерживаемые Prettier файлы в каталоге Admin, включая `src/`,
-тесты и корневые конфигурации вроде `tsconfig.json`. Правило `.tmp/` в
-[`.prettierignore`](../frontend/admin/.prettierignore) исключает вложенные
-JSON- и Markdown-отчёты. Тот же каталог исключён из Git по корневому
-[`.gitignore`](../.gitignore).
-
-С 2026-10-13 текущая macOS-палитра утверждена владельцем также для Windows.
-Проверка axe включает `color-contrast`. Helper сверяет цветовой контракт,
-фильтрует только подтверждённые владельцем совпадения и прикладывает исходные
-находки для таких случаев. Контракт, ограничения и порядок приёмки снимков
-описаны в [ADMIN_APPROVED_PALETTE_TESTS.md](ADMIN_APPROVED_PALETTE_TESTS.md).
+### Аудит зависимостей Client
 
 Client audit использует актуальную базу advisories, поэтому может перестать проходить даже без
 изменения зависимостей в последнем коммите. Исправление выполняется совместимым обновлением
@@ -87,6 +82,23 @@ npm run build
 [запуск TASK-C004](https://github.com/Dennis-Job/AgatCeramic/actions/runs/36827398873),
 [ноябрьский CI follow-up](CI_FOLLOWUP_2026-11-09.md).
 
+## Проверки Admin и визуальные эталоны
+
+В `frontend/admin` команда `npm run format:check` запускает `prettier . --check`.
+Она охватывает поддерживаемые Prettier файлы в каталоге Admin, включая `src/`,
+тесты и корневые конфигурации вроде `tsconfig.json`. Правило `.tmp/` в
+[`.prettierignore`](../frontend/admin/.prettierignore) исключает вложенные
+JSON- и Markdown-отчёты. Тот же каталог исключён из Git по корневому
+[`.gitignore`](../.gitignore).
+
+С 2026-10-13 текущая macOS-палитра утверждена владельцем также для Windows.
+Проверка axe включает `color-contrast`. Helper сверяет цветовой контракт,
+фильтрует только подтверждённые владельцем совпадения и прикладывает исходные
+находки для таких случаев. Контракт, ограничения и порядок приёмки снимков
+описаны в [ADMIN_APPROVED_PALETTE_TESTS.md](ADMIN_APPROVED_PALETTE_TESTS.md).
+
+## Архитектура Backend
+
 Backend architecture guard локально запускается после установки Composer dependencies:
 
 ```bash
@@ -96,6 +108,8 @@ composer architecture
 
 Блокирующие правила, review-сигналы и политика временного allowlist описаны в
 [`ARCHITECTURE.md`](ARCHITECTURE.md#автоматические-границы).
+
+## Целостность документации и репозитория
 
 Repository hygiene локально проверяется без установки зависимостей:
 
@@ -108,6 +122,19 @@ tracked dependency/build/test/editor/runtime artifacts. Проверка databas
 остаётся в отдельном
 [`assert-no-database-artifacts.sh`](../scripts/assert-no-database-artifacts.sh).
 
+### История Git и секреты
+
+Repository security checkout использует полную историю. Скрипт
+[`assert-no-database-artifacts.sh`](../scripts/assert-no-database-artifacts.sh) отклоняет SQL exports,
+PostgreSQL dumps и backup archives как в текущем дереве, так и во всех publication refs
+(local/remote branches and tags). Внутренние tool refs, которые не публикуются GitHub, не входят в
+gate; публичные hidden PR refs обрабатываются GitHub Support после sensitive-data rewrite.
+Gitleaks 8.30.1 загружается только с официального release, проверяется закреплённым SHA-256 и
+сканирует `--all`; вывод находок всегда полностью редактируется. Версия и checksum обновляются
+одновременно после проверки официального release manifest.
+
+## Запуск зависимостей в Compose
+
 Compose smoke запускает [`scripts/test-compose-dependency-bootstrap.sh`](../scripts/test-compose-dependency-bootstrap.sh)
 с отдельным project name и только временными named volumes. Он собирает реальные backend/node
 images, подтверждает установку из чистых volumes, повторное использование общего `backend_vendor`
@@ -115,6 +142,8 @@ images, подтверждает установку из чистых volumes, �
 Composer, Admin и Client. Cleanup удаляет только volumes временного smoke project и не обращается
 к development database. Ошибка установки блокирует запуск соответствующего application process,
 поскольку runtime-команда связана с bootstrap через `&&`.
+
+## Контракт OpenAPI
 
 OpenAPI tooling из `backend/openapi-tooling` устанавливается строго через `npm ci` по
 lock-файлу. `npm test` запускает mutation tests проектных правил форматов/media types,
@@ -138,14 +167,7 @@ php scripts/assert-openapi-compatible.php <base.json> ../docs/openapi.json \
   --migration-plan ../docs/OPENAPI_MIGRATION_PLAN.md
 ```
 
-Repository security checkout использует полную историю. Скрипт
-[`assert-no-database-artifacts.sh`](../scripts/assert-no-database-artifacts.sh) отклоняет SQL exports,
-PostgreSQL dumps и backup archives как в текущем дереве, так и во всех publication refs
-(local/remote branches and tags). Внутренние tool refs, которые не публикуются GitHub, не входят в
-gate; публичные hidden PR refs обрабатываются GitHub Support после sensitive-data rewrite.
-Gitleaks 8.30.1 загружается только с официального release, проверяется закреплённым SHA-256 и
-сканирует `--all`; вывод находок всегда полностью редактируется. Версия и checksum обновляются
-одновременно после проверки официального release manifest.
+## Наборы тестов Backend
 
 Два последовательных запуска полного backend test suite защищают общие factory и другое
 состояние тестовой инфраструктуры от недетерминированных коллизий между прогонами.
@@ -168,6 +190,8 @@ PostgreSQL integration-тесты отдельно проверяют неизм
 сценарии используют независимые PHP-процессы и соединения. `Backend checks`
 также проверяет запись и чтение через Redis cache store и подключение очереди Redis.
 Перечень вызовов находится в [workflow](../.github/workflows/ci.yml).
+
+### Интеграция очереди Redis
 
 Отдельный blocking job `Redis queue delivery` запускает Compose profile `queue-integration` с
 эфемерными PostgreSQL 17 и Redis 7.4 без опубликованных портов и persistent data volumes. Тест
@@ -196,6 +220,8 @@ docker compose -p agatceramic-queue-test --env-file .env.example \
 
 Отдельный project name обязателен: он изолирует test containers, network и dependency volume от
 уже запущенного development Compose project, поэтому `down --volumes` удаляет только test volume.
+
+### Изоляция тестовых баз
 
 После инцидента 2026-09-03 тестовые параметры принудительно задаются и через `<env>`, и через
 `<server>`: Docker заполняет `$_SERVER`, который Laravel читает раньше `$_ENV`. Одного
@@ -230,6 +256,8 @@ PostgreSQL integration-тесты запускаются с `--configuration=php
 
 Разбор инцидента и проверка восстановления: [DATABASE_RECOVERY_2026-09-03.md](DATABASE_RECOVERY_2026-09-03.md).
 
+## Браузерные проверки Admin
+
 Admin E2E в CI и локальном Compose запускает production-сборку SPA через Vite preview в одном
 поддерживаемом `admin-e2e` Docker-окружении; CI явно передаёт безопасный `.env.example`. Это
 устраняет различия системных шрифтов и Chromium rasterization между hosted runner и средой, в
@@ -259,6 +287,8 @@ axe блокируют serious/critical нарушения на маршрута
 Локальный Compose runner запускается отдельной командой `docker compose --profile test run --rm admin-e2e`.
 Он выполняет чистый `npm ci`, устанавливает Chromium в отдельный volume и запускает production E2E;
 dev-сервис `admin` и его `node_modules` не используются и не изменяются.
+
+### Сквозная проверка с Laravel
 
 Отдельный blocking job `Admin full-stack smoke` не дублирует visual suite. Compose profile
 `admin-smoke` собирает Admin с `VITE_API_BASE_URL=/api/v1`, обслуживает production bundle через
@@ -302,6 +332,8 @@ Harness отказывается переиспользовать уже сущ�
 в `finally` удаляет только свой отдельный project. Optional `--composer-audit`
 выполняет отдельный audit и передаёт nonzero exit; network failure не считается
 успешной security-проверкой.
+
+### Локальные команды Admin
 
 Локальная команда `npm run test:ci` после `npm ci` объединяет ESLint, Prettier
 check, unit-тесты, production build и Playwright в текущей ОС. CI отдельно

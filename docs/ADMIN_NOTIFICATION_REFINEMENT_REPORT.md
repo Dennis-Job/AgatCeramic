@@ -1,9 +1,10 @@
 # Доработка Seller UI-kit — всплывающие уведомления
 
-Дата: 2026-10-02. Ветка: `codex/admin-seller-redesign`.
-Статус: завершено. Независимый UI Design Guard и строгие macOS/Linux прогоны приняты.
+- **Дата.** 2026-10-02
+- **Ветка.** `codex/admin-seller-redesign`
+- **Статус.** завершено. Независимый UI Design Guard и строгие macOS/Linux прогоны приняты.
 
-## Результат
+## Изменения
 
 По замечанию к success экспорта Excel на `/products` операционные сообщения
 перенесены в общий стек справа сверху. Они не сдвигают фильтры, таблицу,
@@ -34,27 +35,6 @@ logout также используют toast. Inline field validation, progress/
 empty и пояснения контекста остаются частью соответствующих controls/данных.
 Backend, API-контракт, migrations, permissions и CRUD не менялись.
 Предыдущая soft-focus доработка сохранена.
-
-## Файлы
-
-- `frontend/admin/src/components/ui/UiNotification.vue`, `UiNotificationHost.vue`:
-  общий feedback UI, lifetime и доступность.
-- `frontend/admin/src/composables/useNotificationContext.ts`: presentation context
-  активных dialogs и control источника; без доменных зависимостей.
-- `frontend/admin/src/components/ui/UiPopover.vue`: маркер floating panel для
-  возврата фокуса к устойчивому trigger без привязки к домену.
-- `frontend/admin/src/components/ui/UiDialog.vue`, `src/App.vue`: host и modal
-  ownership/trap (все src пути относительно `frontend/admin/`).
-- `frontend/admin/src/styles/notifications.css`, `tokens.css`, `index.css`:
-  геометрия, переносы и локальный scroll.
-- Workspace/form/import/detail компоненты, auth views, ConfirmDialog и
-  AdminUserMenu: используют общий компонент вместо локальных сообщений.
-- `frontend/admin/src/components/shared/UiKitShowcase.vue`, `UI_KIT.md`:
-  inventory 20 primitives, новые tokens и интерактивные примеры всех tones.
-- `frontend/admin/tests/notifications.test.ts`, `uiKitShowcase.test.ts`;
-  `e2e/notifications.spec.ts`, `headerPopovers.spec.ts`, `sellerWorkspaces.spec.ts`: lifetime/focus и
-  фактические notification места проверяются явно.
-- Seller plan, CURRENT_STATE, task statuses и этот отчёт.
 
 ## Проверки
 
@@ -94,10 +74,30 @@ notification host. Scope уточнён к региону «Детали выб�
 remaining hover timer, focused content, Escape и disconnected popup source.
 Windows не проверен; имеющееся предупреждение Vite о размере bundle сохранено.
 
-
 Логи `/private/tmp/agat-notification-*`; screenshots
 `frontend/admin/.tmp/notifications/`.
 Коммит и отправка этой доработки не выполнялись.
+
+## Изменённые файлы
+
+- `frontend/admin/src/components/ui/UiNotification.vue`, `UiNotificationHost.vue`:
+  общий feedback UI, lifetime и доступность.
+- `frontend/admin/src/composables/useNotificationContext.ts`: presentation context
+  активных dialogs и control источника; без доменных зависимостей.
+- `frontend/admin/src/components/ui/UiPopover.vue`: маркер floating panel для
+  возврата фокуса к устойчивому trigger без привязки к домену.
+- `frontend/admin/src/components/ui/UiDialog.vue`, `src/App.vue`: host и modal
+  ownership/trap (все src пути относительно `frontend/admin/`).
+- `frontend/admin/src/styles/notifications.css`, `tokens.css`, `index.css`:
+  геометрия, переносы и локальный scroll.
+- Workspace/form/import/detail компоненты, auth views, ConfirmDialog и
+  AdminUserMenu: используют общий компонент вместо локальных сообщений.
+- `frontend/admin/src/components/shared/UiKitShowcase.vue`, `UI_KIT.md`:
+  inventory 20 primitives, новые tokens и интерактивные примеры всех tones.
+- `frontend/admin/tests/notifications.test.ts`, `uiKitShowcase.test.ts`;
+  `e2e/notifications.spec.ts`, `headerPopovers.spec.ts`, `sellerWorkspaces.spec.ts`: lifetime/focus и
+  фактические notification места проверяются явно.
+- Seller plan, CURRENT_STATE, task statuses и этот отчёт.
 
 ## Дополнение 2026-10-04 — единый таймер
 

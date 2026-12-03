@@ -1,9 +1,10 @@
 # Доработка Seller — таблицы без боковых отступов
 
-Дата: 2026-10-02. Ветка: `codex/admin-seller-redesign`.
-Статус: завершено; независимый UI Design Guard принял результат.
+- **Дата.** 2026-10-02
+- **Ветка.** `codex/admin-seller-redesign`
+- **Статус.** завершено; независимый UI Design Guard принял результат.
 
-## Результат
+## Изменения
 
 Рабочая таблица `/products` уже была широкой, но находилась внутри общего
 AdminLayout padding16/24 px, поэтому scroll shell занимал viewport−32/48 px.
@@ -22,20 +23,7 @@ sticky headers/edges, именованный локальный scroll и inset 
 Предыдущие soft-focus/notification доработки сохранены. Backend, API,
 permissions, migrations и бизнес-flow не менялись.
 
-## Изменённые файлы
-
-- `frontend/admin/src/components/ui/UiTable.vue`: опциональный fullBleed и его CSS.
-- `frontend/admin/src/layouts/AdminLayout.vue`, `src/styles/tokens.css`:
-  inherited текущий gutter (src пути здесь относительно frontend/admin).
-- Табличные feature-компоненты, перечисленные ниже: включён opt-in.
-- `frontend/admin/src/components/shared/UiKitShowcase.vue`, `UI_KIT.md`:
-  inventory token и спецификация геометрии.
-- `frontend/admin/e2e/containerLayout.spec.ts`, `productWorkspace.spec.ts`,
-  `sellerWorkspaces.spec.ts`: table x0/width clientWidth; прежние container,
-  scroll/sticky/actions/keyboard/axe assertions сохранены.
-- Seller plan, CURRENT_STATE и task statuses.
-
-## Проверки и ревью
+## Проверки
 
 UI Design Guard принял реализацию, реальные снимки рабочих областей и все
 24 кандидата эталонов (12 Darwin + 12 Linux) **до их замены**. Манифесты
@@ -62,6 +50,19 @@ macOS: `npm run check` пройден (lint, format, 69 unit, typecheck и build
 `git diff --check`, repository hygiene и внутренние Markdown-ссылки проверены.
 Windows не проверен.
 Коммит и отправка в репозиторий не выполнялись.
+
+## Изменённые файлы
+
+- `frontend/admin/src/components/ui/UiTable.vue`: опциональный fullBleed и его CSS.
+- `frontend/admin/src/layouts/AdminLayout.vue`, `src/styles/tokens.css`:
+  inherited текущий gutter (src пути здесь относительно frontend/admin).
+- Табличные feature-компоненты, перечисленные ниже: включён opt-in.
+- `frontend/admin/src/components/shared/UiKitShowcase.vue`, `UI_KIT.md`:
+  inventory token и спецификация геометрии.
+- `frontend/admin/e2e/containerLayout.spec.ts`, `productWorkspace.spec.ts`,
+  `sellerWorkspaces.spec.ts`: table x0/width clientWidth; прежние container,
+  scroll/sticky/actions/keyboard/axe assertions сохранены.
+- Seller plan, CURRENT_STATE и task statuses.
 
 ## Feature-файлы
 

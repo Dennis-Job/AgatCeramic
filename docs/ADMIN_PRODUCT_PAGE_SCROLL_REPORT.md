@@ -1,6 +1,8 @@
-# Единая вертикальная прокрутка товаров — 2026-10-02
+# Единая вертикальная прокрутка товаров
 
-## Результат
+- **Дата.** 2026-10-02
+
+## Изменения
 
 На `/products` вертикально прокручивается весь документ. Таблица больше не
 ограничена высотой viewport и не создаёт дополнительную вертикальную полосу.
@@ -19,20 +21,6 @@
 Scroll/resize обработчики объединяют обновления через requestAnimationFrame;
 ResizeObserver учитывает изменение размеров таблицы. Все ресурсы очищаются
 при размонтировании и смене режима.
-
-## Изменённые файлы этой доработки
-
-- `frontend/admin/src/components/ui/UiTable.vue` — новый режим закрепления.
-- `frontend/admin/src/features/products/components/ProductEditor.vue` — включение режима.
-- `frontend/admin/src/components/shared/UI_KIT.md` — контракт режима.
-- `frontend/admin/e2e/productWorkspace.spec.ts` — адаптация проверки широкой таблицы.
-- `frontend/admin/e2e/productPageScroll.spec.ts` — геометрия до/после закрепления,
-  wheel над таблицей, отсутствие вложенного scroll, нижняя граница, horizontal
-  scroll, keyboard sort, axe, dialog Escape, повторное монтирование маршрута.
-- Этот отчёт и task ledger.
-
-Рабочее дерево до начала уже содержало другие изменения. Они сохранены.
-Backend, API-контракт и миграции не менялись; commit не создавался.
 
 ## Проверки
 
@@ -57,3 +45,17 @@ Backend, API-контракт и миграции не менялись; commit 
   В четырёх state-сценариях таблица вообще отсутствует; новый режим закрепления
   на них не влияет. Исходные snapshot файлы в этой доработке не обновлялись.
   Все behavior/responsive/axe сценарии прошли. Linux прогон не выполнялся.
+
+## Изменённые файлы
+
+- `frontend/admin/src/components/ui/UiTable.vue` — новый режим закрепления.
+- `frontend/admin/src/features/products/components/ProductEditor.vue` — включение режима.
+- `frontend/admin/src/components/shared/UI_KIT.md` — контракт режима.
+- `frontend/admin/e2e/productWorkspace.spec.ts` — адаптация проверки широкой таблицы.
+- `frontend/admin/e2e/productPageScroll.spec.ts` — геометрия до/после закрепления,
+  wheel над таблицей, отсутствие вложенного scroll, нижняя граница, horizontal
+  scroll, keyboard sort, axe, dialog Escape, повторное монтирование маршрута.
+- Этот отчёт и task ledger.
+
+Рабочее дерево до начала уже содержало другие изменения. Они сохранены.
+Backend, API-контракт и миграции не менялись; commit не создавался.

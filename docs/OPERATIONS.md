@@ -20,7 +20,9 @@
 обязательная граница хранения и безопасная процедура restore уже зафиксированы после incident
 2026-09-14: database archives никогда не являются артефактами Git или CI.
 
-## Retention operations
+## Эксплуатационные процедуры
+
+### Retention operations
 
 Scheduler ежедневно выполняет PII-safe dry-run по orders, contacts и technical storage. Apply jobs
 регистрируются только если при старте процесса одновременно заданы
@@ -62,7 +64,7 @@ Hold действует с `started_at` включительно при пуст
 реализации, но необратимая production-очистка остаётся заблокированной до pre-production approvals
 и operational evidence по внешним logs, email provider, backups/KMS и records schedule.
 
-## Guest cart lifecycle
+### Guest cart lifecycle
 
 Scheduler ежечасно запускает bounded `cart:prune`. Значения `CART_EMPTY_TTL_HOURS`,
 `CART_ABANDONED_TTL_DAYS`, `CART_CHECKED_OUT_TTL_HOURS` и `CART_CLEANUP_BATCH_SIZE` должны быть

@@ -1,5 +1,7 @@
 # Счётчики активных очередей заказов
 
+## Контекст
+
 **Goal:** по образцу обращений показывать реальные числа у «Новые», «В работе»,
 «В доставке», включая ноль; на узком экране те же значения в select.
 
@@ -13,6 +15,8 @@ list filters, пагинации и месяца статистики. Working �
 ответ {data:{new:integer>=0,working:integer>=0,shipped:integer>=0}}, OpenAPI v17.1.
 Без миграций, новых dependencies и изменений утверждённой палитры/shared UI.
 
+## Шаги
+
 - [x] Backend TDD: grouped aggregate без загрузки заказов/ПДн, правильные working
   stages включая custom/inactive/terminal, zeros, read permissions, ignore filters.
   Thin controller/route/query, контракт и docs, PostgreSQL и static checks.
@@ -25,4 +29,6 @@ list filters, пагинации и месяца статистики. Working �
 
 Коммиты не создавать. Работать в текущем checkout, до задачи Git clean.
 
-Результат: [файлы и проверки](../../ADMIN_ORDER_COUNTS_2026-11-05.md).
+## Результат
+
+[файлы и проверки](../../ADMIN_ORDER_COUNTS_2026-11-05.md).

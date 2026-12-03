@@ -3,6 +3,8 @@
 > **For agentic workers:** Use superpowers:executing-plans for the UI and a
 > narrowly scoped backend implementer; independent UI Design Guard before delivery.
 
+## Context
+
 **Goal:** Реализовать выбранный первый вариант каталога и оба пути выбора товаров.
 
 **Architecture:** Laravel Query/Resource добавляют независимую навигационную
@@ -28,10 +30,13 @@
 - Назад/вперёд и отмена мобильного черновика восстанавливают корректный выбор.
 - Длинные имена и 320/640/768/1024/1280 px не дают overflow и перекрытия фокуса.
 
-## Task 1: Backend navigation projection
+## Tasks
+
+### Task 1: Backend navigation projection
 
 **Files:** PublicCatalogNavigationQuery + Resource, CatalogController,
 backend feature/contract tests, OpenAPI.
+
 **Interface:** `category_navigation: {brand: {id,name,slug}|null,total:number,
 categories: {id,name,slug,parent_id,product_count}[]}`.
 
@@ -39,11 +44,13 @@ categories: {id,name,slug,parent_id,product_count}[]}`.
 - [x] Реализовать Query/Resource и additive API, обновить OpenAPI.
 - [x] Выполнить feature/contract tests, Pint, static analysis, PostgreSQL где доступен.
 
-## Task 2: Nuxt catalog UI and navigation
+### Task 2: Nuxt catalog UI and navigation
 
 **Files:** features/catalog types/service/composables/components;
 e2e fixtures + catalog-brand-scope.spec.ts и затронутые regressions.
+
 **Consumes:** Task 1 navigation projection.
+
 **Produces:** две строки навигации, контекст, независимые chips и scope-aware reset.
 
 - [x] Написать поведенческие E2E и выполнить до production-правок: ожидаемый FAIL.
@@ -51,7 +58,7 @@ e2e fixtures + catalog-brand-scope.spec.ts и затронутые regressions.
 - [x] Реализовать desktop/mobile и правила сброса; привести старые тесты к новому UX.
 - [x] Выполнить typecheck, build, format и релевантные E2E.
 
-## Task 3: Review and delivery
+### Task 3: Review and delivery
 
 **Files:** CLIENT_UI_KIT, tasks, docs/CATALOG_BRAND_SCOPE_2026-11-17.md.
 

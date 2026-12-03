@@ -1,9 +1,11 @@
 # Страница уведомлений Admin
 
+- **Дата.** 2026-10-26
+
 Запрос владельца от 2026-10-26: убрать всплывающее окно колокольчика,
 сделать страницу с разделами «Заказы» и «Обращения» слева и новыми записями справа.
 
-## Поведение
+## Изменения
 
 - Колокольчик ведёт на `/notifications`; hover не открывает окно.
 - По умолчанию выбран раздел «Заказы», при отсутствии права — первый доступный.
@@ -18,25 +20,6 @@
 - Ссылки открывают конкретные записи `/orders?order=<id>` и
   `/contacts?contact=<id>`. Детали заказа защищены от устаревших ответов.
 - Палитра и UI-kit сохранены. API-контракт, backend и миграции не изменены.
-
-## Изменённые файлы
-
-Пути ниже относительно `frontend/admin/`:
-
-- `src/views/NotificationsView.vue`, `src/router/index.ts` — маршрут и тонкий view.
-- `src/features/notifications/components/NotificationsWorkspace.vue` — страница.
-- `src/features/notifications/composables/{useAdminNotifications,notificationContext}.ts`
-  — пагинация, отдельные ошибки, общее состояние.
-- `src/layouts/AdminLayout.vue`, `src/layouts/components/{AdminHeader,AdminNotifications}.vue`
-  — владение состоянием и колокольчик-ссылка.
-- `src/features/orders/components/OrdersWorkspace.vue`,
-  `src/features/orders/composables/useOrdersWorkspace.ts` — переход к заказу и защита запросов.
-- `tests/{headerNotifications,adminNotifications,orderNotificationSelection}.test.ts`.
-- `e2e/{contactNotifications,notificationCounters,headerPopovers,contactsRedesign,scrollHeader,actionTooltips}.spec.ts`.
-- `src/components/shared/UI_KIT.md` — актуальный контракт.
-
-Также обновлены `tasks/DONE.md`, этот отчёт и
-`docs/superpowers/plans/2026-10-26-notifications-page.md`.
 
 ## Проверки
 
@@ -58,3 +41,22 @@
 
 Локальные screenshots: `frontend/admin/.tmp/notifications-page-review/`.
 Commit не создавался.
+
+## Изменённые файлы
+
+Пути ниже относительно `frontend/admin/`:
+
+- `src/views/NotificationsView.vue`, `src/router/index.ts` — маршрут и тонкий view.
+- `src/features/notifications/components/NotificationsWorkspace.vue` — страница.
+- `src/features/notifications/composables/{useAdminNotifications,notificationContext}.ts`
+  — пагинация, отдельные ошибки, общее состояние.
+- `src/layouts/AdminLayout.vue`, `src/layouts/components/{AdminHeader,AdminNotifications}.vue`
+  — владение состоянием и колокольчик-ссылка.
+- `src/features/orders/components/OrdersWorkspace.vue`,
+  `src/features/orders/composables/useOrdersWorkspace.ts` — переход к заказу и защита запросов.
+- `tests/{headerNotifications,adminNotifications,orderNotificationSelection}.test.ts`.
+- `e2e/{contactNotifications,notificationCounters,headerPopovers,contactsRedesign,scrollHeader,actionTooltips}.spec.ts`.
+- `src/components/shared/UI_KIT.md` — актуальный контракт.
+
+Также обновлены `tasks/DONE.md`, этот отчёт и
+`docs/superpowers/plans/2026-10-26-notifications-page.md`.

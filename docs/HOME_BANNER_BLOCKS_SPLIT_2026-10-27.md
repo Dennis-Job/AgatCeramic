@@ -1,9 +1,11 @@
 # Независимые сетка и меню баннеров
 
-Дата: 2026-10-27. Требование владельца: разделить общий контент блоков главной,
+- **Дата.** 2026-10-27
+
+Требование владельца: разделить общий контент блоков главной,
 переименовать «Материалы» в «Сетка баннеров», «Фактуры» — в «Меню баннеров».
 
-## Результат
+## Изменения
 
 Технические типы `categories` и `materials` сохранены. Меню получило собственный
 `materials.items`: содержимое, изображения и порядок редактируются независимо от
@@ -42,23 +44,6 @@ Backup ID: `banner-split-20261027T102937Z`, срок хранения — до 3
 самостоятельного списка могло бы потерять последующие правки; порядок rollback
 описан в `OPENAPI_MIGRATION_PLAN.md` (v7.0).
 
-## Файлы
-
-- Backend: `UpdateHomePageRequest.php`, `ValidatesPageContent.php`,
-  `HomePage.php`, `HomePageContentQuery.php`, `config/home_page.php`, новая
-  миграция и `BannerBlockIndependenceTest.php`; актуализированы минимальные
-  fixtures `BrandLogoCleanupTest.php` и `CategoryImageCleanupTest.php`.
-- Admin: `HomePageBodyEditor.vue`, `homepage.types.ts`, `validation/blocks.ts`,
-  `homeBannerBlocks.test.ts`, `e2e/content-blocks.spec.ts`.
-- Client: `PageBlocks.vue`, `HomeCategories.vue`, `HomeCategoryCard.vue`,
-  `HomeMaterialShowcase.vue`, `HomePageBody.vue`, `services/homePage.ts`,
-  `types/homePage.ts`, `e2e/mock-api.mjs`, `e2e/banner-independence.spec.ts`.
-- Контракт/документация: `openapi.json` (v7.0, URL `/api/v1` сохранён),
-  `OPENAPI_MIGRATION_PLAN.md`, `CONTENT_WORKSPACE_UX.md`, `CLIENT_UI_KIT.md`,
-  implementation plan, этот отчёт и `tasks/DONE.md`.
-- Предыдущее исправление nullable `UiInput` сохранено отдельным логическим
-  изменением рабочей копии; его отчёт — `HOME_BLOCK_SWITCH_FIX_2026-10-27.md`.
-
 ## Проверки
 
 - RED до реализации: Admin не имел редактируемых menu items; Client SSR показывал
@@ -93,3 +78,20 @@ Evidence: `.tmp/banner-blocks/admin-final/`, `client-final/`, `client-full/`,
 соответствующие `.tmp/banner-blocks-*.log`, предыдущие Client responsive captures
 в `.tmp/client-e2e/`. Backup и данные БД в repository/evidence не сохранены.
 Commit не создавался.
+
+## Изменённые файлы
+
+- Backend: `UpdateHomePageRequest.php`, `ValidatesPageContent.php`,
+  `HomePage.php`, `HomePageContentQuery.php`, `config/home_page.php`, новая
+  миграция и `BannerBlockIndependenceTest.php`; актуализированы минимальные
+  fixtures `BrandLogoCleanupTest.php` и `CategoryImageCleanupTest.php`.
+- Admin: `HomePageBodyEditor.vue`, `homepage.types.ts`, `validation/blocks.ts`,
+  `homeBannerBlocks.test.ts`, `e2e/content-blocks.spec.ts`.
+- Client: `PageBlocks.vue`, `HomeCategories.vue`, `HomeCategoryCard.vue`,
+  `HomeMaterialShowcase.vue`, `HomePageBody.vue`, `services/homePage.ts`,
+  `types/homePage.ts`, `e2e/mock-api.mjs`, `e2e/banner-independence.spec.ts`.
+- Контракт/документация: `openapi.json` (v7.0, URL `/api/v1` сохранён),
+  `OPENAPI_MIGRATION_PLAN.md`, `CONTENT_WORKSPACE_UX.md`, `CLIENT_UI_KIT.md`,
+  implementation plan, этот отчёт и `tasks/DONE.md`.
+- Предыдущее исправление nullable `UiInput` сохранено отдельным логическим
+  изменением рабочей копии; его отчёт — `HOME_BLOCK_SWITCH_FIX_2026-10-27.md`.

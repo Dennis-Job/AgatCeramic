@@ -1,12 +1,12 @@
 # Исторический аудит HTTP/API-слоя (TASK-A008)
 
-> **Статус:** исторический evidence-снимок на дату проверки. Указанные ниже пути, количества и
+> **Статус.** исторический evidence-снимок на дату проверки. Указанные ниже пути, количества и
 > результаты тестов не являются текущими метриками. Актуальное состояние описано в
 > [`CURRENT_STATE.md`](CURRENT_STATE.md), действующие проверки — в [`CI.md`](CI.md).
 
-Дата аудита: 2026-09-10.
+- **Дата.** 2026-09-10
 
-## Evidence
+## Материалы проверки
 
 | Area | Result |
 | --- | --- |
@@ -21,7 +21,7 @@ Routes are versioned below `/api/v1`; administrative routes are enclosed by `aut
 a service that does, while response models are mapped through Resources. Simple catalogue/read
 queries in controllers are allowed by the architecture; they contain no business mutation.
 
-## Confirmed findings
+## Выявленные проблемы
 
 ### A008-1 — controller type boundary normalized
 

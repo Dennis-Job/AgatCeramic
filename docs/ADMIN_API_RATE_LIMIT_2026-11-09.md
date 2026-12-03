@@ -1,4 +1,6 @@
-# Ошибки 429 при смене статусов — 2026-11-09
+# Ошибки 429 при смене статусов
+
+- **Дата.** 2026-11-09
 
 ## Причина и исправление
 
@@ -23,14 +25,6 @@ permissions и запрет доступа заблокированным сот
 Отдельный 401 из сообщения владельца не содержит URL. Проверка
 `/admin/auth/me` до входа штатно возвращает 401; причина конкретного ответа
 без адреса запроса и состояния сессии не подтверждена.
-
-## Файлы
-
-- `backend/app/Providers/AppServiceProvider.php` — бюджеты admin/public.
-- `backend/bootstrap/app.php` — сохранение заголовков HTTP-исключений.
-- `backend/tests/Feature/Api/ApiRateLimitTest.php` — четыре regression tests.
-- `docs/API.md`, `docs/openapi.json` — описание бюджетов и заголовков 429.
-- Этот отчёт и `tasks/DONE.md` — результат и проверки.
 
 ## Проверки
 
@@ -60,3 +54,11 @@ PostgreSQL (Unicode-поиск брендов, точность checkout/payment
 Изменений БД, SQL, миграций и frontend нет; отдельный PostgreSQL-прогон и
 UI Design Guard для этого backend-only исправления не требуются. Данные
 реальных заказов/обращений не изменялись, commit не создавался.
+
+## Изменённые файлы
+
+- `backend/app/Providers/AppServiceProvider.php` — бюджеты admin/public.
+- `backend/bootstrap/app.php` — сохранение заголовков HTTP-исключений.
+- `backend/tests/Feature/Api/ApiRateLimitTest.php` — четыре regression tests.
+- `docs/API.md`, `docs/openapi.json` — описание бюджетов и заголовков 429.
+- Этот отчёт и `tasks/DONE.md` — результат и проверки.

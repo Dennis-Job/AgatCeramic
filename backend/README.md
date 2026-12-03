@@ -30,6 +30,8 @@ integration и API presentation слоями, а также DB/model mutations, 
 размеру классов/методов и cyclomatic complexity; правила и временный debt allowlist описаны в
 [`../docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md).
 
+## Databases and test suites
+
 PostgreSQL is the default application database. Set the `DB_*` values in `backend/.env`; when Laravel runs through Docker Compose, those values are supplied by the root `.env` and the database host is `postgres`.
 
 The automated test suite continues to use an in-memory SQLite database for fast, isolated tests.
@@ -47,6 +49,8 @@ database and explicitly acknowledge the reset:
 The command refuses another database name, requires `pdo_pgsql`, clears cached configuration and
 runs `migrate:fresh` only before the PostgreSQL-only tests. Never point it at the local application
 database or production.
+
+## API, cache and authentication
 
 Redis is configured as the default cache store. The application API is versioned under
 `/api/v1`; public and administrative route declarations live in

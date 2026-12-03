@@ -2,6 +2,8 @@
 
 > **For agentic workers:** use superpowers:executing-plans for the task you own; independent backend/cart work may proceed in parallel. Do not create commits.
 
+## Context
+
 **Goal:** replace the approved standalone product preview with actual Nuxt product pages backed by Laravel, then remove the demo and its task-owned temporary artifacts.
 
 **Architecture:** Laravel adds a separate public product projection and validated catalog filters without changing the current catalog projection. Nuxt SSR composes small product components using shared UI/tokens, canonical product URLs, and the existing server cart API. No database schema or product data changes.
@@ -21,9 +23,11 @@
 - Working in current checkout: prior dirty files are exclusively this demo and its task status; retain the demo until implementation verification.
 - Do not modify production DB, run destructive migrations, create commits or publish anything.
 
-## Task 1 — public product data (backend owner)
+## Tasks
 
-Files: public product query/controller/resources and feature tests; CatalogController/PublicCatalogQuery and a validated filter request; cart availability guard regression; docs/API.md and docs/openapi.json.
+### Task 1 — public product data (backend owner)
+
+**Files:** public product query/controller/resources and feature tests; CatalogController/PublicCatalogQuery and a validated filter request; cart availability guard regression; docs/API.md and docs/openapi.json.
 
 - [x] Add failing tests for404 inactive/category, ordered media, visible select labels, actual sibling identities, filtered ordered relations, no internal fields/exactstock, nullable data and catalog filter compatibility.
 - [x] Implement GET/products/{slug} via Query -> thin Controller -> Resource; eager-load relations to avoidN+1.
@@ -39,20 +43,20 @@ group{axes[{id,slug,name,type}],products[ProductCard + axis_values[{slug,value,d
 ProductCard{id,name,slug,price,old_price,unit,is_on_sale,in_stock,image_url,image_alt,category,brand}.
 brand{id,name,slug,logo_url,logo_alt}|null; no stock_quantity.
 
-## Task 2 — actual client cart (cart owner)
+### Task 2 — actual client cart (cart owner)
 
-Files: app/features/cart/**; app/app.vue; shared/SiteHeader.vue and callback/StorefrontHeader.vue; e2e/cart.spec.ts and e2e/fixtures/cart-api.mjs. Do not edit shared mock-api.mjs or product files.
+**Files:** app/features/cart/**; app/app.vue; shared/SiteHeader.vue and callback/StorefrontHeader.vue; e2e/cart.spec.ts and e2e/fixtures/cart-api.mjs. Do not edit shared mock-api.mjs or product files.
 
-Interface: useCart() exposes addItem(productId:number,quantity:number):Promise<boolean>, busy,error,items,itemCount,open,loadCart,updateItem/removeItem. Cart UI in app host; header opens it. Item fields follow existing API and sale units.
+**Interface:** useCart() exposes addItem(productId:number,quantity:number):Promise<boolean>, busy,error,items,itemCount,open,loadCart,updateItem/removeItem. Cart UI in app host; header opens it. Item fields follow existing API and sale units.
 
 - [x] Write failing browser/API fixture tests for actual add/edit/delete, errors, expired token, header counter and SSR isolation.
 - [x] Implement token transport only in X-Cart-Token; never URL/body/logs/SSR payload. No eager creation of carts on server/page load.
 - [x] Use shared UiDialog/UiButton/UiCloseButton, real server totals, integer units, loading/error/empty states; no mock checkout.
 - [x] Export fixture handler for root to wire into shared test API, then run relevant tests/typecheck/format.
 
-## Task 3 — product UI, catalog and SEO (root)
+### Task 3 — product UI, catalog and SEO (root)
 
-Files: pages/products/[slug].vue; features/product/{types,services,composables,components}; common unit formatter; CatalogListing/contentPages; shared UI additions only where necessary; e2e/product-pages.spec.ts and fixtures; client sitemap; docs/CLIENT_UI_KIT.md.
+**Files:** pages/products/[slug].vue; features/product/{types,services,composables,components}; common unit formatter; CatalogListing/contentPages; shared UI additions only where necessary; e2e/product-pages.spec.ts and fixtures; client sitemap; docs/CLIENT_UI_KIT.md.
 
 - [x] Add failing product E2E fixtures/tests for SSR data and canonical404/error behavior, real links/filters, gallery, tabs and integer cart use.
 - [x] Implement service DTO mapping and SSR page with metadata/Product+BreadcrumbList structured data. All independent products retain their own canonical.
@@ -62,7 +66,7 @@ Files: pages/products/[slug].vue; features/product/{types,services,composables,c
 - [x] Include public product URLs in sitemap without partial success on API failure.
 - [x] Build/typecheck/format plus focused and existing client E2E; inspect real SKU1000002 route in browser.
 
-## Task 4 — integration, independent review, cleanup (root)
+### Task 4 — integration, independent review, cleanup (root)
 
 - [x] Review backend/cart changes and contracts; run relevant combined checks.
 - [x] Independent UI Design Guard: actual screenshots five widths, gallery, tabs, states, keyboard, reducedmotion and product/cart flow. Fix material findings.
@@ -71,11 +75,10 @@ Files: pages/products/[slug].vue; features/product/{types,services,composables,c
 - [x] Preserve original Downloads reference and exampleSite.html. Do not delete unrelated .tmp content or other processes.
 - [x] Inspect git diff/list/status and report remaining verification limits. No commit.
 
-## Review focus
+## Review Focus
 
 - A slug for inactive product/category must404, and off-sale cart writes must fail.
 - Missing/failed media and nullable price/description must stay usable, not invent data.
 - Same collection name across brands must not mix products.
 - Token expiry/concurrent add and server validation must not silently duplicate cart writes.
 - Integer quantity must be enforced consistently; decimal prototype behavior must not leak into API.
-

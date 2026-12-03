@@ -1,4 +1,8 @@
-# Шапка и алфавит брендов — 2026-11-18
+# Шапка и алфавит брендов
+
+- **Дата.** 2026-11-18
+
+## Изменения
 
 Выполнены три замечания владельца к `/brand/kerama-marazzi`:
 
@@ -9,16 +13,6 @@
 - Общий CatalogBrandNavigation скрыт до 1024 px включительно в каталоге,
   страницах брендов и preview. От 1025 px остаются четыре колонки dropdown.
   При переходе на узкий экран открытый popover закрывается.
-
-## Изменённые файлы
-
-- `frontend/client/app/components/shared/SiteHeader.vue`
-- `frontend/client/app/features/catalog/components/CatalogBrandNavigation.vue`
-- `frontend/client/e2e/ui-kit.spec.ts`
-- `frontend/client/e2e/catalog-brand-menu.spec.ts`
-- `frontend/client/e2e/brand-pages.spec.ts`
-- `docs/CLIENT_UI_KIT.md` — актуальные UI-009/UI-032.
-- Этот отчёт и `tasks/DONE.md`.
 
 ## Проверки
 
@@ -47,3 +41,13 @@ watcher видел новые файлы, но продолжал отдават
 
 API, база данных, миграции и зависимости не менялись. Коммит не создавался.
 Полные Backend/Admin и все остальные Client E2E не запускались.
+
+## Изменённые файлы
+
+- `frontend/client/app/components/shared/SiteHeader.vue`
+- `frontend/client/app/features/catalog/components/CatalogBrandNavigation.vue`
+- `frontend/client/e2e/ui-kit.spec.ts`
+- `frontend/client/e2e/catalog-brand-menu.spec.ts`
+- `frontend/client/e2e/brand-pages.spec.ts`
+- `docs/CLIENT_UI_KIT.md` — актуальные UI-009/UI-032.
+- Этот отчёт и `tasks/DONE.md`.

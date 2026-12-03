@@ -1,6 +1,6 @@
 # Служебные файлы macOS в ZIP-импорте
 
-Дата: 2026-10-06.
+- **Дата.** 2026-10-06
 
 ## Причина и изменение
 
@@ -35,7 +35,7 @@ Finder добавил в архив пользователя `__MACOSX/SKU/._SKU
 - Локальному Docker worker отправлен `queue:restart`, чтобы новый код вступил
   в силу после текущего задания.
 
-## Файлы
+## Изменённые файлы
 
 - `backend/app/Services/ProductImageImportService.php`
 - `backend/tests/Feature/Api/ProductImageImportTest.php`

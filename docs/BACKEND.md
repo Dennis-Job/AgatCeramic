@@ -1,14 +1,18 @@
 # Backend
 
-Laravel — общее API и бизнес-ядро для Admin и Client. Границы приложений и слоёв
-описаны в [`ARCHITECTURE.md`](ARCHITECTURE.md), HTTP contract — в
-[`openapi.json`](openapi.json) и [`API.md`](API.md), data model — в [`DATABASE.md`](DATABASE.md),
-а setup/operations — в [`OPERATIONS.md`](OPERATIONS.md).
+Laravel предоставляет общее API и бизнес-логику для Admin и Client.
+
+## Документация
+
+- [Архитектура и границы слоёв](ARCHITECTURE.md)
+- [Спецификация OpenAPI](openapi.json) и [руководство по API](API.md)
+- [Модель данных](DATABASE.md)
+- [Окружение и эксплуатация](OPERATIONS.md)
+- [Локальный запуск и команды Backend](../backend/README.md)
+
+## Правила разработки
 
 Обязательный локальный стандарт разработки закреплён в
 [`backend/AGENTS.md`](../backend/AGENTS.md). Он применяется вместе с корневым
 `AGENTS.md` и определяет границы слоёв, dependency injection, читаемость, тестирование
 и Definition of Done.
-
-Этот файл сохраняется только как короткая точка входа для backend-разработки и не дублирует
-перечисленные источники.

@@ -1,4 +1,6 @@
-# Меню скачивания товаров — 2026-10-15
+# Меню скачивания товаров
+
+- **Дата.** 2026-10-15
 
 На `/products` прежняя кнопка «Скачать Excel» заменена на «Скачать».
 Подменю открывается наведением, кликом, касанием и с клавиатуры.
@@ -12,7 +14,7 @@
 - Во время формирования файла ввод, закрытие окна и повторная отправка блокируются.
   После скачивания окно закрывается, фокус возвращается на кнопку «Скачать».
 
-## Реализация
+## Изменения
 
 Переиспользованы `UiPopover`, `UiDialog`, `UiDialogFooter`, `UiField`, `UiTextarea`,
 `UiButton` и `UiNotification`. Утверждённая палитра и общие компоненты не менялись.
@@ -29,30 +31,6 @@ POST исключает риск обрезки длинного списка UR
 Формат Excel сохранён. Фильтр SKU применяется к листам «Товары», «SEO товаров»
 и расчёту числа колонок изображений. «SEO характеристик» сохраняет полный справочник.
 Изменений схемы БД и миграций нет. Контракт обновлён в OpenAPI и `API.md`.
-
-## Изменённые файлы
-
-- `frontend/admin/src/features/products/components/ProductDownloadMenu.vue`
-- `frontend/admin/src/features/products/components/ProductEditor.vue`
-- `frontend/admin/src/features/products/composables/useProductExport.ts`
-- `frontend/admin/src/features/products/composables/useProductEditor.ts`
-- `frontend/admin/src/features/products/validation/exportSkus.ts`
-- `frontend/admin/src/features/products/services/products.ts`
-- `frontend/admin/tests/exportSkus.test.ts`
-- `frontend/admin/tests/productExport.test.ts`
-- `frontend/admin/e2e/productDownload.spec.ts`
-- `frontend/admin/e2e/catalog.spec.ts`
-- `frontend/admin/e2e/headerPopovers.spec.ts`
-- `frontend/admin/e2e/notifications.spec.ts`
-- `backend/app/Http/Requests/Api/V1/Admin/ExportProductsRequest.php`
-- `backend/app/Queries/ProductQuery.php`
-- `backend/routes/api/v1/admin.php`
-- `backend/tests/Feature/Api/ProductExportTest.php`
-- `backend/tests/Unit/OpenApiCatalogContractTest.php`
-- `docs/openapi.json`
-- `docs/API.md`
-- `docs/ADMIN_PRODUCT_DOWNLOAD_REPORT.md`
-- `tasks/DONE.md`
 
 ## Проверки
 
@@ -93,3 +71,27 @@ Native Windows sandbox мешал запуску Vite/Chromium; проверки
 при этом ограничение по viewport сохранено. Изменён только `ProductDownloadMenu.vue`.
 Повторные production build, адресные lint/format и 10 productDownload E2E прошли.
 UI Design Guard повторно принял screenshots меню на 320 и 1280 px без замечаний.
+
+## Изменённые файлы
+
+- `frontend/admin/src/features/products/components/ProductDownloadMenu.vue`
+- `frontend/admin/src/features/products/components/ProductEditor.vue`
+- `frontend/admin/src/features/products/composables/useProductExport.ts`
+- `frontend/admin/src/features/products/composables/useProductEditor.ts`
+- `frontend/admin/src/features/products/validation/exportSkus.ts`
+- `frontend/admin/src/features/products/services/products.ts`
+- `frontend/admin/tests/exportSkus.test.ts`
+- `frontend/admin/tests/productExport.test.ts`
+- `frontend/admin/e2e/productDownload.spec.ts`
+- `frontend/admin/e2e/catalog.spec.ts`
+- `frontend/admin/e2e/headerPopovers.spec.ts`
+- `frontend/admin/e2e/notifications.spec.ts`
+- `backend/app/Http/Requests/Api/V1/Admin/ExportProductsRequest.php`
+- `backend/app/Queries/ProductQuery.php`
+- `backend/routes/api/v1/admin.php`
+- `backend/tests/Feature/Api/ProductExportTest.php`
+- `backend/tests/Unit/OpenApiCatalogContractTest.php`
+- `docs/openapi.json`
+- `docs/API.md`
+- `docs/ADMIN_PRODUCT_DOWNLOAD_REPORT.md`
+- `tasks/DONE.md`

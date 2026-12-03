@@ -1,8 +1,10 @@
 # Секции настроек подвала
 
-Дата: 2026-10-26. Запрос владельца: применить к «Подвалу» оформление утверждённой шапки.
+- **Дата.** 2026-10-26
 
-## Результат
+Запрос владельца: применить к «Подвалу» оформление утверждённой шапки.
+
+## Изменения
 
 В `SiteChromeEditor.vue` footer-форма разделена на четыре существующие `UiCard`:
 «Слоган», «Ссылки «Исследовать»», «Текстовый блок», «Нижняя строка».
@@ -32,7 +34,7 @@ Evidence: `.tmp/footer-sections/before.png`, `after-1440.png`, `e2e.json`,
 `e2e/**/appearance-footer-*.png`. В responsive E2E preview тестовый;
 доказательство реального Nuxt — live screenshot `after-1440.png`.
 
-## Файлы
+## Изменённые файлы
 
 - `frontend/admin/src/features/appearance/components/SiteChromeEditor.vue` — только footer-ветка и импорты иконок.
 - `docs/CONTENT_WORKSPACE_UX.md` — утверждённый паттерн подвала.

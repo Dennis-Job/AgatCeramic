@@ -1,9 +1,11 @@
 # Переходы из сетки баннеров
 
-Дата: 2026-10-27. По уточнению владельца сохранено существующее наведение;
+- **Дата.** 2026-10-27
+
+По уточнению владельца сохранено существующее наведение;
 переход ведёт на собственную заданную ссылку баннера, а не на «Меню баннеров».
 
-## Реализация
+## Изменения
 
 В Admin: «Контент → Страницы → Главная → Сетка баннеров → Ссылка баннера».
 Поле необязательное, допускает внутренний путь `/catalog/...` или HTTPS URL.
@@ -28,17 +30,6 @@ surface token и анимация; появление работает при ho
 OpenAPI обновлён до v8.0 по политике закрытых response-схем; URL API остаются
 `/api/v1`. Миграция БД не нужна. Существующие адреса не назначались автоматически,
 реальный контент не сохранялся и не публиковался. Commit не создавался.
-
-## Изменённые файлы
-
-- Backend: `UpdateHomePageRequest.php`, `GridBannerLinksTest.php`.
-- API: `docs/openapi.json`, `docs/OPENAPI_MIGRATION_PLAN.md`.
-- Admin: `HomePageBodyEditor.vue`, `homepage.types.ts`,
-  `homeBannerBlocks.test.ts`, `e2e/content-blocks.spec.ts`.
-- Client: `HomeCategoryCard.vue`, `services/homePage.ts`, `types/homePage.ts`,
-  `e2e/banner-links.spec.ts`, `e2e/mock-api.mjs`.
-- UX/UI-документация: `CONTENT_WORKSPACE_UX.md`, `CLIENT_UI_KIT.md`,
-  этот отчёт и `tasks/DONE.md`.
 
 ## Проверки
 
@@ -66,3 +57,14 @@ OpenAPI обновлён до v8.0 по политике закрытых respon
 Evidence: `.tmp/grid-banner-links/admin-e2e/`, `client-e2e/`, `client-full/`
 и `.tmp/grid-banner-links-*.log`. Известное утверждённое замечание по контрасту
 подписи в соседнем меню остаётся вне этой задачи; палитра не менялась.
+
+## Изменённые файлы
+
+- Backend: `UpdateHomePageRequest.php`, `GridBannerLinksTest.php`.
+- API: `docs/openapi.json`, `docs/OPENAPI_MIGRATION_PLAN.md`.
+- Admin: `HomePageBodyEditor.vue`, `homepage.types.ts`,
+  `homeBannerBlocks.test.ts`, `e2e/content-blocks.spec.ts`.
+- Client: `HomeCategoryCard.vue`, `services/homePage.ts`, `types/homePage.ts`,
+  `e2e/banner-links.spec.ts`, `e2e/mock-api.mjs`.
+- UX/UI-документация: `CONTENT_WORKSPACE_UX.md`, `CLIENT_UI_KIT.md`,
+  этот отчёт и `tasks/DONE.md`.

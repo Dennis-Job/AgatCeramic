@@ -6,12 +6,12 @@
 результаты от новых CI failures текущего main. Ниже сохранён исторический
 отчёт на дату его составления.
 
-Статус: исправления опубликованы в `aca2c57`; новый CI подтвердил Backend,
+**Статус.** исправления опубликованы в `aca2c57`; новый CI подтвердил Backend,
 PostgreSQL, Redis, repository security, smoke и Compose. Windows CI выявил
 четыре различия native rendering; приняты independently reviewed hosted actuals
 для следующего прогона. Client audit остаётся блокирующим по решению владельца.
 
-## Исходные ошибки
+## Контекст
 
 Для `ba6d597e0bd9b89858e14ca61ef529d4d983d4cf` оба workflow завершились с failure:
 [основной CI](https://github.com/Dennis-Job/AgatCeramic/actions/runs/39226747541)

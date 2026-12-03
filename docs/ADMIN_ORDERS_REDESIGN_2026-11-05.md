@@ -1,4 +1,6 @@
-# Заказы в стиле обращений — 2026-11-05
+# Заказы в стиле обращений
+
+- **Дата.** 2026-11-05
 
 Последующее расширение: [ответственный менеджер](ORDER_ASSIGNMENT_2026-11-05.md)
 реализует ручное назначение по обращению владельца. Описание отсутствия назначения
@@ -97,7 +99,7 @@ conventions и compatibility с HEAD PASS. Независимый UI Design Guar
 Артефакты уточнения: `frontend/admin/.tmp/orders-compact-tabs-windows.log`,
 `.tmp/orders-compact-tabs-windows/`, `.tmp/orders-compact-tabs-backend.log`.
 
-## Поведение
+## Изменения
 
 - Показатели согласованы в чате: всего заказов, новые, завершённые, отменённые.
   Выбор месяца и сравнение с предыдущим календарным месяцем работают независимо
@@ -128,22 +130,6 @@ orders.view/orders.manage/payments.manage сохранены. Новые зав�
 Добавлен read-only `GET /admin/order-statistics?month=YYYY-MM` при orders.view.
 Контракт, диапазон 1900–9998, структура метрик и ошибки описаны в API.md/OpenAPI
 v16.1; совместимость существующих endpoints сохранена.
-
-## Изменённые файлы
-
-- Backend: OrderStatisticsController, OrderStatisticsRequest, OrderStatisticsQuery,
-  OrderStatisticsTest и routes/api/v1/admin.php.
-- Admin shared: AdminSidePanel.vue, AdminMonthlyStatistics.vue, UI_KIT.md.
-- Orders: OrdersWorkspace.vue, OrdersList.vue, OrderDetails.vue,
-  OrderStatistics.vue, useOrdersWorkspace.ts, useOrderStatistics.ts,
-  services/orders.ts, types/order.types.ts, utils/orderStatusTone.ts.
-- Contacts: ContactsWorkspace.vue, ContactStatistics.vue.
-- Unit/E2E: orderNotificationSelection, orderStatistics, orders,
-  orderStatisticsFixtures, contactsMonthlyStatistics, sellerWorkspaces,
-  accessSalesContacts, adminBaseline/adminBaselineApi, navigation,
-  contactNotifications и принятые визуальные эталоны изменённых страниц.
-- Документация: этот отчёт, API.md, openapi.json, OPENAPI_MIGRATION_PLAN.md,
-  docs/superpowers/plans/2026-11-05-orders-redesign.md, tasks/DONE.md.
 
 ## Проверки
 
@@ -186,6 +172,22 @@ PNG находятся в соответствующих каталогах `.tm
 `.tmp/a060-visual/`. macOS runner недоступен; Darwin snapshots не обновлялись.
 Коммиты не создавались.
 
+## Изменённые файлы
+
+- Backend: OrderStatisticsController, OrderStatisticsRequest, OrderStatisticsQuery,
+  OrderStatisticsTest и routes/api/v1/admin.php.
+- Admin shared: AdminSidePanel.vue, AdminMonthlyStatistics.vue, UI_KIT.md.
+- Orders: OrdersWorkspace.vue, OrdersList.vue, OrderDetails.vue,
+  OrderStatistics.vue, useOrdersWorkspace.ts, useOrderStatistics.ts,
+  services/orders.ts, types/order.types.ts, utils/orderStatusTone.ts.
+- Contacts: ContactsWorkspace.vue, ContactStatistics.vue.
+- Unit/E2E: orderNotificationSelection, orderStatistics, orders,
+  orderStatisticsFixtures, contactsMonthlyStatistics, sellerWorkspaces,
+  accessSalesContacts, adminBaseline/adminBaselineApi, navigation,
+  contactNotifications и принятые визуальные эталоны изменённых страниц.
+- Документация: этот отчёт, API.md, openapi.json, OPENAPI_MIGRATION_PLAN.md,
+  docs/superpowers/plans/2026-11-05-orders-redesign.md, tasks/DONE.md.
+
 ## Запоздавшие ответы заказов и обращений
 
 TASK-A067 (P1), 2026-11-25.
@@ -204,7 +206,7 @@ TASK-A067 (P1), 2026-11-25.
   включая формат суммы оплаты. Более поздние правки и соседние черновики
   сохраняются.
 
-### Файлы
+### Изменённые файлы
 
 - Общая пагинация — `src/composables/usePaginatedCollection.ts`.
 - Заказы — `useOrdersWorkspace.ts`, `OrdersWorkspace.vue`, `OrderDetails.vue`.

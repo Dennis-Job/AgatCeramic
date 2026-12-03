@@ -1,9 +1,11 @@
 # TASK-C005 — точный предпросмотр сохранённого черновика
 
-Завершено 2026-10-01. Независимый UI Design Guard принял Admin и Client без
+- **Дата завершения.** 2026-10-01
+
+Независимый UI Design Guard принял Admin и Client без
 блокирующих замечаний.
 
-## Реализовано
+## Изменения
 
 - Правая область страниц и общего оформления в Admin встраивает настоящий Nuxt
   `/preview/<slug>`; главная — `/preview/home`. Доступны компьютер 1280 px,
@@ -102,28 +104,6 @@ Evidence сохранён в игнорируемых `.tmp/client-e2e/`, `.tmp/
 
 ## Изменённые файлы
 
-### Исправление development-предпросмотра после приёмки
-
-- Рабочий Docker API принимал сессионные запросы от `localhost:5173`, но не
-  от `localhost:3000`: процесс `artisan serve --no-reload` сохранил старое
-  окружение Sanctum. Выполнены `config:clear` и перезапуск только backend.
-  HTTP-проверка после перезапуска подтверждает session/XSRF cookies для обоих
-  origin; рабочая БД и права пользователей не менялись.
-- `app/plugins/preview-devtools.client.ts` выключает клиент Nuxt DevTools
-  до его обращения к cross-origin parent только для embedded development
-  `/preview/`; в отдельном окне DevTools остаётся включённым.
-- Session feature test теперь использует encrypted-cookie roundtrip с новыми
-  guards/session stores: вход из Admin, доступ из Nuxt по Origin/Referer,
-  отказ без идентификации SPA и отказ после logout. 6 тестов / 154 assertions.
-- Добавлены отдельные `playwright.dev.config.ts`, `e2e-dev/preview.spec.ts`
-  и `npm run test:e2e:dev` для реального development iframe на другом порту.
-  CORS origin синтетического mock API задаётся тестовой конфигурацией.
-  Оба сценария прошли: iframe без console/page errors с cookie/Origin/Referer
-  и standalone Nuxt с включённым DevTools. Независимый UI Design Guard принял
-  исправление и screenshot `.tmp/client-dev-e2e/**/cross-origin-preview.png`.
-  Финальные проверки: 2 dev E2E, 6 production preview E2E, 6 backend tests /
-  154 assertions, Nuxt typecheck/build, Pint и Prettier — успешно.
-
 - Backend: `bootstrap/app.php`, `config/sanctum.php`, `routes/api/v1/admin.php`,
   `app/Http/Controllers/Api/V1/Admin/ContentPreviewController.php`,
   `app/Http/Middleware/ProtectContentPreviewResponse.php`,
@@ -148,3 +128,25 @@ Evidence сохранён в игнорируемых `.tmp/client-e2e/`, `.tmp/
 - Документация: `docs/{API,OPENAPI_MIGRATION_PLAN,CLIENT_UI_KIT,CONTENT_WORKSPACE_UX,
   UI_DESIGN_REVIEW,CURRENT_STATE,TASK_C005_REPORT}.md`, `docs/openapi.json`,
   `tasks/{TODO,IN_PROGRESS,DONE}.md`.
+
+## Исправление development-предпросмотра после приёмки
+
+- Рабочий Docker API принимал сессионные запросы от `localhost:5173`, но не
+  от `localhost:3000`: процесс `artisan serve --no-reload` сохранил старое
+  окружение Sanctum. Выполнены `config:clear` и перезапуск только backend.
+  HTTP-проверка после перезапуска подтверждает session/XSRF cookies для обоих
+  origin; рабочая БД и права пользователей не менялись.
+- `app/plugins/preview-devtools.client.ts` выключает клиент Nuxt DevTools
+  до его обращения к cross-origin parent только для embedded development
+  `/preview/`; в отдельном окне DevTools остаётся включённым.
+- Session feature test теперь использует encrypted-cookie roundtrip с новыми
+  guards/session stores: вход из Admin, доступ из Nuxt по Origin/Referer,
+  отказ без идентификации SPA и отказ после logout. 6 тестов / 154 assertions.
+- Добавлены отдельные `playwright.dev.config.ts`, `e2e-dev/preview.spec.ts`
+  и `npm run test:e2e:dev` для реального development iframe на другом порту.
+  CORS origin синтетического mock API задаётся тестовой конфигурацией.
+  Оба сценария прошли: iframe без console/page errors с cookie/Origin/Referer
+  и standalone Nuxt с включённым DevTools. Независимый UI Design Guard принял
+  исправление и screenshot `.tmp/client-dev-e2e/**/cross-origin-preview.png`.
+  Финальные проверки: 2 dev E2E, 6 production preview E2E, 6 backend tests /
+  154 assertions, Nuxt typecheck/build, Pint и Prettier — успешно.

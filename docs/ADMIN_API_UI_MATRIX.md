@@ -1,14 +1,15 @@
 # Исторический аудит Backend API → Admin UI (TASK-A016)
 
-> **Статус:** исторический evidence-снимок на дату проверки. Описанные ниже gaps были входными
+> **Статус.** исторический evidence-снимок на дату проверки. Описанные ниже gaps были входными
 > данными для последующих задач и не отражают текущее состояние. Актуальная реализация описана в
 > [`CURRENT_STATE.md`](CURRENT_STATE.md), действующие проверки — в [`CI.md`](CI.md).
 
-Дата аудита: 2026-09-10. Scope: implemented Phase 0–6 administrative API
-operations in [`openapi.json`](openapi.json), their Laravel policies and the
-Vue Admin SPA. Public storefront operations are outside this matrix.
+- **Дата.** 2026-09-10
+- **Область.** implemented Phase 0–6 administrative API
+  operations in [`openapi.json`](openapi.json), their Laravel policies and the
+  Vue Admin SPA. Public storefront operations are outside this matrix.
 
-## Result
+## Результаты
 
 The completed Phase 0–6 catalog, access-control, authentication and audit-log
 capabilities have an Admin consumer. The two manager workflows are deliberately
@@ -108,7 +109,7 @@ be represented as a missing current API/UI mapping:
 Their eventual routes/navigation must be permission-gated by their respective
 permissions; they are not authorization for future API calls today.
 
-## Verification evidence
+## Проверки
 
 - The route-to-OpenAPI coverage gate from `TASK-A014` establishes the complete
   administrative operation inventory used above.
