@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { setResponseStatus } from 'h3'
+import PageError from '~/components/shared/PageError.vue'
 import PageIntro from '~/components/shared/PageIntro.vue'
 import PageState from '~/components/shared/PageState.vue'
 import UiButton from '~/components/ui/UiButton.vue'
@@ -85,6 +86,13 @@ watch(responseCatalog, (value) => {
   if (value) previousCatalog.value = value
 })
 const catalog = computed(() => responseCatalog.value || previousCatalog.value)
+const showPageError = computed(
+  () =>
+    !props.preview &&
+    !catalog.value &&
+    error.value &&
+    error.value.statusCode !== 422,
+)
 const more = useCatalogLoadMore(
   catalog,
   query,
@@ -399,8 +407,19 @@ if (!props.preview) {
 </script>
 
 <template>
+  <PageError
+    v-if="showPageError"
+    :status="503"
+    title="Не удалось загрузить каталог"
+    retry
+    :retrying="status === 'pending'"
+    :catalog-unavailable="
+      route.path === '/catalog' && !Object.keys(route.query).length
+    "
+    @retry="refresh()"
+  />
   <CollectionBanner
-    v-if="collection"
+    v-else-if="collection"
     :collection="collection"
     :brand-name="collection.brand_name"
     standalone
@@ -416,6 +435,7 @@ if (!props.preview) {
     :image="category ? categoryIntro : content?.intro"
   />
   <section
+    v-if="!showPageError"
     id="catalog-products"
     class="section standalone-catalog"
     :style="{ '--catalog-header-height': `${headerHeight}px` }"

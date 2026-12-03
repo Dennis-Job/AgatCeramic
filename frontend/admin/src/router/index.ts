@@ -6,6 +6,8 @@ import {
   type RouteLocationNormalized,
 } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import { ApiError } from '../services/apiError'
+import PageErrorView from '../views/PageErrorView.vue'
 
 class RouteViewLoadError extends Error {}
 
@@ -16,7 +18,11 @@ function loadRouteView(load: () => Promise<{ default: RouteComponent }>) {
     })
 }
 
-export const failedRouteHref = ref<string>()
+export const failedRoute = ref<{
+  href: string
+  status: number | null
+  session?: boolean
+}>()
 let latestNavigation: RouteLocationNormalized
 
 const router = createRouter({
@@ -283,6 +289,18 @@ const router = createRouter({
         title: 'Настройки',
       },
     },
+    {
+      path: '/403',
+      name: 'access-denied',
+      component: PageErrorView,
+      props: { status: 403 },
+    },
+    {
+      path: '/:pathMatch(.*)*',
+      name: 'not-found',
+      component: PageErrorView,
+      props: { status: 404 },
+    },
   ],
 })
 
@@ -290,7 +308,25 @@ router.beforeEach(async (to) => {
   latestNavigation = to
   const auth = useAuthStore()
 
-  if (!auth.initialized) await auth.restoreSession()
+  if (!to.meta.requiresAuth && !to.meta.guestOnly) return
+
+  if (!auth.initialized) {
+    try {
+      await auth.restoreSession()
+    } catch (error) {
+      const status = error instanceof ApiError ? error.status : 500
+      // A blocked session must still be able to reach sign-in and password reset.
+      if (status === 403 && to.meta.guestOnly) return
+      if (to === latestNavigation) {
+        failedRoute.value = {
+          href: router.resolve(to.fullPath).href,
+          status,
+          session: true,
+        }
+      }
+      return false
+    }
+  }
 
   if (to.meta.requiresAuth && !auth.user) return { name: 'login' }
   if (to.meta.guestOnly && auth.user) return { name: 'dashboard' }
@@ -300,7 +336,7 @@ router.beforeEach(async (to) => {
     (to.meta.additionalPermission &&
       !auth.hasPermission(to.meta.additionalPermission as string))
   )
-    return { name: 'dashboard' }
+    return { name: 'access-denied' }
 })
 
 router.onError((error, to) => {
@@ -309,12 +345,12 @@ router.onError((error, to) => {
     return
   }
   if (to === latestNavigation)
-    failedRouteHref.value = router.resolve(to.fullPath).href
+    failedRoute.value = { href: router.resolve(to.fullPath).href, status: null }
 })
 
 router.afterEach((to, _from, failure) => {
   if (failure) return
-  failedRouteHref.value = undefined
+  failedRoute.value = undefined
   const pageTitle = to.meta.title as string | undefined
   document.title = pageTitle ? `${pageTitle} | AgatCeramic` : 'AgatCeramic'
 })

@@ -4,6 +4,7 @@ import { ArrowRight } from '@lucide/vue'
 withDefaults(
   defineProps<{
     to?: string
+    href?: string
     variant?: 'dark' | 'light' | 'outline' | 'image-overlay'
     size?: 'normal' | 'compact' | 'small'
     type?: 'button' | 'submit'
@@ -34,9 +35,11 @@ defineEmits<{ click: [event: MouseEvent] }>()
       aria-hidden="true"
     />
   </NuxtLink>
-  <button
+  <component
     v-else
-    :type="type"
+    :is="href ? 'a' : 'button'"
+    :href="href"
+    :type="href ? undefined : type"
     class="ui-button"
     :class="[`ui-button--${variant}`, `ui-button--${size}`]"
     @click="$emit('click', $event)"
@@ -48,7 +51,7 @@ defineEmits<{ click: [event: MouseEvent] }>()
       :size="16"
       aria-hidden="true"
     />
-  </button>
+  </component>
 </template>
 
 <style scoped>

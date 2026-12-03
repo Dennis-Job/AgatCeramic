@@ -263,7 +263,7 @@ test('catalog permissions alone do not grant access to redirect administration',
 }) => {
   await mockRedirects(page, [original], ['catalog.manage'])
   await page.goto('/seo/redirects')
-  await expect(page).toHaveURL('/')
+  await expect(page).toHaveURL('/403')
   await expect(
     page.getByRole('link', { name: 'SEO', exact: true }),
   ).toHaveCount(0)

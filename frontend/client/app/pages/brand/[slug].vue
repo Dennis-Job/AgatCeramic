@@ -2,6 +2,7 @@
 import { setResponseStatus } from 'h3'
 import CatalogPageBody from '~/features/catalog/components/CatalogPageBody.vue'
 import BrandBanner from '~/features/brands/components/BrandBanner.vue'
+import PageError from '~/components/shared/PageError.vue'
 import PageState from '~/components/shared/PageState.vue'
 import { fetchPublicBrand } from '~/features/brands/services/brands'
 
@@ -40,28 +41,23 @@ useSeoMeta({
     v-if="brand && !error && status === 'success'"
     :brand="brand"
   />
+  <PageError
+    v-else-if="error"
+    :status="missing ? 404 : 503"
+    :title="missing ? 'Бренд не найден' : 'Не удалось загрузить бренд'"
+    :retry="!missing"
+    :retrying="status === 'pending'"
+    @retry="refresh()"
+  />
   <template v-else>
     <BrandBanner />
     <section class="section">
       <div class="container">
         <PageState
-          v-if="error"
-          :title="missing ? 'Бренд не найден' : 'Не удалось загрузить бренд'"
-          :message="
-            missing
-              ? 'Возможно, страница недоступна или адрес изменился. Перейдите в каталог.'
-              : 'Попробуйте загрузить страницу ещё раз.'
-          "
-          :error="!missing"
-          @retry="refresh()"
-        />
-        <PageState
-          v-else
           title="Бренд"
           message="Загружаем информацию о бренде…"
           loading
         />
-        <NuxtLink v-if="missing" to="/catalog">Весь каталог</NuxtLink>
       </div>
     </section>
   </template>

@@ -6,6 +6,7 @@ import {
   updateCurrentAdmin,
   type AdminUser,
 } from '../services/auth'
+import { ApiError } from '../services/apiError'
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
@@ -19,13 +20,12 @@ export const useAuthStore = defineStore('auth', {
     async restoreSession(): Promise<boolean> {
       try {
         this.user = await currentAdmin()
-        return true
-      } catch {
+      } catch (error) {
         this.user = null
-        return false
-      } finally {
-        this.initialized = true
+        if (!(error instanceof ApiError) || error.status !== 401) throw error
       }
+      this.initialized = true
+      return this.user !== null
     },
     async login(email: string, password: string): Promise<void> {
       await login(email, password)

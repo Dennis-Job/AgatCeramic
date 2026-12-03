@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { setResponseStatus } from 'h3'
 import ContentPageBody from './ContentPageBody.vue'
+import PageError from '~/components/shared/PageError.vue'
 import PageState from '~/components/shared/PageState.vue'
 import PageIntro from '~/components/shared/PageIntro.vue'
 import { contentPagePath, siteOrigin } from '#shared/utils/pageUrls'
@@ -81,29 +82,30 @@ useHead(() => ({
 </script>
 
 <template>
-  <PageIntro v-if="!content" :title="fallbackTitle" :slug="slug" />
-  <ContentPageBody v-if="content" :content="content" />
-  <div v-else class="container">
-    <PageState
-      :title="
-        missing
-          ? 'Страница не опубликована'
-          : error
-            ? 'Страница временно недоступна'
-            : 'Загрузка страницы'
-      "
-      :message="
-        missing
-          ? 'Содержимое этой страницы пока недоступно.'
-          : error
-            ? 'Не удалось загрузить содержимое. Попробуйте ещё раз позже.'
-            : status === 'pending'
-              ? 'Загружаем содержимое…'
-              : 'Содержимое пока не опубликовано.'
-      "
-      :error="!!error && !missing"
-      :loading="status === 'pending'"
-      @retry="refresh()"
-    />
-  </div>
+  <ContentPageBody v-if="content && !error" :content="content" />
+  <PageError
+    v-else-if="error"
+    :status="missing ? 404 : 503"
+    :title="
+      missing ? 'Страница не опубликована' : 'Страница временно недоступна'
+    "
+    :message="missing ? 'Содержимое этой страницы пока недоступно.' : undefined"
+    :retry="!missing"
+    :retrying="status === 'pending'"
+    @retry="refresh()"
+  />
+  <template v-else>
+    <PageIntro :title="fallbackTitle" :slug="slug" />
+    <div class="container">
+      <PageState
+        title="Загрузка страницы"
+        :message="
+          status === 'pending'
+            ? 'Загружаем содержимое…'
+            : 'Содержимое пока не опубликовано.'
+        "
+        :loading="status === 'pending'"
+      />
+    </div>
+  </template>
 </template>

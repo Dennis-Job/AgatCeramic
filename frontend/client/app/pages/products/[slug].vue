@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { setResponseStatus } from 'h3'
 import ProductDetailView from '~/features/product/components/ProductDetail.vue'
+import PageError from '~/components/shared/PageError.vue'
 import PageState from '~/components/shared/PageState.vue'
 import { fetchProduct, productPath } from '~/features/product/services/products'
 import { productStructuredData } from '~/features/product/utils/productStructuredData'
@@ -88,43 +89,25 @@ useHead(() => ({
 }))
 </script>
 <template>
-  <ProductDetailView v-if="product" :product="product" />
-  <div v-else class="container product-page-state">
-    <h1>{{ missing ? 'Товар не найден' : 'Карточка товара' }}</h1>
+  <ProductDetailView v-if="product && !error" :product="product" />
+  <PageError
+    v-else-if="error"
+    :status="missing ? 404 : 503"
+    :title="missing ? 'Товар не найден' : 'Не удалось загрузить товар'"
+    :message="
+      missing
+        ? 'Товар не опубликован или больше недоступен. Другие материалы можно посмотреть в каталоге.'
+        : undefined
+    "
+    :retry="!missing"
+    :retrying="status === 'pending'"
+    @retry="refresh()"
+  />
+  <div v-else class="container">
     <PageState
-      :title="
-        missing
-          ? 'Товар недоступен'
-          : error
-            ? 'Не удалось загрузить товар'
-            : 'Загружаем товар…'
-      "
-      :message="
-        missing
-          ? 'Товар не опубликован или больше недоступен. Посмотрите другие материалы в каталоге.'
-          : 'Попробуйте загрузить карточку ещё раз.'
-      "
-      :loading="status === 'pending'"
-      :error="!!error && !missing"
-      @retry="refresh()"
-    /><NuxtLink to="/catalog">Перейти в каталог</NuxtLink>
+      title="Карточка товара"
+      message="Загружаем информацию о товаре…"
+      loading
+    />
   </div>
 </template>
-<style scoped>
-.product-page-state {
-  padding-block: 70px 100px;
-}
-.product-page-state h1 {
-  margin: 0 0 30px;
-  font-size: clamp(32px, 4vw, 48px);
-  font-weight: 500;
-  line-height: 1.2;
-}
-.product-page-state > a {
-  display: inline-block;
-  margin-top: 24px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--color-line);
-  font-size: 13px;
-}
-</style>

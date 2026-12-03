@@ -179,7 +179,7 @@ test('catalog route guards require an authenticated user with catalog permission
   const forbidden = await context.newPage()
   await mockCatalogApi(forbidden, { auth: 'forbidden' })
   await forbidden.goto('/products')
-  await expect(forbidden).toHaveURL('/')
+  await expect(forbidden).toHaveURL('/403')
   await forbidden.close()
 })
 

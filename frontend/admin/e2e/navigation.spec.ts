@@ -160,8 +160,11 @@ test('production loads only the requested route views after permission checks', 
   await mockNavigation(page, [])
 
   await page.goto('/orders')
-  await expect(page).toHaveURL('/')
-  await expect(page).toHaveTitle('Главная | AgatCeramic')
+  await expect(page).toHaveURL('/403')
+  await expect(page).toHaveTitle('Доступ ограничен | AgatCeramic')
+  await expect(
+    page.getByRole('heading', { name: 'Доступ ограничен' }),
+  ).toBeVisible()
   expect(scripts.some((url) => ordersChunk.test(url))).toBe(false)
   expect(scripts.some((url) => uiKitChunk.test(url))).toBe(false)
 
@@ -185,14 +188,15 @@ test('a cold route load can be recovered at the same deep link', async ({
   const destination = '/orders?status=new#orders'
 
   await page.goto(destination)
-  const error = page.getByRole('dialog', {
+  const error = page.getByRole('main')
+  await expect(error).toBeVisible({ timeout: 5_000 })
+  const heading = error.getByRole('heading', {
     name: 'Не удалось загрузить страницу',
   })
-  await expect(error).toBeVisible({ timeout: 5_000 })
-  const reload = error.getByRole('button', { name: 'Обновить страницу' })
-  await expect(reload).toBeFocused()
+  const reload = error.getByRole('button', { name: 'Повторить загрузку' })
+  await expect(heading).toBeFocused()
   await page.keyboard.press('Escape')
-  await expect(error).toBeVisible()
+  await expect(heading).toBeVisible()
   await expect(page).toHaveURL(destination)
 
   await reload.press('Enter')
@@ -201,7 +205,7 @@ test('a cold route load can be recovered at the same deep link', async ({
     page.getByRole('heading', { name: 'Заказы', level: 1 }),
   ).toBeVisible()
   await expect(page).toHaveURL(destination)
-  await expect(error).toBeHidden()
+  await expect(heading).toBeHidden()
 })
 
 test('a failed SPA route load keeps the active page and can be dismissed or recovered', async ({
@@ -438,7 +442,8 @@ for (const profile of [
         await panel.getByRole('link', { name: 'Медиатека' }).click()
         await expect(page).toHaveURL('/media')
         await page.goto('/content')
-        await expect(page).toHaveURL('/')
+        await expect(page).toHaveURL('/403')
+        await page.goto('/')
       }
       if (width >= 1024) {
         await navigation

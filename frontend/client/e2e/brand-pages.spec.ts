@@ -284,8 +284,8 @@ test('brand profile errors return 503, stay noindex and retry into the real bran
   )
   await expect(page.locator('#catalog-products')).toHaveCount(0)
   await expect(
-    page.getByRole('region', { name: 'Бренд', exact: true }).getByRole('img'),
-  ).toHaveCount(0)
+    page.getByRole('main').getByRole('heading', { level: 1 }),
+  ).toHaveText('Не удалось загрузить бренд')
   await request.get(
     'http://127.0.0.1:8015/__scenario?name=standalone-brand-scope',
   )

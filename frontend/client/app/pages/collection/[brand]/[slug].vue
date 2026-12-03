@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { setResponseStatus } from 'h3'
 import PageIntro from '~/components/shared/PageIntro.vue'
+import PageError from '~/components/shared/PageError.vue'
 import PageState from '~/components/shared/PageState.vue'
 import CatalogPageBody from '~/features/catalog/components/CatalogPageBody.vue'
 import { fetchPublicCollection } from '~/features/collections/services/collections'
@@ -46,30 +47,23 @@ useSeoMeta({
     v-if="collection && !error && status === 'success'"
     :collection="collection"
   />
+  <PageError
+    v-else-if="error"
+    :status="missing ? 404 : 503"
+    :title="missing ? 'Коллекция не найдена' : 'Не удалось загрузить коллекцию'"
+    :retry="!missing"
+    :retrying="status === 'pending'"
+    @retry="refresh()"
+  />
   <template v-else>
     <PageIntro title="Коллекция" slug="collection" />
     <section class="section">
       <div class="container">
         <PageState
-          v-if="error"
-          :title="
-            missing ? 'Коллекция не найдена' : 'Не удалось загрузить коллекцию'
-          "
-          :message="
-            missing
-              ? 'Возможно, коллекция недоступна или адрес изменился.'
-              : 'Попробуйте ещё раз позже.'
-          "
-          :error="!missing"
-          @retry="refresh()"
-        />
-        <PageState
-          v-else
           title="Коллекция"
           message="Загружаем информацию о коллекции…"
           loading
         />
-        <NuxtLink v-if="missing" to="/catalog">Весь каталог</NuxtLink>
       </div>
     </section>
   </template>

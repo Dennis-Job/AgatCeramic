@@ -1013,9 +1013,10 @@ for (const permissions of [[], ['catalog.manage'], ['imports.manage']]) {
     )
     for (const { path } of importPages) {
       await page.goto(path)
-      await expect(page).toHaveURL('/')
+      await expect(page).toHaveURL('/403')
     }
     if (permissions.includes('catalog.manage')) {
+      await page.goto('/')
       await openProductMenu(page)
       for (const { title } of importPages) {
         await expect(

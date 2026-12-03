@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { setResponseStatus } from 'h3'
+import PageError from '~/components/shared/PageError.vue'
 import PageState from '~/components/shared/PageState.vue'
 import UiFormattedText from '~/components/ui/UiFormattedText.vue'
 import { siteOrigin } from '#shared/utils/pageUrls'
@@ -23,8 +24,10 @@ const {
   fetchPublishedDocument(requestBase, props.type),
 )
 const event = useRequestEvent()
-if (event && error.value)
-  setResponseStatus(event, error.value.statusCode === 404 ? 404 : 503)
+const failureStatus = computed(() =>
+  error.value?.statusCode === 404 ? 404 : 503,
+)
+if (event && error.value) setResponseStatus(event, failureStatus.value)
 const pageUrl = new URL(
   props.path,
   siteOrigin(useRuntimeConfig().public.siteUrl || useRequestURL().origin),
@@ -48,7 +51,16 @@ useHead(() => ({
 </script>
 
 <template>
-  <article class="container legal-document">
+  <PageError
+    v-if="error"
+    :status="failureStatus"
+    title="Документ недоступен"
+    message="Не удалось загрузить опубликованный документ. Попробуйте ещё раз позже."
+    retry
+    :retrying="status === 'pending'"
+    @retry="refresh()"
+  />
+  <article v-else class="container legal-document">
     <NuxtLink to="/" class="eyebrow">AgatCeramic</NuxtLink>
     <h1>{{ title }}</h1>
     <UiFormattedText
@@ -59,15 +71,9 @@ useHead(() => ({
     />
     <PageState
       v-else
-      :title="error ? 'Документ недоступен' : 'Загрузка документа'"
-      :message="
-        error
-          ? 'Не удалось загрузить опубликованный документ. Попробуйте ещё раз позже.'
-          : 'Загружаем документ…'
-      "
-      :error="!!error"
+      title="Загрузка документа"
+      message="Загружаем документ…"
       :loading="status === 'pending'"
-      @retry="refresh()"
     />
   </article>
 </template>

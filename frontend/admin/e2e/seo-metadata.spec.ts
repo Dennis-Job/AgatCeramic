@@ -703,7 +703,7 @@ test('catalog access alone cannot open or navigate to SEO', async ({
 }) => {
   await setup(page, ['catalog.manage'])
   await page.goto('/seo')
-  await expect(page).toHaveURL('/')
+  await expect(page).toHaveURL('/403')
   await expect(
     page.getByRole('link', { name: 'SEO', exact: true }),
   ).toHaveCount(0)

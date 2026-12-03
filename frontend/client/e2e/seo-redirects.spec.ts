@@ -134,7 +134,7 @@ for (const target of ['/category/tile', null]) {
     await expect(page).toHaveURL((target ?? source) + '?tag=b#anchor')
     await expect(
       page.getByRole('heading', {
-        name: target ? 'Плитка' : '404',
+        name: target ? 'Плитка' : 'Страница не найдена',
         exact: true,
       }),
     ).toBeVisible()

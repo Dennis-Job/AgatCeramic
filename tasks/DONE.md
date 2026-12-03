@@ -1,5 +1,43 @@
 # DONE
 
+2026-12-03 — Страницы ошибок витрины и админки. Витрина использует один
+экран для глобальных ошибок Nuxt и ошибок загрузки публичных страниц. У
+глобального экрана есть статическая шапка с названием магазина и локальное
+фото керамогранита. SSR сохраняет HTTP-статусы и `noindex`. Временные сбои
+загрузки можно повторить по тому же адресу.
+[Правила витрины](../docs/CLIENT_UI_KIT.md#страницы-ошибок).
+
+Админка показывает 404 для неизвестного адреса, 403 при отказе в доступе и
+состояние ошибки с повторной загрузкой при сбое запуска или рендера. При
+сбое перехода из открытого раздела диалог позволяет остаться и сохранить
+правки. Для обычной истёкшей сессии открывается страница входа.
+[Ошибки в Admin UI-kit](../frontend/admin/src/components/shared/UI_KIT.md).
+
+Прошли сборки, проверка типов, форматирование, независимый UI Design Guard,
+проверки клавиатуры и axe. Подтверждены 16 HTTP-статусов витрины, `noindex`
+и JSON по запросу. Из 285 сценариев витрины один тест анимации прошёл при
+повторе. Админка прошла 361 unit-тест и 782 браузерных сценария. Четыре
+расхождения Windows-снимков `/products`, `/roles`, `/permissions` и
+`/settings` воспроизводятся на исходном коммите с идентичными изображениями.
+
+<details>
+<summary>Изменённые файлы</summary>
+
+- **Admin.** `src/App.vue`, `src/router/index.ts`, `src/stores/auth.ts`,
+  `src/views/PageErrorView.vue`, `e2e/pageErrors.spec.ts`, `e2e/navigation.spec.ts`,
+  `e2e/catalog.spec.ts`, `e2e/productImport.spec.ts`, `e2e/seo-metadata.spec.ts`,
+  `e2e/seo-redirects.spec.ts`.
+- **Client.** `app/error.vue`, `app/utils/pageError.ts`, `PageError.vue`,
+  `UiButton.vue`, `CatalogPageBody.vue`, `ContentPageView.vue`,
+  `LegalDocumentPage.vue`, `app/pages/index.vue`, `app/pages/[...legacyPath].vue`,
+  `app/pages/{brand,category,products}/[slug].vue`,
+  `app/pages/collection/[brand]/[slug].vue`, `e2e/error-pages.spec.ts`,
+  `e2e/brand-pages.spec.ts`, `e2e/seo-redirects.spec.ts`.
+- **Документация.** `docs/CLIENT_UI_KIT.md`,
+  `frontend/admin/src/components/shared/UI_KIT.md`, `tasks/DONE.md`.
+
+</details>
+
 2026-12-02 — Phase 10, TASK-128. SSR начинает запросы оформления и реквизитов
 параллельно. Шапка и контент используют один результат в пределах рендера.
 На странице «Контакты» магазины начинают загружаться в ожидании реквизитов.

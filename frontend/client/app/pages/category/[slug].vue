@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { setResponseStatus } from 'h3'
 import PageIntro from '~/components/shared/PageIntro.vue'
+import PageError from '~/components/shared/PageError.vue'
 import PageState from '~/components/shared/PageState.vue'
 import CatalogPageBody from '~/features/catalog/components/CatalogPageBody.vue'
 import { fetchPublicCategory } from '~/features/catalog/services/categories'
@@ -38,30 +39,23 @@ useSeoMeta({
     v-if="category && !error && status === 'success'"
     :category="category"
   />
+  <PageError
+    v-else-if="error"
+    :status="missing ? 404 : 503"
+    :title="missing ? 'Категория не найдена' : 'Не удалось загрузить категорию'"
+    :retry="!missing"
+    :retrying="status === 'pending'"
+    @retry="refresh()"
+  />
   <template v-else>
     <PageIntro title="Категория" slug="category" />
     <section class="section">
       <div class="container">
         <PageState
-          v-if="error"
-          :title="
-            missing ? 'Категория не найдена' : 'Не удалось загрузить категорию'
-          "
-          :message="
-            missing
-              ? 'Возможно, категория недоступна или адрес изменился.'
-              : 'Попробуйте загрузить страницу ещё раз.'
-          "
-          :error="!missing"
-          @retry="refresh()"
-        />
-        <PageState
-          v-else
           title="Категория"
           message="Загружаем информацию о категории…"
           loading
         />
-        <NuxtLink v-if="missing" to="/catalog">Весь каталог</NuxtLink>
       </div>
     </section>
   </template>
