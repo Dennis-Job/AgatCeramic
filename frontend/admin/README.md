@@ -32,7 +32,7 @@
 
 `VITE_CLIENT_URL` в `.env` задаёт URL клиента (по умолчанию `http://localhost:3000`); требуется HTTP(S) адрес без credentials, query и fragment. Nuxt получает черновик напрямую из защищённого API с действующей Sanctum cookie-сессией и правом `content.manage`. Сессия должна быть доступна для клиентского hostname, а backend CORS/stateful domains — разрешать Admin и Client origins. Токены и данные черновика не передаются в URL или через postMessage. Сообщения загрузки, ошибок доступа и повторная загрузка находятся внутри Nuxt-просмотра.
 
-## Authentication
+## Аутентификация
 
 Admin использует cookie-сессии Laravel Sanctum. При запуске приложение восстанавливает
 действующую сессию и перенаправляет пользователя без сессии на `/login`. Перед запросами,
@@ -61,7 +61,15 @@ npm run test:ci
 
 ## Структура
 
+- [`src/features`](src/features) — доменные модули. Начните со страницы в `views/`,
+  затем откройте компонент рабочей области, его composable и API-сервис модуля.
 - [`src/components`](src/components) — общие компоненты интерфейса.
+- [`src/composables`](src/composables) — состояние и сценарии, общие для нескольких модулей.
+- [`src/services`](src/services) — HTTP-клиент, аутентификация, ошибки и пагинация.
 - [`src/layouts`](src/layouts) — компоновки приложения.
 - [`src/views`](src/views) — представления маршрутов.
 - [`src/router`](src/router) — маршрутизация SPA.
+- [`src/stores`](src/stores) — глобальное состояние Pinia.
+
+Границы слоёв описаны в [AGENTS.md](AGENTS.md), форматы запросов и ответов —
+в [OpenAPI](../../docs/openapi.json), проверки — в [документации CI](../../docs/CI.md).

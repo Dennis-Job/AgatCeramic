@@ -11,6 +11,7 @@ use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class AdminOrderWorkspaceTest extends TestCase
@@ -53,6 +54,7 @@ class AdminOrderWorkspaceTest extends TestCase
         $unauthorized = User::factory()->create();
 
         $this->actingAs($unauthorized)->getJson('/api/v1/admin/orders')->assertForbidden();
+        $this->actingAs($unauthorized)->getJson('/api/v1/admin/orders?statuses=invalid')->assertForbidden();
         $this->actingAs($unauthorized)->getJson("/api/v1/admin/orders/{$order->id}")->assertForbidden();
     }
 
@@ -107,6 +109,28 @@ class AdminOrderWorkspaceTest extends TestCase
         foreach ([['statuses' => 'processing'], ['statuses' => ['unknown']], ['statuses' => ['new', 'new']], ['statuses' => [['new']]], ['statuses' => ['new'], 'status' => 'new']] as $filters) {
             $this->getJson('/api/v1/admin/orders?'.http_build_query($filters))->assertUnprocessable();
         }
+    }
+
+    public function test_multiple_statuses_are_validated_in_one_query_with_indexed_errors(): void
+    {
+        $this->actingAs($this->orderViewer());
+        $statuses = ['processing', 'awaiting_clarification', 'confirmed', 'awaiting_payment', 'paid', 'picking'];
+
+        DB::enableQueryLog();
+        try {
+            $this->getJson('/api/v1/admin/orders?'.http_build_query(['statuses' => $statuses]))->assertOk();
+            $statusQueries = array_filter(DB::getQueryLog(), fn (array $entry): bool => str_contains($entry['query'], 'from "order_statuses"'));
+            self::assertCount(1, $statusQueries);
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $filters = ['statuses' => ['new', 'unknown-first', 'processing', 'unknown-second']];
+        $this->getJson('/api/v1/admin/orders?'.http_build_query($filters))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['statuses.1', 'statuses.3'], 'error.details')
+            ->assertJsonMissingValidationErrors(['statuses.0', 'statuses.2'], 'error.details');
     }
 
     private function orderViewer(): User

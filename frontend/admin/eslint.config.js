@@ -3,10 +3,17 @@ import eslintConfigPrettier from 'eslint-config-prettier'
 import pluginVue from 'eslint-plugin-vue'
 import globals from 'globals'
 import tseslint from 'typescript-eslint'
+import { fileURLToPath } from 'node:url'
 
 export default tseslint.config(
   {
-    ignores: ['dist/', 'node_modules/', 'playwright-report/', 'test-results/'],
+    ignores: [
+      '.tmp/',
+      'dist/',
+      'node_modules/',
+      'playwright-report/',
+      'test-results/',
+    ],
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
@@ -22,6 +29,7 @@ export default tseslint.config(
         parser: tseslint.parser,
         extraFileExtensions: ['.vue'],
         sourceType: 'module',
+        tsconfigRootDir: fileURLToPath(new URL('.', import.meta.url)),
       },
     },
     rules: {

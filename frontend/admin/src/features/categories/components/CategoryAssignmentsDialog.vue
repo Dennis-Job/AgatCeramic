@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { X } from '@lucide/vue'
+import UiAlert from '../../../components/ui/UiAlert.vue'
 import UiCheckbox from '../../../components/ui/UiCheckbox.vue'
 import UiCard from '../../../components/ui/UiCard.vue'
 import UiNotification from '../../../components/ui/UiNotification.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
 import UiDialogFooter from '../../../components/ui/UiDialogFooter.vue'
 import UiDialog from '../../../components/ui/UiDialog.vue'
+import UiLoadingState from '../../../components/ui/UiLoadingState.vue'
 import type { Attribute } from '../../attributes/types/attribute.types'
 import type { AttributeGroup } from '../../attribute-groups/types/attributeGroup.types'
 import type { Category } from '../types/category.types'
@@ -13,6 +15,8 @@ import { attributeTypeLabel } from '../../../utils/attributeTypes'
 defineProps<{
   open: boolean
   busy: boolean
+  loading: boolean
+  ready: boolean
   error: string
   category: Category | null
   groups: AttributeGroup[]
@@ -62,117 +66,126 @@ const emit = defineEmits<{
           ><X :size="20"
         /></UiButton>
       </div>
-      <UiNotification v-if="error">{{ error }}</UiNotification>
+      <UiNotification v-if="ready && error">{{ error }}</UiNotification>
       <div
         class="mt-6 min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain"
       >
-        <UiCard
-          :padded="false"
-          aria-labelledby="category-assignment-groups-title"
-        >
-          <template #header>
-            <h3
-              id="category-assignment-groups-title"
-              class="text-sm font-semibold text-gray-500"
-            >
-              Группы характеристик
-            </h3>
-          </template>
-          <div class="grid gap-2 p-3 sm:grid-cols-2 sm:p-4">
-            <UiCheckbox
-              v-for="group in groups"
-              :key="group.id"
-              :model-value="selectedGroupIds"
-              :value="group.id"
-              class="h-auto min-h-[42px]"
-              @update:model-value="emit('groupsChange', $event)"
-              >{{ group.name }}</UiCheckbox
-            >
-          </div>
-        </UiCard>
-        <UiCard
-          v-for="group in groupedAttributes"
-          :key="group.id"
-          :padded="false"
-          :aria-labelledby="`category-assignment-group-${group.id}`"
-        >
-          <template #header>
-            <h3
-              :id="`category-assignment-group-${group.id}`"
-              class="break-words text-sm font-semibold text-gray-500 [overflow-wrap:anywhere]"
-            >
-              {{ group.name }}
-            </h3>
-          </template>
-          <div
-            v-for="attribute in group.attributes"
-            :key="attribute.id"
-            class="flex min-w-0 flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center"
+        <UiLoadingState v-if="loading" label="Загрузка характеристик…" />
+        <UiAlert v-else-if="!ready && error">{{ error }}</UiAlert>
+        <template v-else-if="ready">
+          <UiCard
+            :padded="false"
+            aria-labelledby="category-assignment-groups-title"
           >
-            <UiCheckbox
-              :model-value="selectedAttributeIds"
-              :value="attribute.id"
-              class="h-auto min-h-[42px] min-w-0 flex-1 border-0"
-              @update:model-value="emit('attributesChange', $event)"
-              ><span class="block font-medium text-gray-500">{{
-                attribute.name
-              }}</span>
-              <span class="mt-1 block text-xs text-gray-500"
-                >/{{ attribute.slug }} ·
-                {{ attributeTypeLabel(attribute.type) }}</span
-              ></UiCheckbox
-            ><UiCheckbox
-              v-if="selectedAttributeIds.includes(attribute.id)"
-              :model-value="requiredAttributeIds"
-              :value="attribute.id"
-              class="h-auto min-h-[42px] shrink-0 self-start sm:self-center"
-              :accessible-name="`Обязательная характеристика: ${attribute.name}`"
-              @update:model-value="emit('requiredChange', $event)"
-              >Обязательная</UiCheckbox
-            >
-          </div>
-          <p
-            v-if="!group.attributes.length"
-            class="px-4 py-3 text-sm text-gray-500"
+            <template #header>
+              <h3
+                id="category-assignment-groups-title"
+                class="text-sm font-semibold text-gray-500"
+              >
+                Группы характеристик
+              </h3>
+            </template>
+            <div class="grid gap-2 p-3 sm:grid-cols-2 sm:p-4">
+              <UiCheckbox
+                v-for="group in groups"
+                :key="group.id"
+                :model-value="selectedGroupIds"
+                :value="group.id"
+                :disabled="busy"
+                class="h-auto min-h-[42px]"
+                @update:model-value="emit('groupsChange', $event)"
+                >{{ group.name }}</UiCheckbox
+              >
+            </div>
+          </UiCard>
+          <UiCard
+            v-for="group in groupedAttributes"
+            :key="group.id"
+            :padded="false"
+            :aria-labelledby="`category-assignment-group-${group.id}`"
           >
-            В группе пока нет характеристик.
-          </p>
-        </UiCard>
-        <UiCard
-          v-if="ungroupedAttributes.length"
-          :padded="false"
-          aria-labelledby="category-assignment-ungrouped-title"
-        >
-          <template #header>
-            <h3
-              id="category-assignment-ungrouped-title"
-              class="text-sm font-semibold text-gray-500"
+            <template #header>
+              <h3
+                :id="`category-assignment-group-${group.id}`"
+                class="break-words text-sm font-semibold text-gray-500 [overflow-wrap:anywhere]"
+              >
+                {{ group.name }}
+              </h3>
+            </template>
+            <div
+              v-for="attribute in group.attributes"
+              :key="attribute.id"
+              class="flex min-w-0 flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center"
             >
-              Без группы
-            </h3>
-          </template>
-          <div
-            v-for="attribute in ungroupedAttributes"
-            :key="attribute.id"
-            class="flex min-w-0 flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center"
+              <UiCheckbox
+                :model-value="selectedAttributeIds"
+                :value="attribute.id"
+                :disabled="busy"
+                class="h-auto min-h-[42px] min-w-0 flex-1 border-0"
+                @update:model-value="emit('attributesChange', $event)"
+                ><span class="block font-medium text-gray-500">{{
+                  attribute.name
+                }}</span>
+                <span class="mt-1 block text-xs text-gray-500"
+                  >/{{ attribute.slug }} ·
+                  {{ attributeTypeLabel(attribute.type) }}</span
+                ></UiCheckbox
+              ><UiCheckbox
+                v-if="selectedAttributeIds.includes(attribute.id)"
+                :model-value="requiredAttributeIds"
+                :value="attribute.id"
+                :disabled="busy"
+                class="h-auto min-h-[42px] shrink-0 self-start sm:self-center"
+                :accessible-name="`Обязательная характеристика: ${attribute.name}`"
+                @update:model-value="emit('requiredChange', $event)"
+                >Обязательная</UiCheckbox
+              >
+            </div>
+            <p
+              v-if="!group.attributes.length"
+              class="px-4 py-3 text-sm text-gray-500"
+            >
+              В группе пока нет характеристик.
+            </p>
+          </UiCard>
+          <UiCard
+            v-if="ungroupedAttributes.length"
+            :padded="false"
+            aria-labelledby="category-assignment-ungrouped-title"
           >
-            <UiCheckbox
-              :model-value="selectedAttributeIds"
-              :value="attribute.id"
-              class="h-auto min-h-[42px] min-w-0 flex-1 border-0"
-              @update:model-value="emit('attributesChange', $event)"
-              >{{ attribute.name }}</UiCheckbox
-            ><UiCheckbox
-              v-if="selectedAttributeIds.includes(attribute.id)"
-              :model-value="requiredAttributeIds"
-              :value="attribute.id"
-              class="h-auto min-h-[42px] shrink-0 self-start sm:self-center"
-              :accessible-name="`Обязательная характеристика: ${attribute.name}`"
-              @update:model-value="emit('requiredChange', $event)"
-              >Обязательная</UiCheckbox
+            <template #header>
+              <h3
+                id="category-assignment-ungrouped-title"
+                class="text-sm font-semibold text-gray-500"
+              >
+                Без группы
+              </h3>
+            </template>
+            <div
+              v-for="attribute in ungroupedAttributes"
+              :key="attribute.id"
+              class="flex min-w-0 flex-col gap-2 px-3 py-2 sm:flex-row sm:items-center"
             >
-          </div>
-        </UiCard>
+              <UiCheckbox
+                :model-value="selectedAttributeIds"
+                :value="attribute.id"
+                :disabled="busy"
+                class="h-auto min-h-[42px] min-w-0 flex-1 border-0"
+                @update:model-value="emit('attributesChange', $event)"
+                >{{ attribute.name }}</UiCheckbox
+              ><UiCheckbox
+                v-if="selectedAttributeIds.includes(attribute.id)"
+                :model-value="requiredAttributeIds"
+                :value="attribute.id"
+                :disabled="busy"
+                class="h-auto min-h-[42px] shrink-0 self-start sm:self-center"
+                :accessible-name="`Обязательная характеристика: ${attribute.name}`"
+                @update:model-value="emit('requiredChange', $event)"
+                >Обязательная</UiCheckbox
+              >
+            </div>
+          </UiCard>
+        </template>
       </div>
       <UiDialogFooter>
         <template #note
@@ -188,7 +201,7 @@ const emit = defineEmits<{
             :disabled="busy"
             @click="emit('close')"
             >Отмена</UiButton
-          ><UiButton :loading="busy">Сохранить</UiButton>
+          ><UiButton :loading="busy" :disabled="!ready">Сохранить</UiButton>
         </div>
       </UiDialogFooter>
     </form></UiDialog

@@ -38,8 +38,6 @@ class OrderController extends Controller
 
     public function index(ListOrdersRequest $request): AnonymousResourceCollection
     {
-        Gate::authorize('viewAny', Order::class);
-
         return AdminOrderResource::collection(
             $this->orders->paginate($request->validated(), $request->integer('per_page', 25)),
         );

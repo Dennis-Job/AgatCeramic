@@ -1,6 +1,58 @@
 import AxeBuilder from './approvedAccessibility'
 import { expect, test } from './fixtures'
 import { attribute, attributeGroup, mockCatalogApi } from './catalogApi'
+import { createDeferredApiRequests } from './deferredApi'
+
+test('category assignments cannot be saved while loading', async ({ page }) => {
+  const deferredRequests = createDeferredApiRequests()
+  const loading = deferredRequests.defer('/admin/attributes')
+  await mockCatalogApi(page, { deferredRequests })
+  await page.goto('/categories')
+  await page
+    .getByRole('button', {
+      name: 'Настроить характеристики категории Керамогранит',
+    })
+    .click()
+  const dialog = page.getByRole('dialog', {
+    name: 'Характеристики: Керамогранит',
+  })
+  const save = dialog.getByRole('button', { name: 'Сохранить', exact: true })
+
+  try {
+    await loading.requested
+    await expect(
+      dialog.getByRole('status').filter({ hasText: 'Загрузка характеристик…' }),
+    ).toBeVisible()
+    await expect(save).toBeDisabled()
+    await expect(dialog.getByRole('button', { name: 'Отмена' })).toBeEnabled()
+    await page.screenshot({ path: '.tmp/category-assignments-loading.png' })
+  } finally {
+    loading.release()
+  }
+  await expect(save).toBeEnabled()
+})
+
+test('category assignments remain read-only after loading fails', async ({
+  page,
+  browserIssueGuard,
+}) => {
+  browserIssueGuard.allowApiError(500, '/api/v1/admin/attributes')
+  await mockCatalogApi(page, { errorPath: '/admin/attributes' })
+  await page.goto('/categories')
+  const opener = page.getByRole('button', {
+    name: 'Настроить характеристики категории Керамогранит',
+  })
+  await opener.click()
+  const dialog = page.getByRole('dialog', {
+    name: 'Характеристики: Керамогранит',
+  })
+  await expect(dialog.getByRole('alert')).toHaveText('Тестовая ошибка каталога')
+  await expect(dialog.getByRole('button', { name: 'Сохранить' })).toBeDisabled()
+  await page.screenshot({ path: '.tmp/category-assignments-error.png' })
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(opener).toBeFocused()
+})
 
 for (const viewport of [
   { width: 320, height: 900 },

@@ -86,10 +86,11 @@ npm run build
 
 В `frontend/admin` команда `npm run format:check` запускает `prettier . --check`.
 Она охватывает поддерживаемые Prettier файлы в каталоге Admin, включая `src/`,
-тесты и корневые конфигурации вроде `tsconfig.json`. Правило `.tmp/` в
-[`.prettierignore`](../frontend/admin/.prettierignore) исключает вложенные
-JSON- и Markdown-отчёты. Тот же каталог исключён из Git по корневому
-[`.gitignore`](../.gitignore).
+тесты и корневые конфигурации вроде `tsconfig.json`. ESLint и Prettier исключают
+`.tmp/` с локальными отчётами, трассировками и тестовыми сборками. Тот же каталог
+исключён из Git по корневому [`.gitignore`](../.gitignore).
+[Конфигурация ESLint](../frontend/admin/eslint.config.js),
+[исключения Prettier](../frontend/admin/.prettierignore).
 
 С 2026-10-13 текущая macOS-палитра утверждена владельцем также для Windows.
 Проверка axe включает `color-contrast`. Helper сверяет цветовой контракт,

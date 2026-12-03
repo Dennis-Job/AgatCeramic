@@ -14,6 +14,8 @@ import {
 export function useCategoryAssignments() {
   const open = ref(false)
   const busy = ref(false)
+  const loading = ref(false)
+  const ready = ref(false)
   const error = ref('')
   const category = ref<Category | null>(null)
   const attributes = ref<Attribute[]>([])
@@ -21,6 +23,7 @@ export function useCategoryAssignments() {
   const selectedAttributeIds = ref<number[]>([])
   const requiredAttributeIds = ref<number[]>([])
   const selectedGroupIds = ref<number[]>([])
+  let loadVersion = 0
   const groupedAttributes = computed(() =>
     groups.value
       .filter((group) => selectedGroupIds.value.includes(group.id))
@@ -37,8 +40,12 @@ export function useCategoryAssignments() {
     ),
   )
   async function show(value: Category): Promise<void> {
+    if (busy.value) return
+    const request = ++loadVersion
     category.value = value
     error.value = ''
+    ready.value = false
+    loading.value = true
     open.value = true
     try {
       const [
@@ -52,6 +59,7 @@ export function useCategoryAssignments() {
         getCategoryAttributes(value.id),
         getCategoryAttributeGroups(value.id),
       ])
+      if (request !== loadVersion) return
       attributes.value = availableAttributes
       groups.value = availableGroups
       selectedAttributeIds.value = assignedAttributes.map((item) => item.id)
@@ -59,12 +67,23 @@ export function useCategoryAssignments() {
         .filter((item) => item.is_required)
         .map((item) => item.id)
       selectedGroupIds.value = assignedGroups.map((item) => item.id)
+      ready.value = true
     } catch (reason) {
+      if (request !== loadVersion) return
       error.value =
         reason instanceof Error
           ? reason.message
           : 'Не удалось загрузить характеристики категории.'
+    } finally {
+      if (request === loadVersion) loading.value = false
     }
+  }
+  function close() {
+    if (busy.value) return
+    ++loadVersion
+    ready.value = false
+    loading.value = false
+    open.value = false
   }
   function setGroupIds(ids: Array<number | string>): void {
     const previous = selectedGroupIds.value
@@ -90,23 +109,26 @@ export function useCategoryAssignments() {
       selectedAttributeIds.value.includes(id),
     )
   }
-  async function submit(): Promise<void> {
-    if (!category.value) return
+  async function submit(): Promise<boolean> {
+    if (!open.value || !ready.value || !category.value || busy.value)
+      return false
+    const categoryId = category.value.id
+    const groupPayload = selectedGroupIds.value.map((id, sort_order) => ({
+      id,
+      sort_order,
+    }))
+    const attributePayload = selectedAttributeIds.value.map(
+      (id, sort_order) => ({
+        id,
+        sort_order,
+        is_required: requiredAttributeIds.value.includes(id),
+      }),
+    )
     busy.value = true
     error.value = ''
     try {
-      await replaceCategoryAttributeGroups(
-        category.value.id,
-        selectedGroupIds.value.map((id, sort_order) => ({ id, sort_order })),
-      )
-      await replaceCategoryAttributes(
-        category.value.id,
-        selectedAttributeIds.value.map((id, sort_order) => ({
-          id,
-          sort_order,
-          is_required: requiredAttributeIds.value.includes(id),
-        })),
-      )
+      await replaceCategoryAttributeGroups(categoryId, groupPayload)
+      await replaceCategoryAttributes(categoryId, attributePayload)
       open.value = false
     } catch (reason) {
       error.value =
@@ -116,10 +138,13 @@ export function useCategoryAssignments() {
     } finally {
       busy.value = false
     }
+    return true
   }
   return {
     open,
     busy,
+    loading,
+    ready,
     error,
     category,
     attributes,
@@ -130,9 +155,7 @@ export function useCategoryAssignments() {
     groupedAttributes,
     ungroupedAttributes,
     show,
-    close: () => {
-      open.value = false
-    },
+    close,
     setGroupIds,
     setAttributeIds,
     submit,
