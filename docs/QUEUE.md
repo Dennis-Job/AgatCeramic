@@ -170,6 +170,21 @@ interrupted worker resumes only pending rows and does not repeat successful crea
 Concurrent catalogue changes after preflight are reported as a row error; managers should refresh
 the export and retry that row. Temporary source XLSX files are removed only after the final chunk.
 
+### Планирование импорта групп вариантов
+
+`ProductGroupChangePlanner` подготавливает справочники на один вызов, затем проверяет
+строки в порядке листа и пересечения итогового состава. `ProductGroupImportReferenceQuery`
+читает атрибуты одним запросом, ID групп по уникальным исходным кодам и ID товаров
+по уникальным SKU — пакетами до 500 значений. Число SELECT этого этапа равно
+`1 + ceil(число кодов / 500) + ceil(число SKU / 500)`; пустой справочник не запрашивается.
+Состав каждого ключа разворачивается один раз даже при повторяющихся строках группы.
+Строковые коды и SKU, включая ведущие нули, сохраняются при дедупликации.
+
+`ProductGroupImportRowPlanner` проверяет поля, роли характеристик и состав по готовым
+справочникам без SQL. Между вызовами справочники не кешируются. Порядок сообщений,
+legacy/current XLSX и атомарное применение через `ProductGroupManagementService::applyBulk`
+с повторной проверкой актуального состояния сохраняются.
+
 ## Bulk product-image imports
 
 `POST /api/v1/admin/product-image-imports` persists a manager-uploaded ZIP privately and dispatches
