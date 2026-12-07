@@ -94,6 +94,12 @@ $work = match ($operation) {
             ['is_primary' => (bool) ($payload['is_primary'] ?? false)],
         );
     })(),
+    'reorder-images' => (function () use ($payload): Closure {
+        $actor = User::query()->findOrFail($payload['actor_id']);
+        $product = Product::query()->findOrFail($payload['product_id']);
+
+        return fn () => app(ProductImageManagementService::class)->reorder($actor, $product, $payload['image_ids']);
+    })(),
     'delete-product' => (function () use ($payload): Closure {
         $actor = User::query()->findOrFail($payload['actor_id']);
         $product = Product::query()->findOrFail($payload['product_id']);

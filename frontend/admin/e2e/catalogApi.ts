@@ -748,6 +748,38 @@ export async function mockCatalogApi(
       return
     }
 
+    const imageOrderMatch = path.match(
+      /^\/admin\/products\/(1|3)\/images\/order$/,
+    )
+    if (imageOrderMatch && route.request().method() === 'PUT') {
+      const productId = Number(imageOrderMatch[1])
+      const images = productImages.get(productId) ?? []
+      const { image_ids: ids } = route.request().postDataJSON() as {
+        image_ids: number[]
+      }
+      const imagesById = new Map(images.map((image) => [image.id, image]))
+      if (
+        !ids.length ||
+        ids.length !== images.length ||
+        new Set(ids).size !== ids.length ||
+        ids.some((id) => !imagesById.has(id))
+      ) {
+        await route.fulfill({
+          status: 422,
+          json: { error: { code: 'validation_failed' } },
+        })
+        return
+      }
+      const ordered = ids.map((id, sort_order) => ({
+        ...imagesById.get(id)!,
+        sort_order,
+        is_primary: sort_order === 0,
+      }))
+      productImages.set(productId, ordered)
+      await route.fulfill({ json: { data: ordered } })
+      return
+    }
+
     const imageItemMatch = path.match(
       /^\/admin\/products\/(1|3)\/images\/(\d+)$/,
     )

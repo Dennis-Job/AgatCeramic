@@ -84,6 +84,7 @@ class OpenApiCatalogContractTest extends TestCase
             '/admin/product-groups/{product_group}' => ['get', 'put', 'patch', 'delete'],
             '/admin/products/{product}/attributes' => ['get', 'put'],
             '/admin/products/{product}/images' => ['get', 'post'],
+            '/admin/products/{product}/images/order' => ['put'],
             '/admin/products/{product}/images/{image}' => ['patch', 'delete'],
             '/admin/products/{product}/relations' => ['get', 'put'],
             '/admin/products/{product}/relation-candidates' => ['get'],
@@ -111,6 +112,10 @@ class OpenApiCatalogContractTest extends TestCase
         self::assertSame(25, $groupItems['maxItems']);
         self::assertSame('#/components/schemas/ProductGroupSummary', $groupItems['items']['$ref']);
         self::assertContains('meta', $spec['components']['schemas']['ProductImageCollection']['required']);
+        $imageOrder = $spec['paths']['/admin/products/{product}/images/order']['put'];
+        self::assertSame('#/components/schemas/ProductImageOrderResponse', $imageOrder['responses']['200']['content']['application/json']['schema']['$ref']);
+        self::assertSame('#/components/responses/ValidationFailed', $imageOrder['responses']['422']['$ref']);
+        self::assertTrue($spec['components']['schemas']['ReorderProductImagesRequest']['properties']['image_ids']['uniqueItems']);
         self::assertSame(['options'], $spec['components']['schemas']['StoreAttributeRequest']['allOf'][0]['then']['required']);
         self::assertSame(['options'], $spec['components']['schemas']['UpdateAttributeRequest']['allOf'][0]['then']['required']);
         self::assertSame(Attribute::TYPES, $spec['components']['schemas']['Attribute']['properties']['type']['enum']);

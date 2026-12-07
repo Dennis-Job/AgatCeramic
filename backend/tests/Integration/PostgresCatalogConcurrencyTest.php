@@ -232,6 +232,32 @@ class PostgresCatalogConcurrencyTest extends TestCase
         $this->assertSame([], Storage::disk('public')->allFiles("product-images/{$product->id}"));
     }
 
+    public function test_reorder_waiting_on_an_upload_rejects_the_stale_gallery_membership(): void
+    {
+        $public = Storage::fake('public');
+        $actor = User::factory()->create();
+        $product = Product::factory()->create();
+        $images = app(ProductImageManagementService::class);
+        $cover = $images->create($actor, $product, UploadedFile::fake()->createWithContent('cover.jpg', 'cover'), ['sort_order' => 20]);
+        $detail = $images->create($actor, $product, UploadedFile::fake()->createWithContent('detail.jpg', 'detail'), ['sort_order' => 40]);
+        $upload = UploadedFile::fake()->createWithContent('new-photo.jpg', 'new photo');
+
+        $outcome = $this->runCompetingTransactions(
+            'upload-reorder',
+            fn () => $images->create($actor, $product, $upload, ['sort_order' => 60]),
+            'reorder-images',
+            ['actor_id' => $actor->id, 'product_id' => $product->id, 'image_ids' => [$detail->id, $cover->id]],
+        );
+
+        $this->assertThrowableIs($outcome, ValidationException::class);
+        $this->assertSame(['image_ids'], $outcome['fields'] ?? []);
+        $gallery = $product->images()->orderBy('sort_order')->get();
+        $this->assertSame([$cover->id, $detail->id], $gallery->take(2)->modelKeys());
+        $this->assertSame([20, 40, 60], $gallery->pluck('sort_order')->all());
+        $this->assertSame([true, false, false], $gallery->pluck('is_primary')->all());
+        $public->assertExists($gallery[2]->path);
+    }
+
     public function test_product_deletion_wins_against_an_upload_waiting_on_the_product_lock(): void
     {
         $actor = User::factory()->create();

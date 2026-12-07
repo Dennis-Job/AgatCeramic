@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\Admin\ReorderProductImagesRequest;
 use App\Http\Requests\Api\V1\Admin\StoreProductImageRequest;
 use App\Http\Requests\Api\V1\Admin\UpdateProductImageRequest;
 use App\Http\Resources\Catalog\ProductImageResource;
@@ -40,6 +41,15 @@ class ProductImageController extends Controller
         $this->ensureBelongsToProduct($product, $image);
 
         return new ProductImageResource($this->managementService->update($this->authenticatedAdmin($request), $product, $image, $request->validated()));
+    }
+
+    public function reorder(ReorderProductImagesRequest $request, Product $product): AnonymousResourceCollection
+    {
+        Gate::authorize('update', $product);
+
+        return ProductImageResource::collection($this->managementService->reorder(
+            $this->authenticatedAdmin($request), $product, $request->imageIds(),
+        ));
     }
 
     public function destroy(Request $request, Product $product, ProductImage $image): Response

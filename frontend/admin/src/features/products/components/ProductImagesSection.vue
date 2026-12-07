@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount } from 'vue'
+import { nextTick, onBeforeUnmount } from 'vue'
 import { Star, Trash2 } from '@lucide/vue'
 import UiBadge from '../../../components/ui/UiBadge.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
@@ -49,18 +49,26 @@ function requestImageDeletion(image: (typeof images.value)[number]): void {
   state.requestImageDeletion(image)
 }
 
-function handleImageKeydown(event: KeyboardEvent, index: number): void {
-  if (event.target !== event.currentTarget || saving || !canManage) {
+async function handleImageKeydown(event: KeyboardEvent, index: number) {
+  const item = event.currentTarget
+  if (
+    !(item instanceof HTMLElement) ||
+    event.target !== item ||
+    saving ||
+    !canManage
+  ) {
     return
   }
 
-  if (event.key === 'ArrowUp' && index > 0) {
-    event.preventDefault()
-    reorderImage(index, -1)
-  } else if (event.key === 'ArrowDown' && index < images.value.length - 1) {
-    event.preventDefault()
-    reorderImage(index, 1)
-  }
+  if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+  const offset = event.key === 'ArrowUp' ? -1 : 1
+  const target = index + offset
+  if (target < 0 || target >= images.value.length) return
+
+  event.preventDefault()
+  await reorderImage(index, offset)
+  await nextTick()
+  if (item.isConnected && document.activeElement === document.body) item.focus()
 }
 
 let touchDragTimer: ReturnType<typeof setTimeout> | null = null

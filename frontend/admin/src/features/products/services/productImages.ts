@@ -1,4 +1,4 @@
-import { apiFetch } from '../../../services/api'
+import { apiData, apiFetch } from '../../../services/api'
 import {
   loadAllPages,
   withPage,
@@ -40,17 +40,15 @@ export async function uploadProductImage(
   })
   return ((await response.json()) as { data: ProductImage }).data
 }
-export async function updateProductImage(
+export function reorderProductImages(
   productId: number,
-  id: number,
-  payload: ProductImageUpdatePayload,
-): Promise<ProductImage> {
-  const response = await apiFetch(`/admin/products/${productId}/images/${id}`, {
-    method: 'PATCH',
+  imageIds: number[],
+): Promise<ProductImage[]> {
+  return apiData<ProductImage[]>(`/admin/products/${productId}/images/order`, {
+    method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
+    body: JSON.stringify({ image_ids: imageIds }),
   })
-  return ((await response.json()) as { data: ProductImage }).data
 }
 export async function deleteProductImage(
   productId: number,

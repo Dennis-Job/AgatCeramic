@@ -5,6 +5,7 @@ import { mockCatalogApi } from './catalogApi'
 const addName = 'Добавить фото товара Монте Тиберио'
 const editName = 'Редактировать фото товара Монте Тиберио'
 const imagesRoute = /\/api\/v1\/admin\/products\/1\/images(?:\?.*)?$/
+const imageOrderPath = '/api/v1/admin/products/1/images/order'
 const uploadFile = {
   name: 'tile.jpg',
   mimeType: 'image/jpeg',
@@ -165,12 +166,28 @@ test('photo editor supports keyboard and touch ordering with responsive accessib
       })
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   }
-  await dialog
-    .getByRole('listitem', { name: 'Фото 1, обложка' })
-    .press('ArrowDown')
+  const imageRequests: Array<Record<string, unknown>> = []
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname
+    if (path.startsWith('/api/v1/admin/products/1/images'))
+      imageRequests.push({
+        path,
+        method: request.method(),
+        body: request.postDataJSON(),
+      })
+  })
+  const keyboardPhoto = dialog.locator('[data-product-image-id="2"]')
+  await keyboardPhoto.focus()
+  await page.keyboard.press('ArrowUp')
   await expect(dialog.locator('li img').first()).toHaveAttribute(
     'src',
     '/second.jpg',
+  )
+  await expect(keyboardPhoto).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(dialog.locator('li img').first()).toHaveAttribute(
+    'src',
+    '/first.jpg',
   )
   await page.setViewportSize({ width: 320, height: 900 })
   const firstPhoto = dialog.locator('li').first()
@@ -209,17 +226,84 @@ test('photo editor supports keyboard and touch ordering with responsive accessib
   await touch.detach()
   await expect(dialog.locator('li img').first()).toHaveAttribute(
     'src',
-    '/first.jpg',
+    '/second.jpg',
   )
+  expect(imageRequests).toEqual([
+    { path: imageOrderPath, method: 'PUT', body: { image_ids: [2, 1, 3, 4] } },
+    { path: imageOrderPath, method: 'PUT', body: { image_ids: [1, 2, 3, 4] } },
+    { path: imageOrderPath, method: 'PUT', body: { image_ids: [2, 1, 3, 4] } },
+  ])
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   await expect(edit).toBeFocused()
-  await expect(edit.locator('img')).toHaveAttribute('src', '/first.jpg')
+  await expect(edit.locator('img')).toHaveAttribute('src', '/second.jpg')
   await page.mouse.move(0, 0)
   await page.keyboard.press('Tab')
   await edit.focus()
   await expect(pencil).toHaveCSS('opacity', '1')
   await page.screenshot({ path: '.tmp/product-photo-review/table-focus.png' })
+})
+
+test('a failed mouse reorder keeps the gallery and thumbnail until retry succeeds', async ({
+  page,
+  browserIssueGuard,
+}) => {
+  await mockCatalogApi(page, {
+    initialProductImages: [
+      {
+        id: 1,
+        url: '/first.jpg',
+        alt: 'Первое фото',
+        is_primary: true,
+        sort_order: 0,
+      },
+      {
+        id: 2,
+        url: '/second.jpg',
+        alt: 'Второе фото',
+        is_primary: false,
+        sort_order: 1,
+      },
+    ],
+  })
+  browserIssueGuard.allowApiError(500, imageOrderPath)
+  let release: (() => void) | undefined
+  await page.route(`**${imageOrderPath}`, async (route) => {
+    await new Promise<void>((resolve) => {
+      release = resolve
+    })
+    await route.fulfill({
+      status: 500,
+      json: { error: { message: 'Не удалось сохранить порядок фото.' } },
+    })
+  })
+  await page.goto('/products')
+  const edit = page.getByRole('button', { name: editName, exact: true })
+  await edit.click()
+  const dialog = page.getByRole('dialog')
+  const cover = dialog.getByRole('listitem', { name: 'Фото 1, обложка' })
+  const second = dialog.getByRole('listitem', { name: 'Фото 2', exact: true })
+  const error = page
+    .getByRole('alert')
+    .filter({ hasText: 'Не удалось сохранить порядок фото.' })
+  await expect(cover.locator('img')).toHaveAttribute('src', '/first.jpg')
+  await second.dragTo(cover)
+  await expect.poll(() => typeof release).toBe('function')
+  await expect(dialog.getByRole('button', { name: 'Готово' })).toBeDisabled()
+  await expect(cover.locator('img')).toHaveAttribute('src', '/first.jpg')
+  release?.()
+  await expect(error).toBeVisible()
+  await expect(cover.locator('img')).toHaveAttribute('src', '/first.jpg')
+  await expect(second.locator('img')).toHaveAttribute('src', '/second.jpg')
+  await expect(edit.locator('img')).toHaveAttribute('src', '/first.jpg')
+  await page.screenshot({ path: '.tmp/product-photo-review/reorder-error.png' })
+
+  await page.unroute(`**${imageOrderPath}`)
+  await second.dragTo(cover)
+  await expect(cover.locator('img')).toHaveAttribute('src', '/second.jpg')
+  await expect(error).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Готово' }).click()
+  await expect(edit.locator('img')).toHaveAttribute('src', '/second.jpg')
 })
 
 test('photo load and upload failures offer recovery and keep the selected file', async ({

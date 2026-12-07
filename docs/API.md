@@ -1168,6 +1168,7 @@ recorded as `product.attributes-updated`.
 
 - `GET /admin/products/{product}/images`
 - `POST /admin/products/{product}/images` (multipart, `image` field)
+- `PUT /admin/products/{product}/images/order`
 - `PATCH /admin/products/{product}/images/{image}`
 - `DELETE /admin/products/{product}/images/{image}`
 
@@ -1404,6 +1405,12 @@ POST /api/v1/admin/attributes
 - `POST /admin/products/{product}/images` — `multipart/form-data`; обязательный файл находится в
   поле `image`. Принимаются JPEG, PNG и WebP не больше 10 МиБ. Дополнительно: `alt`, `is_primary`,
   `sort_order`.
+- `PUT /admin/products/{product}/images/order` принимает `image_ids` — непустой список всех
+  идентификаторов фотографий товара в новом порядке. Каждый идентификатор передаётся одним целым
+  числом. Первое фото становится обложкой, позиции `sort_order` начинаются с нуля. Операция требует
+  `catalog.manage` и возвращает `200` с полной сохранённой галереей в `data` без пагинации.
+  Если список неполный, содержит повторяющиеся или чужие идентификаторы либо устарел после изменения
+  состава галереи, API возвращает `422 validation_failed`. Порядок и обложка сохраняются атомарно.
 - `PATCH /admin/products/{product}/images/{image}` — изменяет только `alt`, `is_primary` и/или
   `sort_order`; заменять исходный файл этим маршрутом нельзя.
 - `DELETE /admin/products/{product}/images/{image}` — удаляет запись и файл из storage.

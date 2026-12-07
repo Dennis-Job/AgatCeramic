@@ -177,6 +177,7 @@ Route::get('products/{product}/attributes', [ProductAttributeValueController::cl
 Route::put('products/{product}/attributes', [ProductAttributeValueController::class, 'replace'])->name('products.attributes.replace');
 Route::get('products/{product}/images', [ProductImageController::class, 'index'])->name('products.images.index');
 Route::post('products/{product}/images', [ProductImageController::class, 'store'])->name('products.images.store');
+Route::put('products/{product}/images/order', [ProductImageController::class, 'reorder'])->name('products.images.reorder');
 Route::patch('products/{product}/images/{image}', [ProductImageController::class, 'update'])->name('products.images.update');
 Route::delete('products/{product}/images/{image}', [ProductImageController::class, 'destroy'])->name('products.images.destroy');
 Route::get('products/{product}/relations', [ProductRelationController::class, 'index'])->name('products.relations.index');

@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 class ProductImageManagementService
@@ -122,6 +123,41 @@ class ProductImageManagementService
             $this->recordAutomaticImageChanges($actor, $product, $imagesBefore, $image->id);
 
             return $image;
+        });
+    }
+
+    /**
+     * @param  list<int>  $imageIds
+     * @return list<ProductImage>
+     */
+    public function reorder(User $actor, Product $product, array $imageIds): array
+    {
+        return DB::transaction(function () use ($actor, $product, $imageIds): array {
+            $product = Product::query()->whereKey($product->id)->lockForUpdate()->firstOrFail();
+            $images = $product->images()->get()->keyBy('id')->all();
+            $requestedIds = $imageIds;
+            $currentIds = array_keys($images);
+            sort($requestedIds);
+            sort($currentIds);
+            if ($requestedIds !== $currentIds) {
+                throw ValidationException::withMessages([
+                    'image_ids' => 'Список фотографий не совпадает с текущей галереей. Откройте редактор заново и повторите перенос.',
+                ]);
+            }
+
+            $ordered = array_map(fn (int $id): ProductImage => $images[$id], $imageIds);
+
+            // Write the new primary last so the partial unique index holds throughout.
+            foreach (array_reverse($ordered, preserve_keys: true) as $position => $image) {
+                $before = $this->auditLogService->capture($image);
+                $image->fill(['sort_order' => $position, 'is_primary' => $position === 0]);
+                if ($image->isDirty()) {
+                    $image->save();
+                    $this->auditLogService->recordUpdated($actor, 'product.image-updated', $image, $before);
+                }
+            }
+
+            return $ordered;
         });
     }
 

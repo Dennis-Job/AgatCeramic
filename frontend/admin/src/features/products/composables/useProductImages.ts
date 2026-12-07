@@ -2,7 +2,7 @@ import { onBeforeUnmount, ref, type Ref } from 'vue'
 import {
   deleteProductImage,
   getAllProductImages,
-  updateProductImage,
+  reorderProductImages,
   uploadProductImage,
 } from '../services/productImages'
 import { validateProductImageFiles } from '../validation/productImages'
@@ -126,25 +126,29 @@ export function useProductImages(
     }
   }
   async function saveImageOrder(reordered: ProductImage[], status: string) {
-    if (!editing.value || saving.value) return
+    if (!editing.value || !canManage.value || saving.value) return
+    const productId = editing.value.id
+    const request = photoRequest
     saving.value = true
+    error.value = ''
+    imageStatus.value = ''
     try {
-      for (const [position, image] of reordered.entries())
-        await updateProductImage(editing.value.id, image.id, {
-          sort_order: position,
-          is_primary: position === 0,
-        })
-      images.value = await getAllProductImages(editing.value.id)
+      const saved = await reorderProductImages(
+        productId,
+        reordered.map((image) => image.id),
+      )
+      if (request !== photoRequest) return
+      images.value = saved
       syncProductThumbnail()
       imageStatus.value = status
     } catch (reason) {
+      if (request !== photoRequest) return
       error.value =
         reason instanceof Error
           ? reason.message
           : 'Не удалось изменить порядок.'
     } finally {
-      draggedImageId.value = null
-      draggedOverImageId.value = null
+      endImageDrag()
       saving.value = false
     }
   }
