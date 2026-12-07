@@ -7,8 +7,8 @@ import AdminNotifications from '../src/layouts/components/AdminNotifications.vue
 import { useAuthStore } from '../src/stores/auth'
 import { useAdminNotifications } from '../src/features/notifications/composables/useAdminNotifications'
 
-vi.mock('../src/features/contacts/services/contacts', () => ({
-  getContacts: vi.fn().mockResolvedValue({ data: [], meta: { total: 8 } }),
+vi.mock('../src/features/notifications/services/notificationCounts', () => ({
+  getNotificationCounts: vi.fn().mockResolvedValue({ contacts: 8 }),
 }))
 test('the bell navigates to the notification page with an accessible total and no popup', async () => {
   setActivePinia(createPinia())

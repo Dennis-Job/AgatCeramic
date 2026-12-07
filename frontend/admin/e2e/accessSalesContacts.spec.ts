@@ -115,6 +115,19 @@ async function mockApi(page: Page, options: MockOptions = {}): Promise<void> {
         status: 500,
         json: { error: { message: `Недоступен ресурс ${path}` } },
       })
+    if (path === '/admin/notification-counts')
+      return route.fulfill({
+        json: {
+          data: {
+            ...(grantedPermissions.includes('orders.view')
+              ? { orders: 1 }
+              : {}),
+            ...(grantedPermissions.includes('contacts.view')
+              ? { contacts: 1 }
+              : {}),
+          },
+        },
+      })
     if (path === '/admin/order-assignees')
       return route.fulfill({
         json: { data: [{ id: 2, name: 'Менеджер заказов' }] },

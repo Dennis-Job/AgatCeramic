@@ -15,6 +15,9 @@ playwrightTest(
         json: { data: { id: 1, permissions: ['orders.view'] } },
       }),
     )
+    await page.route('**/api/v1/admin/notification-counts', (route) =>
+      route.fulfill({ json: { data: { orders: 0 } } }),
+    )
     await page.route(/\/assets\/OrdersView-[\w-]+\.js$/, (route) =>
       route.fulfill({
         contentType: 'application/javascript',

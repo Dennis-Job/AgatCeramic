@@ -8,6 +8,7 @@ async function counters(page: Page, permissions?: string[]) {
   const state = {
     contacts: 9857,
     orders: 1715,
+    countRequests: 0,
     requests: { contacts: 0, orders: 0 },
   }
   await page.route('**/api/v1/admin/contact-request-counts', (route) =>
@@ -17,6 +18,21 @@ async function counters(page: Page, permissions?: string[]) {
       },
     }),
   )
+  await page.route('**/api/v1/admin/notification-counts', (route) => {
+    state.countRequests++
+    return route.fulfill({
+      json: {
+        data: {
+          ...(!permissions || permissions.includes('contacts.view')
+            ? { contacts: state.contacts }
+            : {}),
+          ...(!permissions || permissions.includes('orders.view')
+            ? { orders: state.orders }
+            : {}),
+        },
+      },
+    })
+  })
   if (permissions)
     await page.route('**/api/v1/admin/auth/me', (route) =>
       route.fulfill({
@@ -76,6 +92,48 @@ async function counters(page: Page, permissions?: string[]) {
   return state
 }
 
+test('polls one summary in the shell and only the active list on the notification page', async ({
+  page,
+}) => {
+  const state = await counters(page)
+  await page.clock.install()
+  await page.goto('/profile')
+  const bell = page.getByRole('link', { name: 'Уведомления', exact: true })
+  await expect(bell).toHaveAccessibleDescription('Новых уведомлений: 11572')
+
+  state.orders = 1716
+  await page.clock.fastForward(30_000)
+  await expect(bell).toHaveAccessibleDescription('Новых уведомлений: 11573')
+  expect(state.countRequests).toBe(2)
+  expect(state.requests).toEqual({ contacts: 0, orders: 0 })
+
+  await bell.click()
+  await expect.poll(() => state.requests.orders).toBe(1)
+  expect(state.requests.contacts).toBe(0)
+  await page
+    .getByRole('navigation', { name: 'Разделы уведомлений' })
+    .getByRole('link', { name: 'Обращения', exact: true })
+    .click()
+  await expect(
+    page.getByRole('link', { name: /Обратный звонок #1/ }),
+  ).toBeVisible()
+  expect(state.requests).toEqual({ contacts: 1, orders: 1 })
+
+  await page.clock.fastForward(30_000)
+  await expect.poll(() => state.countRequests).toBe(3)
+  await expect.poll(() => state.requests.contacts).toBe(2)
+  expect(state.requests.orders).toBe(1)
+
+  await page.goBack()
+  await expect(page).toHaveURL('/notifications')
+  await expect.poll(() => state.requests.orders).toBe(2)
+  await page.goBack()
+  await expect(page).toHaveURL('/profile')
+  await page.clock.fastForward(30_000)
+  await expect.poll(() => state.countRequests).toBe(4)
+  expect(state.requests).toEqual({ contacts: 2, orders: 2 })
+})
+
 test('red counters share totals in desktop and compact navigation at all widths', async ({
   page,
 }, testInfo) => {
@@ -84,7 +142,8 @@ test('red counters share totals in desktop and compact navigation at all widths'
   const bell = page.getByRole('link', { name: 'Уведомления', exact: true })
   await expect(bell).toHaveAccessibleDescription('Новых уведомлений: 11572')
   // Navigation and bell consume one header scope rather than duplicate polling.
-  expect(state.requests).toEqual({ contacts: 1, orders: 1 })
+  expect(state.countRequests).toBe(1)
+  expect(state.requests).toEqual({ contacts: 0, orders: 0 })
   for (const width of [320, 640, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 900 })
     if (width < 1024)
@@ -173,10 +232,10 @@ test('red counters share totals in desktop and compact navigation at all widths'
   ).toHaveCount(0)
 })
 
-for (const [permissions, expected, requests] of [
-  [['contacts.view'], 9857, { contacts: 1, orders: 0 }],
-  [['orders.view'], 1715, { contacts: 0, orders: 1 }],
-  [[], 0, { contacts: 0, orders: 0 }],
+for (const [permissions, expected] of [
+  [['contacts.view'], 9857],
+  [['orders.view'], 1715],
+  [[], 0],
 ] as const) {
   test(`header fetches only allowed domains: ${permissions.join(',') || 'none'}`, async ({
     page,
@@ -189,7 +248,8 @@ for (const [permissions, expected, requests] of [
         `Новых уведомлений: ${expected}`,
       )
     else await expect(bell.locator('.admin-notification-count')).toHaveCount(0)
-    expect(state.requests).toEqual(requests)
+    expect(state.countRequests).toBe(expected ? 1 : 0)
+    expect(state.requests).toEqual({ contacts: 0, orders: 0 })
   })
 }
 
@@ -250,14 +310,14 @@ test('saving a contact status immediately updates the bell and navigation withou
   await page.goto('/contacts?contact=1')
   const bell = page.getByRole('link', { name: 'Уведомления', exact: true })
   await expect(bell).toHaveAccessibleDescription('Новых уведомлений: 1')
-  const requestsBeforeSave = state.requests.contacts
+  const requestsBeforeSave = state.countRequests
   await page
     .getByRole('button', { name: 'Начать обработку', exact: true })
     .click()
   await expect(page.getByRole('alert')).toContainText(
     'Не удалось сохранить статус.',
   )
-  expect(state.requests.contacts).toBe(requestsBeforeSave)
+  expect(state.countRequests).toBe(requestsBeforeSave)
   await expect(bell).toHaveAccessibleDescription('Новых уведомлений: 1')
   fail = false
   await page
@@ -270,6 +330,7 @@ test('saving a contact status immediately updates the bell and navigation withou
       .getByRole('link', { name: 'Обращения', exact: true })
       .locator('.admin-notification-count'),
   ).toHaveCount(0)
-  expect(state.requests.contacts).toBe(requestsBeforeSave + 1)
+  expect(state.countRequests).toBe(requestsBeforeSave + 1)
+  expect(state.requests).toEqual({ contacts: 0, orders: 0 })
   expect(navigations).toBe(1)
 })

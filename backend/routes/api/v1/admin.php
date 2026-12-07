@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\V1\Admin\HomePageController;
 use App\Http\Controllers\Api\V1\Admin\LegalDocumentController;
 use App\Http\Controllers\Api\V1\Admin\MediaController;
 use App\Http\Controllers\Api\V1\Admin\MonthlyAnalyticsReportController;
+use App\Http\Controllers\Api\V1\Admin\NotificationCountsController;
 use App\Http\Controllers\Api\V1\Admin\OrderAnalyticsController;
 use App\Http\Controllers\Api\V1\Admin\OrderAssignmentController;
 use App\Http\Controllers\Api\V1\Admin\OrderController;
@@ -104,6 +105,9 @@ Route::patch('legal-documents/{legalDocumentVersion}', [LegalDocumentController:
 Route::post('legal-documents/{legalDocumentVersion}/publish', [LegalDocumentController::class, 'publish'])->name('legal-documents.publish');
 Route::get('compliance-approvals', [ComplianceApprovalController::class, 'index'])->name('compliance-approvals.index');
 Route::post('compliance-approvals', [ComplianceApprovalController::class, 'store'])->name('compliance-approvals.store');
+
+Route::get('notification-counts', NotificationCountsController::class)->name('notification-counts.index');
+
 Route::patch('contact-requests/{contactRequest}/assignee', [ContactAssignmentController::class, 'update'])
     ->name('contact-requests.assignee.update');
 Route::get('contact-assignees', [ContactAssignmentController::class, 'candidates'])->name('contact-assignees.index');

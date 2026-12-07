@@ -10,6 +10,11 @@ use Illuminate\Support\Collection;
 
 class OrderQuery
 {
+    public function countNew(): int
+    {
+        return Order::query()->where('status', 'new')->count();
+    }
+
     /** @return array{new: int, working: int, shipped: int} */
     public function statusCounts(): array
     {

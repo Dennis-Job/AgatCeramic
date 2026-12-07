@@ -18,6 +18,7 @@ import type {
 export async function getOrders(
   filters: OrderFilters = {},
   page: PageRequest = {},
+  signal?: AbortSignal,
 ): Promise<PaginatedResponse<Order>> {
   const query = new URLSearchParams()
   Object.entries(filters).forEach(([key, value]) => {
@@ -27,6 +28,7 @@ export async function getOrders(
   })
   withPage(query, { ...page, perPage: page.perPage ?? 25 })
   const response = await apiFetch(`/admin/orders?${query}`, {
+    signal,
     errorMessage: 'Не удалось загрузить заказы.',
   })
   return (await response.json()) as PaginatedResponse<Order>

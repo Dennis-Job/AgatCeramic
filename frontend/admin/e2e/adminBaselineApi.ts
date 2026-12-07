@@ -55,6 +55,8 @@ export async function mockAdminBaseline(
     const url = new URL(route.request().url())
     const path = url.pathname.replace('/api/v1', '')
     // Shell notifications have their own scenarios; route-state fixtures model the workspace only.
+    if (path === '/admin/notification-counts')
+      return route.fulfill({ json: { data: { contacts: 0, orders: 0 } } })
     if (
       (path === '/admin/contact-requests' || path === '/admin/orders') &&
       url.searchParams.get('per_page') === '5'

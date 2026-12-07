@@ -4,12 +4,20 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { effectScope, type EffectScope } from 'vue'
 import { useAuthStore } from '../src/stores/auth'
 import { useAdminNotifications } from '../src/features/notifications/composables/useAdminNotifications'
+import { ApiError } from '../src/services/apiError'
 import type { Contact } from '../src/features/contacts/types/contact.types'
 import type { Order } from '../src/features/orders/types/order.types'
 import type { PaginatedResponse } from '../src/services/pagination'
 import { notifyAdminNotificationsChanged } from '../src/features/notifications/services/notificationChanges'
 
-const api = vi.hoisted(() => ({ getContacts: vi.fn(), getOrders: vi.fn() }))
+const api = vi.hoisted(() => ({
+  getNotificationCounts: vi.fn(),
+  getContacts: vi.fn(),
+  getOrders: vi.fn(),
+}))
+vi.mock('../src/features/notifications/services/notificationCounts', () => ({
+  getNotificationCounts: api.getNotificationCounts,
+}))
 vi.mock('../src/features/contacts/services/contacts', () => ({
   getContacts: api.getContacts,
 }))
@@ -80,6 +88,7 @@ beforeEach(() => {
   setActivePinia(createPinia())
   vi.resetAllMocks()
   vi.useFakeTimers()
+  api.getNotificationCounts.mockResolvedValue({ contacts: 8, orders: 12 })
   api.getContacts.mockResolvedValue(page(contacts, 8))
   api.getOrders.mockResolvedValue(page([order], 12))
 })
@@ -89,175 +98,177 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-test('counts all new contact types and new orders from totals rather than preview lengths', async () => {
-  authorize()
-  const { state } = start()
-  await flushPromises()
-  expect(api.getContacts).toHaveBeenCalledWith(
-    { status: 'new' },
-    { perPage: 5 },
-  )
-  expect(api.getOrders).toHaveBeenCalledWith({ status: 'new' }, { perPage: 5 })
-  expect(state.contacts.value).toEqual(contacts)
-  expect(state.orders.value).toEqual([order])
-  expect(state.contactsTotal.value).toBe(8)
-  expect(state.ordersTotal.value).toBe(12)
-  expect(state.total.value).toBe(20)
-  expect(state.loading.value).toBe(false)
-})
-
-test('a saved status immediately refreshes counters without waiting for polling', async () => {
+test('polls one summary every 30 seconds with no list requests outside the workspace', async () => {
   authorize()
   const { state, scope } = start()
   await flushPromises()
-  api.getContacts.mockResolvedValue(page([], 0))
-  api.getOrders.mockResolvedValue(page([], 0))
-  notifyAdminNotificationsChanged()
-  await flushPromises()
-  expect(state.total.value).toBe(0)
-  expect(api.getContacts).toHaveBeenCalledTimes(2)
-  expect(api.getOrders).toHaveBeenCalledTimes(2)
-  scope.stop()
-  notifyAdminNotificationsChanged()
-  await flushPromises()
-  expect(api.getContacts).toHaveBeenCalledTimes(2)
-})
-
-test('pagination ignores a superseded response', async () => {
-  authorize()
-  const { state } = start()
-  await flushPromises()
-  const pending = deferred<PaginatedResponse<Contact>>()
-  api.getContacts.mockReturnValueOnce(pending.promise)
-  const stale = state.setPage('contacts', 2)
-  api.getContacts.mockResolvedValue(page([contacts[2]!], 8))
-  await state.setPage('contacts', 1)
-  pending.resolve({
-    ...page([contacts[1]!], 8),
-    meta: { current_page: 2, last_page: 2, per_page: 5, total: 8 },
-  })
-  await stale
-  expect(api.getContacts).toHaveBeenCalledWith(
-    { status: 'new' },
-    { perPage: 5, page: 2 },
-  )
-  expect(state.contacts.value).toEqual([contacts[2]])
-  expect(state.contactsMeta.value.current_page).toBe(1)
-  expect(state.ordersTotal.value).toBe(12)
-})
-
-test('a saved status invalidates a pending background result and immediately requests fresh totals', async () => {
-  authorize()
-  const oldContacts = deferred<PaginatedResponse<Contact>>()
-  const oldOrders = deferred<PaginatedResponse<Order>>()
-  api.getContacts.mockReturnValueOnce(oldContacts.promise)
-  api.getOrders.mockReturnValueOnce(oldOrders.promise)
-  const { state } = start()
-  api.getContacts.mockResolvedValue(page([], 0))
-  api.getOrders.mockResolvedValue(page([], 0))
-  notifyAdminNotificationsChanged()
-  await flushPromises()
-  expect(state.total.value).toBe(0)
-  expect(api.getContacts).toHaveBeenCalledTimes(2)
-  oldContacts.resolve(page(contacts, 8))
-  oldOrders.resolve(page([order], 12))
-  await flushPromises()
-  expect(state.total.value).toBe(0)
-  expect(state.loading.value).toBe(false)
-})
-
-test.each([
-  { permissions: [], contactsCalls: 0, ordersCalls: 0, total: 0 },
-  {
-    permissions: ['contacts.view'],
-    contactsCalls: 1,
-    ordersCalls: 0,
-    total: 8,
-  },
-  { permissions: ['orders.view'], contactsCalls: 0, ordersCalls: 1, total: 12 },
-])(
-  'only queries permitted resources for $permissions',
-  async ({ permissions, contactsCalls, ordersCalls, total }) => {
-    authorize(permissions)
-    const { state } = start()
-    await flushPromises()
-    expect(api.getContacts).toHaveBeenCalledTimes(contactsCalls)
-    expect(api.getOrders).toHaveBeenCalledTimes(ordersCalls)
-    expect(state.canView.value).toBe(total > 0)
-    expect(state.canViewContacts.value).toBe(contactsCalls > 0)
-    expect(state.canViewOrders.value).toBe(ordersCalls > 0)
-    expect(state.total.value).toBe(total)
-  },
-)
-
-test('does not poll or manually refresh while signed out', async () => {
-  const { state } = start()
-  await state.refresh()
+  expect(api.getNotificationCounts).toHaveBeenCalledTimes(1)
+  expect(state.total.value).toBe(20)
+  api.getNotificationCounts.mockResolvedValue({ contacts: 9, orders: 12 })
   await vi.advanceTimersByTimeAsync(60_000)
+  expect(api.getNotificationCounts).toHaveBeenCalledTimes(3)
+  expect(state.total.value).toBe(21)
   expect(api.getContacts).not.toHaveBeenCalled()
   expect(api.getOrders).not.toHaveBeenCalled()
-  expect(state.total.value).toBe(0)
+  scope.stop()
+  await vi.advanceTimersByTimeAsync(60_000)
+  expect(api.getNotificationCounts).toHaveBeenCalledTimes(3)
 })
 
-test('polls once per interval and skips overlapping manual and timer refreshes', async () => {
+test('loads and polls only the selected list, and stops list reads on leaving', async () => {
   authorize()
-  const pending = deferred<PaginatedResponse<Contact>>()
-  api.getContacts.mockReturnValueOnce(pending.promise)
-  const { state, scope } = start()
-  await state.refresh()
-  await vi.advanceTimersByTimeAsync(60_000)
+  const { state } = start()
+  await state.setActiveSection('orders')
+  expect(api.getOrders).toHaveBeenCalledWith(
+    { status: 'new' },
+    { perPage: 5 },
+    expect.any(AbortSignal),
+  )
+  expect(state.orders.value).toEqual([order])
+  expect(api.getContacts).not.toHaveBeenCalled()
+  await state.setActiveSection('contacts')
   expect(api.getContacts).toHaveBeenCalledTimes(1)
-  expect(api.getOrders).toHaveBeenCalledTimes(1)
-  expect(state.loading.value).toBe(true)
-  pending.resolve(page(contacts, 8))
-  await flushPromises()
-  api.getContacts.mockResolvedValue(page([], 0))
-  api.getOrders.mockResolvedValue(page([], 0))
+  expect(state.contacts.value).toEqual(contacts)
+  expect(state.orders.value).toEqual([])
   await vi.advanceTimersByTimeAsync(30_000)
   expect(api.getContacts).toHaveBeenCalledTimes(2)
-  expect(api.getOrders).toHaveBeenCalledTimes(2)
-  expect(state.total.value).toBe(0)
+  expect(api.getOrders).toHaveBeenCalledTimes(1)
+  await state.setActiveSection(undefined)
   expect(state.contacts.value).toEqual([])
-  expect(state.orders.value).toEqual([])
-  scope.stop()
-  await state.refresh()
-  await vi.advanceTimersByTimeAsync(60_000)
+  await vi.advanceTimersByTimeAsync(30_000)
+  expect(api.getNotificationCounts).toHaveBeenCalledTimes(3)
   expect(api.getContacts).toHaveBeenCalledTimes(2)
-  expect(api.getOrders).toHaveBeenCalledTimes(2)
+  expect(api.getOrders).toHaveBeenCalledTimes(1)
 })
 
-test.each(['contacts', 'orders'])(
-  'clears failed %s results while preserving successful results and allows retry',
-  async (failed) => {
-    authorize()
-    const { state } = start()
-    await flushPromises()
-    const failedRequest =
-      failed === 'contacts' ? api.getContacts : api.getOrders
-    failedRequest.mockRejectedValueOnce(new Error('Недоступно'))
-    await state.refresh()
-    expect(state.contactsTotal.value).toBe(failed === 'contacts' ? 0 : 8)
-    expect(state.ordersTotal.value).toBe(failed === 'orders' ? 0 : 12)
-    expect(state.contacts.value).toEqual(failed === 'contacts' ? [] : contacts)
-    expect(state.orders.value).toEqual(failed === 'orders' ? [] : [order])
-    expect(state.error.value).not.toBe('')
-    expect(state.loading.value).toBe(false)
-    await state.refresh()
-    expect(state.error.value).toBe('')
-    expect(state.total.value).toBe(20)
-  },
-)
-
-test('reports both failures and clears the combined counter', async () => {
+test('updates counters immediately after a status save and ignores the earlier response', async () => {
   authorize()
-  api.getContacts.mockRejectedValueOnce(null)
+  const pending = deferred<{ contacts: number; orders: number }>()
+  api.getNotificationCounts.mockReturnValueOnce(pending.promise)
+  const { state } = start()
+  api.getNotificationCounts.mockResolvedValueOnce({ contacts: 7, orders: 12 })
+  notifyAdminNotificationsChanged()
+  await flushPromises()
+  expect(state.total.value).toBe(19)
+  pending.resolve({ contacts: 8, orders: 12 })
+  await flushPromises()
+  expect(state.total.value).toBe(19)
+  expect(api.getContacts).not.toHaveBeenCalled()
+  expect(api.getOrders).not.toHaveBeenCalled()
+})
+
+test('refreshes the active list after a save and returns to a valid page if it shrinks', async () => {
+  authorize()
+  const { state } = start()
+  await state.setActiveSection('contacts')
+  await state.setPage('contacts', 2)
+  expect(api.getContacts).toHaveBeenLastCalledWith(
+    { status: 'new' },
+    { page: 2, perPage: 5 },
+    expect.any(AbortSignal),
+  )
+  api.getContacts.mockResolvedValue({
+    data: contacts,
+    meta: { current_page: 1, last_page: 1, per_page: 5, total: 3 },
+  })
+  api.getNotificationCounts.mockResolvedValue({ contacts: 3, orders: 12 })
+  notifyAdminNotificationsChanged()
+  await flushPromises()
+  expect(api.getContacts).toHaveBeenLastCalledWith(
+    { status: 'new' },
+    { perPage: 5 },
+    expect.any(AbortSignal),
+  )
+  expect(state.meta.value.current_page).toBe(1)
+  expect(state.total.value).toBe(15)
+  expect(api.getOrders).not.toHaveBeenCalled()
+})
+
+test('drops a delayed list response after switching or leaving', async () => {
+  authorize()
+  const { state } = start()
+  const pending = deferred<PaginatedResponse<Order>>()
+  api.getOrders.mockReturnValueOnce(pending.promise)
+  const first = state.setActiveSection('orders')
+  await state.setActiveSection('contacts')
+  pending.resolve(page([order], 12))
+  await first
+  expect(state.orders.value).toEqual([])
+  expect(state.contacts.value).toEqual(contacts)
+
+  const leaving = deferred<PaginatedResponse<Contact>>()
+  api.getContacts.mockReturnValueOnce(leaving.promise)
+  const last = state.refresh()
+  await state.setActiveSection(undefined)
+  leaving.resolve(page(contacts, 8))
+  await last
+  expect(state.contacts.value).toEqual([])
+  expect(state.loading.value).toBe(false)
+})
+
+test('enforces separate list permissions and skips the summary without permissions', async () => {
+  authorize(['contacts.view'])
+  api.getNotificationCounts.mockResolvedValue({ contacts: 8 })
+  const { state } = start()
+  await state.setActiveSection('orders')
+  await state.setActiveSection('contacts')
+  expect(state.total.value).toBe(8)
+  expect(api.getOrders).not.toHaveBeenCalled()
+  expect(api.getContacts).toHaveBeenCalledTimes(1)
+  useAuthStore().user!.permissions = []
+  await vi.advanceTimersByTimeAsync(30_000)
+  expect(state.total.value).toBe(0)
+  expect(state.contacts.value).toEqual([])
+  expect(api.getNotificationCounts).toHaveBeenCalledTimes(1)
+  expect(api.getContacts).toHaveBeenCalledTimes(1)
+})
+
+test('does not overlap slow requests with periodic refreshes', async () => {
+  authorize()
+  const counts = deferred<{ contacts: number }>()
+  const rows = deferred<PaginatedResponse<Contact>>()
+  api.getNotificationCounts.mockReturnValueOnce(counts.promise)
+  api.getContacts.mockReturnValueOnce(rows.promise)
+  const { state } = start()
+  const selected = state.setActiveSection('contacts')
+  await vi.advanceTimersByTimeAsync(60_000)
+  expect(api.getNotificationCounts).toHaveBeenCalledTimes(1)
+  expect(api.getContacts).toHaveBeenCalledTimes(1)
+  expect(state.loading.value).toBe(true)
+  counts.resolve({ contacts: 8 })
+  rows.resolve(page(contacts, 8))
+  await selected
+  expect(state.loading.value).toBe(false)
+})
+
+test('a list error preserves the summary and manual retry updates both', async () => {
+  authorize()
+  const { state } = start()
   api.getOrders.mockRejectedValueOnce(new Error('Недоступно'))
+  await state.setActiveSection('orders')
+  expect(state.error.value).toBe('Не удалось загрузить заказы.')
+  expect(state.orders.value).toEqual([])
+  expect(state.total.value).toBe(20)
+  api.getNotificationCounts.mockResolvedValueOnce({ contacts: 7, orders: 12 })
+  await state.refresh()
+  expect(state.error.value).toBe('')
+  expect(state.orders.value).toEqual([order])
+  expect(state.total.value).toBe(19)
+  expect(api.getNotificationCounts).toHaveBeenCalledTimes(2)
+})
+
+test('retains existing counts after a temporary failure and clears them after a permission rejection', async () => {
+  authorize()
   const { state } = start()
   await flushPromises()
+  api.getNotificationCounts.mockRejectedValueOnce(new Error('Недоступно'))
+  await vi.advanceTimersByTimeAsync(30_000)
+  expect(state.total.value).toBe(20)
+  api.getNotificationCounts.mockRejectedValueOnce(
+    new ApiError('Forbidden', 403, 'forbidden'),
+  )
+  await vi.advanceTimersByTimeAsync(30_000)
   expect(state.total.value).toBe(0)
-  expect(state.error.value).toContain('обращения')
-  expect(state.error.value).toContain('заказы')
-  expect(state.loading.value).toBe(false)
 })
 
 test.each([
@@ -267,15 +278,16 @@ test.each([
   'permission revocation',
   'other permission change',
   'unmount',
-])('ignores late results after %s', async (change) => {
+])('ignores late counts and list results after %s', async (change) => {
   authorize()
-  const pendingContacts = deferred<PaginatedResponse<Contact>>()
-  const pendingOrders = deferred<PaginatedResponse<Order>>()
-  api.getContacts.mockReturnValueOnce(pendingContacts.promise)
-  api.getOrders.mockReturnValueOnce(pendingOrders.promise)
+  const counts = deferred<{ contacts: number }>()
+  const rows = deferred<PaginatedResponse<Contact>>()
+  api.getNotificationCounts.mockReturnValueOnce(counts.promise)
+  api.getContacts.mockReturnValueOnce(rows.promise)
   const { state, scope } = start()
+  const selected = state.setActiveSection('contacts')
+  api.getNotificationCounts.mockResolvedValue({})
   api.getContacts.mockResolvedValue(page([], 0))
-  api.getOrders.mockResolvedValue(page([], 0))
   if (change === 'logout') useAuthStore().user = null
   if (change === 'different user') authorize(undefined, 2)
   if (change === 'same user relogin') {
@@ -286,31 +298,13 @@ test.each([
   if (change === 'other permission change')
     useAuthStore().user!.permissions.push('products.view')
   if (change === 'unmount') scope.stop()
-  await flushPromises()
-  pendingContacts.resolve(page(contacts, 8))
-  pendingOrders.resolve(page([order], 12))
+  expect(state.contacts.value).toEqual([])
+  expect(state.total.value).toBe(0)
+  counts.resolve({ contacts: 8 })
+  rows.resolve(page(contacts, 8))
+  await selected
   await flushPromises()
   expect(state.contacts.value).toEqual([])
-  expect(state.orders.value).toEqual([])
   expect(state.total.value).toBe(0)
   expect(state.loading.value).toBe(false)
-})
-
-test('immediately clears cached data on permission loss and restarts only remaining permitted requests', async () => {
-  authorize()
-  const { state } = start()
-  await flushPromises()
-  const pending = deferred<PaginatedResponse<Order>>()
-  api.getOrders.mockReturnValueOnce(pending.promise)
-  useAuthStore().user!.permissions = ['orders.view']
-  expect(state.contacts.value).toEqual([])
-  expect(state.orders.value).toEqual([])
-  expect(state.total.value).toBe(0)
-  pending.resolve(page([order], 3))
-  await flushPromises()
-  expect(state.contactsTotal.value).toBe(0)
-  expect(state.ordersTotal.value).toBe(3)
-  await vi.advanceTimersByTimeAsync(30_000)
-  expect(api.getContacts).toHaveBeenCalledTimes(1)
-  expect(api.getOrders).toHaveBeenCalledTimes(3)
 })

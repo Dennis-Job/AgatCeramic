@@ -2,7 +2,7 @@
     "openapi": "3.1.1",
     "info": {
         "title": "AgatCeramic API",
-        "version": "v30.4",
+        "version": "v30.5",
         "description": "Р С™Р С•Р Р…РЎвЂљРЎР‚Р В°Р С”РЎвЂљ Р С—РЎС“Р В±Р В»Р С‘РЎвЂЎР Р…Р С•Р С–Р С• Р С‘ Р В°Р Т‘Р СР С‘Р Р…Р С‘РЎРѓРЎвЂљРЎР‚Р В°РЎвЂљР С‘Р Р†Р Р…Р С•Р С–Р С• API AgatCeramic. Р вЂ™ РЎРѓР С—Р ВµРЎвЂ Р С‘РЎвЂћР С‘Р С”Р В°РЎвЂ Р С‘РЎР‹ Р Р†Р С”Р В»РЎР‹РЎвЂЎР В°РЎР‹РЎвЂљРЎРѓРЎРЏ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎР‚Р ВµР В°Р В»Р С‘Р В·Р С•Р Р†Р В°Р Р…Р Р…РЎвЂ№Р Вµ Р СР В°РЎР‚РЎв‚¬РЎР‚РЎС“РЎвЂљРЎвЂ№."
     },
     "servers": [
@@ -3580,6 +3580,25 @@
         },
         "/admin/contact-workflow": {
             "get": {"operationId": "listContactWorkflow", "summary": "List contact statuses with allowed workflow transitions", "security": [{"sanctumSession": []}], "responses": {"200": {"description": "Contact workflow status catalogue", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ContactWorkflowStatusCollection"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}}}
+        },
+        "/admin/notification-counts": {
+            "get": {
+                "operationId": "getNotificationCounts",
+                "summary": "Get the Admin notification counts for new orders and contacts",
+                "description": "Counts only records with the current new status and ignores list filters. The orders count requires orders.view and the contacts count requires contacts.view. The response includes each authorized count, including zero, and omits unauthorized counts. Returns aggregates only.",
+                "security": [{"sanctumSession": []}],
+                "responses": {
+                    "200": {
+                        "description": "Current notification counts for the authorized sections",
+                        "headers": {
+                            "Cache-Control": {"description": "Includes the private and no-store directives.", "schema": {"type": "string"}}
+                        },
+                        "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NotificationCountsResponse"}, "example": {"data": {"orders": 5, "contacts": 0}}}}
+                    },
+                    "401": {"$ref": "#/components/responses/Unauthenticated"},
+                    "403": {"$ref": "#/components/responses/Forbidden"}
+                }
+            }
         },
         "/admin/contact-request-counts": {
             "get": {"operationId": "getContactRequestCounts", "summary": "Count all contacts in active statuses, independently of list filters", "security": [{"sanctumSession": []}], "responses": {"200": {"description": "Global contact counts; requires contacts.view", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ContactRequestCountsResponse"}}}}, "401": {"$ref": "#/components/responses/Unauthenticated"}, "403": {"$ref": "#/components/responses/Forbidden"}}}
@@ -10770,6 +10789,22 @@
                     "count": {"type": "integer", "minimum": 0},
                     "previous_count": {"type": "integer", "minimum": 0},
                     "change_percent": {"type": ["number", "null"], "description": "(count - previous_count) / previous_count * 100 rounded to one decimal. Null when previous_count is zero and count is positive; zero when both counts are zero."}
+                },
+                "additionalProperties": false
+            },
+            "NotificationCountsResponse": {
+                "type": "object",
+                "required": ["data"],
+                "properties": {
+                    "data": {
+                        "type": "object",
+                        "minProperties": 1,
+                        "properties": {
+                            "orders": {"type": "integer", "minimum": 0, "description": "Present with orders.view."},
+                            "contacts": {"type": "integer", "minimum": 0, "description": "Present with contacts.view."}
+                        },
+                        "additionalProperties": false
+                    }
                 },
                 "additionalProperties": false
             },

@@ -20,6 +20,41 @@
 
 ## Декабрь 2026
 
+### TASK-A105 — Сокращение фоновых запросов уведомлений
+
+- **Дата завершения.** 2026-12-07
+- **Результат.** Шапка Admin получает счётчики одним запросом каждые 30 секунд.
+  На странице `/notifications` загружается и обновляется список выбранного
+  раздела. Успешная смена статуса сразу обновляет счётчики и открытый список.
+  API проверяет `orders.view` и `contacts.view` отдельно.
+- **Замер.** Вне страницы уведомлений при обоих правах число фоновых запросов
+  сократилось с четырёх до двух в минуту на вкладку. В тесте Laravel с пятью
+  новыми заказами по две позиции и пятью новыми обращениями всех типов размер
+  несжатых JSON-ответов за цикл сократился с 7 015 до 34 байт, число SQL-запросов
+  к таблицам заказов, обращений и позиций — с пяти до двух.
+- **Проверки.** Backend: 1 025 тестов SQLite и 11 условных пропусков, 12 целевых
+  тестов на PostgreSQL 17.9, PHPStan, Pint, архитектурная проверка и OpenAPI v30.5
+  с проверкой обратной совместимости. Admin: 361 unit-тест, 13 целевых сценариев
+  Chromium, сборка, ESLint, Prettier и независимый UI Design Guard на пяти ширинах.
+- **Полный Chromium-прогон.** Прошли 786 из 791 сценария. Четыре сравнения
+  скриншотов дали идентичные предыдущему прогону фактические PNG. Сценарий
+  подсказки действий товара повторил прежний сбой.
+- **Выпуск.** Сначала обновить API, затем Admin. Миграций БД нет.
+- **Материалы.** [Контракт API](../docs/API.md#уведомления-admin),
+  [выпуск и откат](../docs/OPENAPI_MIGRATION_PLAN.md#v305--счётчики-уведомлений-admin),
+  [тест API и сравнение ответов](../backend/tests/Feature/Api/NotificationCountsTest.php),
+  [браузерные проверки](../frontend/admin/e2e/notificationCounters.spec.ts).
+- **Файлы.** Backend: `NotificationCountsController.php`, `OrderQuery.php`,
+  `ContactRequestQuery.php`, `routes/api/v1/admin.php`, `NotificationCountsTest.php`.
+  Admin: `useAdminNotifications.ts`, `notificationCounts.ts`,
+  `NotificationsWorkspace.vue`, `contacts.ts`, `orders.ts`.
+  Проверки Admin: `adminNotifications.test.ts`, `headerNotifications.test.ts`,
+  `notificationCounters.spec.ts`, `contactNotifications.spec.ts`, `adminBaselineApi.ts`,
+  `accessSalesContacts.spec.ts`, `contactsRedesign.spec.ts`, `navigation.spec.ts`,
+  `orders.spec.ts`, `pageErrors.spec.ts`.
+  Документация: `API.md`, `openapi.json`, `OPENAPI_MIGRATION_PLAN.md`,
+  `CURRENT_STATE.md`, `UI_KIT.md`, `ADMIN_2026-12-03_AUDIT.md`, `TODO.md`, `DONE.md`.
+
 ### TASK-A104 — Пакетное изменение порядка фотографий товара
 
 - **Дата завершения.** 2026-12-07

@@ -18,6 +18,7 @@ import type {
 export async function getContacts(
   filters: ContactFilters,
   page: PageRequest = {},
+  signal?: AbortSignal,
 ): Promise<PaginatedResponse<Contact>> {
   const query = new URLSearchParams()
   Object.entries(filters).forEach(([key, value]) => {
@@ -25,6 +26,7 @@ export async function getContacts(
   })
   withPage(query, { perPage: 25, ...page })
   const response = await apiFetch(`/admin/contact-requests?${query}`, {
+    signal,
     errorMessage: 'Не удалось загрузить обращения.',
   })
   return response.json() as Promise<PaginatedResponse<Contact>>

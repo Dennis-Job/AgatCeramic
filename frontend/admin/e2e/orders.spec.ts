@@ -75,6 +75,10 @@ async function mockOrdersApi(
   )
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname.replace('/api/v1', '')
+    if (path === '/admin/notification-counts')
+      return route.fulfill({
+        json: { data: { orders: record.status === 'new' ? 1 : 0 } },
+      })
     if (path === '/admin/order-assignees')
       return state.failCandidates
         ? route.fulfill({

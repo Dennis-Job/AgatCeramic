@@ -80,6 +80,15 @@ async function mockContacts(page: Page, manage = true) {
   await page.route('**/api/v1/admin/contact-assignees', (route) =>
     route.fulfill({ json: { data: [{ id: 1, name: 'Сотрудник' }] } }),
   )
+  await page.route('**/api/v1/admin/notification-counts', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          contacts: records.filter((record) => record.status === 'new').length,
+        },
+      },
+    }),
+  )
   await page.route('**/api/v1/admin/contact-request-counts', (route) => {
     state.countRequests++
     if (state.failCounts)

@@ -70,6 +70,15 @@ async function mockNavigation(page: Page, permissions = allPermissions) {
     const url = new URL(route.request().url())
     const path = url.pathname.replace('/api/v1', '')
     if (route.request().method() !== 'GET') mutations.push(path)
+    if (path === '/admin/notification-counts')
+      return route.fulfill({
+        json: {
+          data: {
+            ...(permissions.includes('orders.view') ? { orders: 0 } : {}),
+            ...(permissions.includes('contacts.view') ? { contacts: 0 } : {}),
+          },
+        },
+      })
     if (
       path === '/admin/orders' ||
       (path === '/admin/contact-requests' &&

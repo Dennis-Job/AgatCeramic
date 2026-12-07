@@ -87,6 +87,17 @@ async function mockApi(page: Page, permissions = ['contacts.view']) {
           },
         },
       })
+    if (path === '/admin/notification-counts')
+      return route.fulfill({
+        json: {
+          data: {
+            ...(permissions.includes('contacts.view')
+              ? { contacts: state.empty ? 0 : 8 }
+              : {}),
+            ...(permissions.includes('orders.view') ? { orders: 1 } : {}),
+          },
+        },
+      })
     if (path === '/admin/contact-requests') {
       const isNotification = url.searchParams.get('per_page') === '5'
       const currentPage = Number(url.searchParams.get('page') || 1)
@@ -265,6 +276,11 @@ test('notification error supports retry and a processed queue becomes empty', as
   state.empty = true
   await panel.getByRole('button', { name: 'Повторить' }).click()
   await expect(panel.getByRole('status')).toContainText('Новых уведомлений нет')
+  await expect(
+    page
+      .getByRole('link', { name: 'Уведомления', exact: true })
+      .locator('.admin-notification-count'),
+  ).toHaveCount(0)
   await expect(panel).toBeFocused()
   await page.screenshot({
     path: testInfo.outputPath('notifications-empty.png'),

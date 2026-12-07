@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import AdminWorkspace from '../../../components/shared/AdminWorkspace.vue'
 import PageHeader from '../../../components/shared/PageHeader.vue'
@@ -44,12 +44,6 @@ const section = computed(
     sections.value[0],
 )
 const isOrders = computed(() => section.value?.value === 'orders')
-const error = computed(() =>
-  isOrders.value ? state.ordersError : state.contactsError,
-)
-const meta = computed(() =>
-  isOrders.value ? state.ordersMeta : state.contactsMeta,
-)
 const hasItems = computed(() =>
   isOrders.value ? !!state.orders.length : !!state.contacts.length,
 )
@@ -65,7 +59,12 @@ function retry() {
   panel.value?.focus({ preventScroll: true })
   void state.refresh()
 }
-onMounted(() => void state.refresh())
+watch(
+  () => (route.name === 'notifications' ? section.value?.value : undefined),
+  (value) => void state.setActiveSection(value),
+  { immediate: true },
+)
+onScopeDispose(() => void state.setActiveSection(undefined))
 </script>
 
 <template>
@@ -120,8 +119,8 @@ onMounted(() => void state.refresh())
             v-if="state.loading && !hasItems"
             label="Загрузка уведомлений…"
           />
-          <div v-if="error" class="space-y-3">
-            <UiAlert>{{ error }}</UiAlert>
+          <div v-if="state.error" class="space-y-3">
+            <UiAlert>{{ state.error }}</UiAlert>
             <UiButton
               variant="secondary"
               :disabled="state.loading"
@@ -130,7 +129,7 @@ onMounted(() => void state.refresh())
             >
           </div>
           <UiEmptyState
-            v-if="!state.loading && !error && !hasItems"
+            v-if="!state.loading && !state.error && !hasItems"
             label="Новых уведомлений нет"
           />
           <ul
@@ -179,8 +178,8 @@ onMounted(() => void state.refresh())
             </template>
           </ul>
           <UiPagination
-            v-if="!error"
-            :meta="meta"
+            v-if="!state.error"
+            :meta="state.meta"
             :loading="state.loading"
             @change="state.setPage(section.value, $event)"
           />

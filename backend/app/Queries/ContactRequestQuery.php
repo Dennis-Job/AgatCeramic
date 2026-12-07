@@ -9,6 +9,11 @@ use Illuminate\Support\Collection;
 
 class ContactRequestQuery
 {
+    public function countNew(): int
+    {
+        return ContactRequest::query()->where('status', 'new')->count();
+    }
+
     /** @return array{new: int, processing: int, awaiting_client: int} */
     public function statusCounts(): array
     {
