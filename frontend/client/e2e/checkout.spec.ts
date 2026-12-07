@@ -338,11 +338,22 @@ test('drawer opens the real cart page, then checkout creates a server order', as
   ).toHaveAttribute('href', '/catalog')
 })
 
-test('an ambiguous order response keeps the form and reuses its idempotency key', async ({
+test('checkout of a newly created cart reuses its token and key after an ambiguous response', async ({
   page,
   request,
 }) => {
-  const token = await prepare(request, page)
+  await request.get(mock + '/__scenario?name=default')
+  await request.get(mock + '/__cart/reset')
+  await page.goto('/products/product-1')
+  await page.getByRole('button', { name: 'В корзину', exact: true }).click()
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Товар добавлен в корзину.' }),
+  ).toBeVisible()
+  const token = await page.evaluate(
+    (key) => localStorage.getItem(key),
+    tokenKey,
+  )
+  expect(token).toMatch(/^[a-f0-9]{64}$/)
   await page.route(
     '**/api/v1/orders',
     async (route) => {
@@ -360,6 +371,9 @@ test('an ambiguous order response keeps the form and reuses its idempotency key'
   const first = await orderWrites(request)
   expect(first).toHaveLength(1)
   expect(first[0]).toMatchObject({ token, payload: details })
+  expect(
+    await page.evaluate((key) => localStorage.getItem(key), tokenKey),
+  ).toBe(token)
   await expect(submit).toBeEnabled()
   await submit.click()
   await expect(
@@ -368,6 +382,23 @@ test('an ambiguous order response keeps the form and reuses its idempotency key'
   const replayed = await orderWrites(request)
   expect(replayed).toHaveLength(2)
   expect(replayed[1]).toEqual(first[0])
+  const { requests } = await (await request.get(mock + '/__cart/stats')).json()
+  expect(
+    requests
+      .filter((entry) => entry.method === 'POST')
+      .map((entry) => [entry.pathname, entry.token]),
+  ).toEqual([
+    ['/api/v1/cart', null],
+    ['/api/v1/cart/items', token],
+    ['/api/v1/orders', token],
+    ['/api/v1/orders', token],
+  ])
+  expect(requests).not.toContainEqual(
+    expect.objectContaining({ method: 'GET', token: null }),
+  )
+  expect(
+    await page.evaluate((key) => localStorage.getItem(key), tokenKey),
+  ).toBeNull()
 })
 
 test('pending checkout keeps the buyer on the page until the order number is available', async ({
@@ -493,7 +524,7 @@ test('empty cart and direct checkout show a path back without an order action', 
   request,
 }) => {
   await request.get(mock + '/__scenario?name=default')
-  await request.get(mock + '/__cart/reset')
+  await request.get(mock + '/__cart/reset?mode=strict')
   await page.goto('/cart')
   await expect(
     page.getByRole('heading', { name: 'Корзина пуста' }),
@@ -511,5 +542,6 @@ test('empty cart and direct checkout show a path back without an order action', 
   await expect(
     page.getByRole('button', { name: /Подтвердить заказ/ }),
   ).toHaveCount(0)
-  expect(await orderWrites(request)).toEqual([])
+  const { requests } = await (await request.get(mock + '/__cart/stats')).json()
+  expect(requests).toEqual([])
 })

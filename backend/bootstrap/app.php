@@ -12,6 +12,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -76,5 +77,13 @@ return Application::configure(basePath: dirname(__DIR__))
             return $isApiV1Request($request)
                 ? ApiErrorResponse::make('internal_server_error', 'Произошла непредвиденная ошибка.', 500)
                 : null;
+        });
+
+        $exceptions->respond(static function (Response $response, Throwable $exception, Request $request): Response {
+            if ($request->is('api/v1/cart')) {
+                $response->headers->set('Cache-Control', 'private, no-store');
+            }
+
+            return $response;
         });
     })->create();

@@ -152,7 +152,10 @@ test('catalog uses the approved cards in SSR, at five widths and with actual pur
   ).json()
   expect(
     stats.requests
-      .filter((entry: { method: string }) => entry.method === 'POST')
+      .filter(
+        (entry: { method: string; pathname: string }) =>
+          entry.method === 'POST' && entry.pathname === '/api/v1/cart/items',
+      )
       .map((entry: { payload: unknown }) => entry.payload),
   ).toEqual([{ product_id: 1, quantity: 1 }])
   const violations = (await new AxeBuilder({ page }).analyze()).violations

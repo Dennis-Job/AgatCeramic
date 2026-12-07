@@ -228,18 +228,33 @@ test('product, related and recommended actions add their own IDs to the shared s
   const stats = await (
     await request.get('http://127.0.0.1:8015/__cart/stats')
   ).json()
-  expect(
-    stats.requests
-      .filter((entry: { method: string }) => entry.method === 'POST')
-      .map(
-        (entry: { payload: { product_id: number; quantity: number } }) =>
-          entry.payload,
-      ),
-  ).toEqual([
-    { product_id: 1, quantity: 2 },
-    { product_id: 3, quantity: 1 },
-    { product_id: 4, quantity: 1 },
+  const writes = stats.requests.filter(
+    (entry: { method: string }) => entry.method === 'POST',
+  )
+  expect(writes).toMatchObject([
+    { method: 'POST', pathname: '/api/v1/cart', token: null, payload: null },
+    {
+      method: 'POST',
+      pathname: '/api/v1/cart/items',
+      token: expect.stringMatching(/^[a-f0-9]{64}$/),
+      payload: { product_id: 1, quantity: 2 },
+    },
+    {
+      method: 'POST',
+      pathname: '/api/v1/cart/items',
+      token: writes[1]?.token,
+      payload: { product_id: 3, quantity: 1 },
+    },
+    {
+      method: 'POST',
+      pathname: '/api/v1/cart/items',
+      token: writes[1]?.token,
+      payload: { product_id: 4, quantity: 1 },
+    },
   ])
+  expect(stats.requests).not.toContainEqual(
+    expect.objectContaining({ method: 'GET', token: null }),
+  )
 })
 
 test('product data and one canonical URL are rendered by SSR', async ({

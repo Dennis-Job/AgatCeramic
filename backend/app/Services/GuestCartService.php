@@ -12,21 +12,17 @@ class GuestCartService
         private readonly GuestCartLifetime $lifetime,
     ) {}
 
-    public function resolve(?string $token): ResolvedGuestCart
+    public function resolve(string $token): ResolvedGuestCart
     {
-        if ($token !== null) {
-            $cart = Cart::query()
-                ->where('token_hash', $this->tokenHasher->hash($token))
-                ->where('expires_at', '>', now())
-                ->firstOrFail();
+        $cart = Cart::query()
+            ->where('token_hash', $this->tokenHasher->hash($token))
+            ->where('expires_at', '>', now())
+            ->firstOrFail();
 
-            return new ResolvedGuestCart($cart, $token);
-        }
-
-        return $this->create();
+        return new ResolvedGuestCart($cart, $token);
     }
 
-    private function create(): ResolvedGuestCart
+    public function create(): ResolvedGuestCart
     {
         for ($attempt = 0; $attempt < 3; $attempt++) {
             $token = bin2hex(random_bytes(32));

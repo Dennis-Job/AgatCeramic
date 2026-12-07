@@ -9,6 +9,6 @@ trait CreatesGuestCarts
 {
     protected function createGuestCart(): ResolvedGuestCart
     {
-        return app(GuestCartService::class)->resolve(null);
+        return app(GuestCartService::class)->create();
     }
 }

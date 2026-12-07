@@ -81,15 +81,26 @@ function mapItem(item: CartItem, base: string): CartItem {
   }
 }
 
-export async function fetchCart(
+async function requestCart(
   base: string,
   token: string | null,
+  method: 'GET' | 'POST',
 ): Promise<CartData> {
-  const response = await request<{ data: CartData }>(base, 'cart', token)
+  const response = await request<{ data: CartData }>(base, 'cart', token, {
+    method,
+  })
   return {
     identifier: response.data.identifier,
     items: response.data.items.map((item) => mapItem(item, base)),
   }
+}
+
+export function fetchCart(base: string, token: string): Promise<CartData> {
+  return requestCart(base, token, 'GET')
+}
+
+export function createCart(base: string): Promise<CartData> {
+  return requestCart(base, null, 'POST')
 }
 
 export async function createCartItem(

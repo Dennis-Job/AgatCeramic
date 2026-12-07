@@ -17,25 +17,69 @@ class GuestCartTest extends TestCase
     use CreatesGuestCarts;
     use RefreshDatabase;
 
-    public function test_guest_can_create_a_cart_without_storing_its_bearer_token(): void
+    public function test_guest_can_explicitly_create_a_cart_without_storing_its_bearer_token(): void
     {
-        $response = $this->getJson('/api/v1/cart')
-            ->assertOk()
+        $this->freezeTime();
+        $this->app['env'] = 'local'; // Exercise the CSRF middleware normally bypassed in tests.
+        config(['sanctum.stateful' => ['localhost:3000']]);
+
+        $response = $this->withHeaders(['Origin' => 'http://localhost:3000', 'Referer' => 'http://localhost:3000/'])
+            ->postJson('/api/v1/cart')
+            ->assertCreated()
             ->assertHeaderContains('Cache-Control', 'no-store')
+            ->assertJsonPath('data.items', [])
             ->assertJsonStructure(['data' => ['identifier', 'created_at', 'updated_at']]);
 
         $identifier = $response->json('data.identifier');
         $hash = hash_hmac('sha256', $identifier, (string) config('cart.token_hmac_key'));
 
         $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $identifier);
+        $this->assertDatabaseCount('carts', 1);
         $this->assertDatabaseHas('carts', ['token_hash' => $hash]);
+        $this->assertTrue(Cart::query()->sole()->expires_at->isSameSecond(now()->addHours((int) config('cart.empty_ttl_hours'))));
         $this->assertNotSame($identifier, $hash);
         $this->assertFalse(Schema::hasColumn('carts', 'token'));
     }
 
+    public function test_legacy_get_still_creates_a_guest_cart_in_compatibility_mode(): void
+    {
+        config(['cart.legacy_get_creates' => true]);
+        $legacy = $this->getJson('/api/v1/cart')
+            ->assertOk()
+            ->assertHeaderContains('Cache-Control', 'no-store')
+            ->assertJsonStructure(['data' => ['identifier', 'items']]);
+
+        config(['cart.legacy_get_creates' => false]);
+        $token = $legacy->json('data.identifier');
+        $this->withHeader('X-Cart-Token', $token)
+            ->getJson('/api/v1/cart')
+            ->assertOk()
+            ->assertJsonPath('data.identifier', $token);
+
+        $this->assertDatabaseCount('carts', 1);
+    }
+
+    public function test_read_only_cart_get_and_head_without_a_token_never_create_a_cart(): void
+    {
+        config(['cart.legacy_get_creates' => false]);
+
+        $this->getJson('/api/v1/cart')
+            ->assertNotFound()
+            ->assertHeaderContains('Cache-Control', 'no-store')
+            ->assertJsonPath('error.code', 'not_found');
+        $this->getJson('/api/v1/cart?cart_token='.str_repeat('a', 64))->assertNotFound();
+        $this->json('HEAD', '/api/v1/cart')->assertNotFound();
+
+        config(['cart.legacy_get_creates' => true]);
+        $this->json('HEAD', '/api/v1/cart')->assertNotFound();
+        $this->assertDatabaseCount('carts', 0);
+    }
+
     public function test_guest_recovers_only_a_live_cart_owned_by_its_identifier(): void
     {
+        config(['cart.legacy_get_creates' => false]);
         $resolved = $this->createGuestCart();
+        $expiresAt = $resolved->cart->expires_at;
 
         $this->withHeader('X-Cart-Token', $resolved->token)
             ->getJson('/api/v1/cart')
@@ -44,15 +88,21 @@ class GuestCartTest extends TestCase
             ->assertJsonPath('data.identifier', $resolved->token);
 
         $this->assertSame(1, Cart::query()->count());
+        $this->assertEquals($expiresAt, $resolved->cart->refresh()->expires_at);
 
         $resolved->cart->update(['expires_at' => now()->subSecond()]);
         $this->withHeader('X-Cart-Token', $resolved->token)
             ->getJson('/api/v1/cart')
-            ->assertNotFound();
+            ->assertNotFound()
+            ->assertHeaderContains('Cache-Control', 'no-store');
+
+        $this->assertDatabaseCount('carts', 1);
     }
 
     public function test_unknown_or_malformed_cart_identifier_is_not_accepted(): void
     {
+        config(['cart.legacy_get_creates' => false]);
+
         $this->withHeader('X-Cart-Token', bin2hex(random_bytes(32)))
             ->getJson('/api/v1/cart')
             ->assertNotFound()
@@ -61,7 +111,12 @@ class GuestCartTest extends TestCase
         $this->withHeader('X-Cart-Token', 'not-a-cart-token')
             ->getJson('/api/v1/cart')
             ->assertUnprocessable()
+            ->assertHeaderContains('Cache-Control', 'no-store')
             ->assertJsonPath('error.code', 'validation_failed');
+
+        $this->withHeader('X-Cart-Token', '')
+            ->getJson('/api/v1/cart')
+            ->assertUnprocessable();
 
         $this->assertSame(0, Cart::query()->count());
     }

@@ -39,16 +39,18 @@ class PostgresGuestCartLifecycleTest extends TestCase
 
     public function test_cleanup_skips_a_cart_locked_by_an_active_write(): void
     {
-        $resolved = app(GuestCartService::class)->resolve(null);
+        $resolved = app(GuestCartService::class)->create();
         $cart = $resolved->cart;
         $product = Product::factory()->create(['stock_quantity' => 2, 'is_on_sale' => true]);
         $process = null;
 
-        $cart->update(['expires_at' => now()->addSecond()]);
+        // The worker has its own clock and sees the original expiry as already past.
+        $expiresAt = now()->subSecond()->startOfSecond();
+        $cart->update(['expires_at' => $expiresAt]);
+        $this->travelTo($expiresAt->copy()->subSecond());
         DB::beginTransaction();
         try {
             app(CartItemManagementService::class)->add($cart, $product->id, 1);
-            usleep(1_100_000);
             $process = $this->startCleanupWorker();
             $outcome = $this->finishWorker($process);
             $this->assertSame('ok', $outcome['status'], $outcome['message'] ?? 'Cleanup failed.');
@@ -63,6 +65,8 @@ class PostgresGuestCartLifecycleTest extends TestCase
             }
 
             throw $exception;
+        } finally {
+            $this->travelBack();
         }
 
         $this->assertDatabaseHas('carts', ['id' => $cart->id]);

@@ -2,13 +2,14 @@ import type { NuxtApp } from '#app'
 import {
   CartApiError,
   changeCartItem,
+  createCart,
   createCartItem,
   deleteCartItem,
   fetchCart,
 } from '../services/cart'
 import { cartTotal } from '../utils/totals'
 import { productUnitLabel } from '~/utils/productUnits'
-import type { CartItem, CartProduct } from '../types/cart'
+import type { CartData, CartItem, CartProduct } from '../types/cart'
 import {
   createGuestOrder,
   type OrderDetails,
@@ -61,29 +62,26 @@ export function useCart() {
     }
   }
 
-  async function readCart(savedOnly = false) {
-    restoreToken()
-    let cart
-    try {
-      cart = await fetchCart(publicBase, token.value)
-    } catch (failure) {
-      if (
-        !token.value ||
-        !(failure instanceof CartApiError) ||
-        failure.status !== 404
-      )
-        throw failure
-      // Only a confirmed failed read discards an expired token; never replay writes.
-      persistToken(null)
-      items.value = []
-      initialized.value = false
-      if (savedOnly) return
-      cart = await fetchCart(publicBase, null)
-    }
+  function applyCart(cart: CartData) {
     if (!validToken(cart.identifier)) throw new Error('Invalid cart response')
     persistToken(cart.identifier)
     items.value = cart.items
     initialized.value = true
+  }
+
+  async function readCart() {
+    restoreToken()
+    if (!token.value) return
+    try {
+      applyCart(await fetchCart(publicBase, token.value))
+    } catch (failure) {
+      if (!(failure instanceof CartApiError) || failure.status !== 404)
+        throw failure
+      // Discard the stale token after a confirmed read. Only adding an item can create a cart.
+      persistToken(null)
+      items.value = []
+      initialized.value = false
+    }
   }
 
   function reportFailure(failure: unknown, product?: CartProduct | null) {
@@ -107,7 +105,7 @@ export function useCart() {
     restoreToken()
     if (!token.value || pendingRestores.has(nuxtApp)) return
 
-    const restoration = readCart(true)
+    const restoration = readCart()
       .catch(() => {
         // Opening the cart or adding a product can retry the background read.
       })
@@ -158,6 +156,7 @@ export function useCart() {
     try {
       await pendingRestores.get(nuxtApp)
       if (!initialized.value) await readCart()
+      if (!token.value) applyCart(await createCart(publicBase))
       if (!token.value) throw new Error('Cart unavailable')
       const added = await createCartItem(
         publicBase,

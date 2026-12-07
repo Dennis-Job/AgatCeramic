@@ -8,7 +8,7 @@ test.beforeEach(async ({ request }) => {
   await request.get(mock + '/__cart/reset')
 })
 
-test('a new visitor has no cart until interaction and tokens stay out of SSR and URLs', async ({
+test('opening an empty drawer leaves cart requests and storage untouched', async ({
   page,
   request,
 }) => {
@@ -25,12 +25,10 @@ test('a new visitor has no cart until interaction and tokens stay out of SSR and
   await expect(dialog).toBeVisible()
   await expect(dialog.getByText('Корзина пока пуста')).toBeVisible()
   const stats = await (await request.get(mock + '/__cart/stats')).json()
-  expect(stats.requests).toHaveLength(1)
-  expect(stats.requests[0]).toMatchObject({
-    method: 'GET',
-    pathname: '/api/v1/cart',
-    token: null,
-  })
+  expect(stats.requests).toEqual([])
+  expect(
+    await page.evaluate((key) => localStorage.getItem(key), tokenKey),
+  ).toBeNull()
   expect(page.url()).not.toContain('c'.repeat(64))
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
@@ -141,36 +139,118 @@ test('the cart opens against the right edge with a scrolling list and pinned tot
   await expect(trigger).toBeFocused()
 })
 
-test('expired saved cart recovers without replaying a mutation and errors remain retryable', async ({
+for (const [mode, staleToken] of [
+  ['expired', 'c'.repeat(64)],
+  ['unknown', 'd'.repeat(64)],
+  ['malformed', 'invalid-token'],
+] as const) {
+  test(`opening an empty drawer discards the ${mode} token without creating a cart`, async ({
+    page,
+    request,
+  }) => {
+    await request.get(mock + '/__cart/reset?mode=' + mode)
+    await page.addInitScript(
+      ({ key, token }) => localStorage.setItem(key, token),
+      { key: tokenKey, token: staleToken },
+    )
+    await page.goto('/about')
+    await expect
+      .poll(() => page.evaluate((key) => localStorage.getItem(key), tokenKey))
+      .toBeNull()
+    await page.getByRole('button', { name: 'Корзина', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Корзина', exact: true })
+    await expect(dialog.getByText('Корзина пока пуста')).toBeVisible()
+    const stats = await (await request.get(mock + '/__cart/stats')).json()
+    expect(stats.requests.map((entry) => [entry.method, entry.token])).toEqual(
+      mode === 'malformed' ? [] : [['GET', staleToken]],
+    )
+  })
+}
+
+test('transient cart read failures retain the saved token and allow retry', async ({
   page,
   request,
 }) => {
-  await request.get(mock + '/__cart/reset?mode=expired')
+  await request.get(mock + '/__cart/reset?mode=error')
+  const { token } = await (
+    await request.post(mock + '/__cart/seed', { data: { items: [] } })
+  ).json()
   await page.addInitScript(
-    ({ key }) => localStorage.setItem(key, 'c'.repeat(64)),
-    { key: tokenKey },
+    ({ key, token }) => localStorage.setItem(key, token),
+    { key: tokenKey, token },
   )
   await page.goto('/about')
   await expect
-    .poll(() => page.evaluate((key) => localStorage.getItem(key), tokenKey))
-    .toBeNull()
-  const expired = await (await request.get(mock + '/__cart/stats')).json()
-  expect(expired.requests.map((entry) => [entry.method, entry.token])).toEqual([
-    ['GET', 'c'.repeat(64)],
-  ])
+    .poll(
+      async () =>
+        (await (await request.get(mock + '/__cart/stats')).json()).requests
+          .length,
+    )
+    .toBeGreaterThan(0)
   await page.getByRole('button', { name: 'Корзина', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Корзина', exact: true })
-  await expect(dialog.getByText('Корзина пока пуста')).toBeVisible()
-  const stats = await (await request.get(mock + '/__cart/stats')).json()
-  expect(stats.requests.map((entry) => entry.method)).toEqual(['GET', 'GET'])
-  await page.keyboard.press('Escape')
-  await request.get(mock + '/__cart/reset?mode=error')
-  await page.getByRole('button', { name: 'Корзина', exact: true }).click()
   await expect(dialog.getByRole('alert')).toContainText('Не удалось')
+  expect(
+    await page.evaluate((key) => localStorage.getItem(key), tokenKey),
+  ).toBe(token)
   await expect(dialog.getByRole('button', { name: 'Повторить' })).toBeEnabled()
   await request.get(mock + '/__cart/reset')
+  await request.post(mock + '/__cart/seed', { data: { items: [] } })
   await dialog.getByRole('button', { name: 'Повторить' }).click()
   await expect(dialog.getByText('Корзина пока пуста')).toBeVisible()
+  const stats = await (await request.get(mock + '/__cart/stats')).json()
+  expect(stats.requests.map((entry) => [entry.method, entry.token])).toEqual([
+    ['GET', token],
+  ])
+})
+
+test('a rejected first item leaves the newly created cart available for the next add', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/products/product-1')
+  const quantity = page.getByRole('spinbutton', {
+    name: 'Количество, м²',
+    exact: true,
+  })
+  const add = page.getByRole('button', { name: 'В корзину', exact: true })
+  await quantity.fill('11')
+  await quantity.press('Tab')
+  await add.click()
+  await expect(page.getByRole('alert')).toContainText('Товар недоступен')
+  const token = await page.evaluate(
+    (key) => localStorage.getItem(key),
+    tokenKey,
+  )
+  expect(token).toMatch(/^[a-f0-9]{64}$/)
+  const rejected = await (await request.get(mock + '/__cart/stats')).json()
+  expect(rejected.items).toEqual([])
+  expect(rejected.requests).toMatchObject([
+    { method: 'POST', pathname: '/api/v1/cart', token: null, payload: null },
+    {
+      method: 'POST',
+      pathname: '/api/v1/cart/items',
+      token,
+      payload: { product_id: 1, quantity: 11 },
+    },
+  ])
+  await quantity.fill('1')
+  await quantity.press('Tab')
+  await add.click()
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Товар добавлен в корзину.' }),
+  ).toBeVisible()
+  const added = await (await request.get(mock + '/__cart/stats')).json()
+  expect(added.items).toMatchObject([{ product_id: 1, quantity: 1 }])
+  expect(added.requests).toMatchObject([
+    ...rejected.requests,
+    {
+      method: 'POST',
+      pathname: '/api/v1/cart/items',
+      token,
+      payload: { product_id: 1, quantity: 1 },
+    },
+  ])
 })
 
 test('cart rejects fractional quantities, restores server values after rejection and never retries failed writes', async ({

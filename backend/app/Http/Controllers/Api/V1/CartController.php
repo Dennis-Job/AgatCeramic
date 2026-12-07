@@ -19,14 +19,34 @@ class CartController extends Controller
 
     public function show(ResolveCartRequest $request): JsonResponse
     {
-        $resolved = $this->guestCartService->resolve($request->cartToken());
+        $token = $request->cartToken();
+        if ($token === null) {
+            abort_unless($request->isMethod('GET') && config('cart.legacy_get_creates') === true, Response::HTTP_NOT_FOUND);
+
+            return $this->createdCart(Response::HTTP_OK);
+        }
+
+        $resolved = $this->guestCartService->resolve($token);
 
         return (new CartResource(
             $resolved->cart,
             $resolved->token,
             $this->managementService->items($resolved->cart),
         ))->response()
-            ->setStatusCode(Response::HTTP_OK)
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    public function store(): JsonResponse
+    {
+        return $this->createdCart(Response::HTTP_CREATED);
+    }
+
+    private function createdCart(int $status): JsonResponse
+    {
+        $resolved = $this->guestCartService->create();
+
+        return (new CartResource($resolved->cart, $resolved->token, []))->response()
+            ->setStatusCode($status)
             ->header('Cache-Control', 'private, no-store');
     }
 }

@@ -1,5 +1,7 @@
 // Synthetic cart API, confined to the test server; no development database access.
-const TOKEN = 'c'.repeat(64)
+import { randomBytes } from 'node:crypto'
+
+const SAVED_TOKEN = 'c'.repeat(64)
 const defaultProductDefinitions = new Map([
   [
     1,
@@ -29,11 +31,10 @@ const defaultProductDefinitions = new Map([
   ],
 ])
 let productDefinitions = new Map(defaultProductDefinitions)
-let items = []
+const carts = new Map()
 let requests = []
 let nextId = 1
 let mode = 'default'
-let order = null
 
 export function configureCartProducts(products) {
   for (const product of products)
@@ -53,7 +54,7 @@ async function body(req) {
   const chunks = []
   for await (const chunk of req) chunks.push(chunk)
   try {
-    return JSON.parse(Buffer.concat(chunks).toString() || '{}')
+    return JSON.parse(Buffer.concat(chunks).toString() || 'null')
   } catch {
     return {}
   }
@@ -77,15 +78,16 @@ function line(item) {
   }
 }
 
-function createOrder(req, res, token, payload) {
+function createOrder(req, res, cart, payload) {
   const key = req.headers['idempotency-key']
   if (req.method !== 'POST') return failure(res, 405, 'method_not_allowed')
-  if (token !== TOKEN) return failure(res, 404, 'not_found')
+  if (!cart) return failure(res, 404, 'not_found')
   if (typeof key !== 'string' || key.length < 16)
     return failure(res, 422, 'validation_failed', {
       idempotency_key: ['invalid'],
     })
   const fingerprint = JSON.stringify(payload)
+  const { items, order } = cart
   if (order) {
     if (order.key !== key) return failure(res, 404, 'not_found')
     if (order.fingerprint !== fingerprint) return failure(res, 409, 'conflict')
@@ -111,7 +113,7 @@ function createOrder(req, res, token, payload) {
     (sum, item) => sum + Math.round(Number(item.line_total) * 100),
     0,
   )
-  order = {
+  cart.order = {
     key,
     fingerprint,
     data: {
@@ -123,38 +125,50 @@ function createOrder(req, res, token, payload) {
       created_at: '2026-11-03T09:00:00+00:00',
     },
   }
-  items = []
+  cart.items = []
   res.setHeader('Idempotent-Replayed', 'false')
-  return json(res, 201, { data: order.data })
+  return json(res, 201, { data: cart.order.data })
+}
+
+function createCart(res, status) {
+  const token = randomBytes(32).toString('hex')
+  carts.set(token, { items: [], order: null })
+  json(res, status, { data: { identifier: token, items: [] } })
 }
 
 export async function handleCart(req, res, url) {
   if (url.pathname === '/__cart/reset') {
     productDefinitions = new Map(defaultProductDefinitions)
-    items = []
+    carts.clear()
     requests = []
     nextId = 1
     mode = url.searchParams.get('mode') || 'default'
-    order = null
-    json(res, 200, { token: TOKEN })
+    json(res, 200, { token: SAVED_TOKEN })
     return true
   }
   if (url.pathname === '/__cart/stats') {
-    json(res, 200, { requests, items })
+    json(res, 200, {
+      requests,
+      items: [...carts.values()].flatMap((cart) => cart.items),
+    })
     return true
   }
   if (url.pathname === '/__cart/seed') {
-    const payload = await body(req)
-    items = (payload.items || [{ product_id: 1, quantity: 2 }]).map((item) => ({
-      ...item,
-      id: nextId++,
-    }))
-    json(res, 200, { token: TOKEN })
+    const payload = (await body(req)) ?? {}
+    const items = (payload.items || [{ product_id: 1, quantity: 2 }]).map(
+      (item) => ({
+        ...item,
+        id: nextId++,
+      }),
+    )
+    carts.set(SAVED_TOKEN, { items, order: null })
+    json(res, 200, { token: SAVED_TOKEN })
     return true
   }
   const isOrder = url.pathname === '/api/v1/orders'
   if (!isOrder && !url.pathname.startsWith('/api/v1/cart')) return false
   const token = req.headers['x-cart-token']
+  const cart = carts.get(token)
   const payload = ['POST', 'PATCH'].includes(req.method)
     ? await body(req)
     : null
@@ -166,7 +180,7 @@ export async function handleCart(req, res, url) {
     ...(isOrder ? { key: req.headers['idempotency-key'] ?? null } : {}),
   })
   if (isOrder) {
-    createOrder(req, res, token, payload)
+    createOrder(req, res, cart, payload)
     return true
   }
   if (mode === 'error') {
@@ -175,21 +189,31 @@ export async function handleCart(req, res, url) {
   }
   if (mode === 'expired' && token) {
     mode = 'default'
+    carts.delete(token)
     failure(res, 404, 'not_found')
     return true
   }
   if (req.method === 'GET' && url.pathname === '/api/v1/cart') {
-    if (token && token !== TOKEN) {
+    if (!token && mode !== 'strict') {
+      createCart(res, 200)
+    } else if (!cart) {
       failure(res, 404, 'not_found')
-      return true
+    } else {
+      json(res, 200, {
+        data: { identifier: token, items: cart.items.map(line) },
+      })
     }
-    json(res, 200, { data: { identifier: TOKEN, items: items.map(line) } })
     return true
   }
-  if (token !== TOKEN) {
+  if (req.method === 'POST' && url.pathname === '/api/v1/cart') {
+    createCart(res, 201)
+    return true
+  }
+  if (!cart || cart.order) {
     failure(res, token ? 404 : 422, 'not_found')
     return true
   }
+  const { items } = cart
   if (req.method === 'POST' && url.pathname === '/api/v1/cart/items') {
     const product = productDefinitions.get(payload.product_id)
     const existing = items.find(
@@ -249,7 +273,7 @@ export async function handleCart(req, res, url) {
     return true
   }
   if (req.method === 'DELETE') {
-    items = items.filter((entry) => entry !== item)
+    cart.items = items.filter((entry) => entry !== item)
     res.writeHead(204)
     res.end()
     return true

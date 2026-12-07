@@ -244,9 +244,9 @@ the subsequent plain membership `SELECT` sees any group that committed while the
 ### carts
 
 Анонимная корзина. Содержит внутренний идентификатор, уникальный `token_hash` (HMAC-SHA-256 от
-256-битного bearer-токена), `expires_at`, nullable `checked_out_at` и timestamps. Исходный токен
-выдаётся только при первом `GET /cart`, хранится клиентом и передаётся исключительно в заголовке
-`X-Cart-Token`; в БД, URL и request body он не сохраняется. Поиск владельца использует unique index
+256-битного bearer-токена), `expires_at`, nullable `checked_out_at` и timestamps. Новый токен
+выдаётся через `POST /cart` или через GET без токена в режиме совместимости. Клиент хранит
+токен и передаёт его в заголовке `X-Cart-Token`. В БД хранится только HMAC. Поиск владельца использует unique index
 `token_hash`, а bounded cleanup — составной index (`expires_at`, `id`).
 
 Новая пустая корзина получает configurable empty TTL. Успешное добавление/изменение позиции продлевает

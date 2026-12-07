@@ -15,7 +15,11 @@ class ResolveCartRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'cart_token' => ['nullable', 'string', 'regex:/^[a-f0-9]{64}$/'],
+            'cart_token' => [
+                $this->hasHeader('X-Cart-Token') ? 'required' : 'nullable',
+                'string',
+                'regex:/^[a-f0-9]{64}$/',
+            ],
         ];
     }
 

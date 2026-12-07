@@ -35,6 +35,7 @@ use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 // Guest cart and checkout use X-Cart-Token instead of session cookies.
 Route::withoutMiddleware([EnsureFrontendRequestsAreStateful::class])->group(function (): void {
     Route::get('cart', [CartController::class, 'show'])->name('cart.show');
+    Route::post('cart', [CartController::class, 'store'])->name('cart.store');
     Route::post('cart/items', [CartItemController::class, 'store'])->name('cart.items.store');
     Route::patch('cart/items/{item}', [CartItemController::class, 'update'])->name('cart.items.update');
     Route::delete('cart/items/{item}', [CartItemController::class, 'destroy'])->name('cart.items.destroy');
