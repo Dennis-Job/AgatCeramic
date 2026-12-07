@@ -57,3 +57,18 @@ export type CategoryAttributeGroupAssignment = {
   id: number
   sort_order: number
 }
+
+export type CategoryAssignmentsPayload = {
+  revision: string
+  attributes: CategoryAttributeAssignment[]
+  attribute_groups: CategoryAttributeGroupAssignment[]
+}
+
+export type CategoryAssignmentsSnapshot = Omit<
+  CategoryAssignmentsPayload,
+  'attributes'
+> & {
+  attributes: Array<
+    CategoryAttributeAssignment & { attribute_group_id: number | null }
+  >
+}

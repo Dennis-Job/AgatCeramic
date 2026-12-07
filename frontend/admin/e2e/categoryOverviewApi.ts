@@ -1,6 +1,7 @@
 import { mockAdminBaseline } from './adminBaselineApi'
 import type { Page } from './fixtures'
 import { category, attribute, attributeGroup } from './catalogApi'
+import type { CategoryAssignmentsPayload } from '../src/features/categories/types/category.types'
 
 const group = { ...attributeGroup, id: 2, name: 'Основные', slug: 'main' }
 const dimensions = { ...attributeGroup, name: 'Размеры' }
@@ -83,6 +84,15 @@ export async function mockCategoryOverview(page: Page, longText = false) {
     [2, floorAttributes],
     [3, wallAttributes],
   ])
+  const assignedGroups = new Map(
+    [1, 2, 3].map((id) => [id, [mainGroup, dimensions]]),
+  )
+  const availableAttributes = [
+    ...rootAttributes,
+    ...floorAttributes.slice(1),
+    ...wallAttributes,
+  ]
+  const availableGroups = [mainGroup, dimensions]
   const fixtures: Record<string, unknown> = {
     '/admin/categories/overview': {
       data: overviewCategories.map((root) => ({
@@ -114,34 +124,69 @@ export async function mockCategoryOverview(page: Page, longText = false) {
       meta: { current_page: 1, last_page: 1, per_page: 100, total: 2 },
     },
     '/admin/attributes': {
-      data: [...rootAttributes, ...floorAttributes.slice(1), ...wallAttributes],
+      data: availableAttributes,
       meta: { current_page: 1, last_page: 1, per_page: 100, total: 8 },
     },
   }
   await mockAdminBaseline(page, false, 'default', undefined, fixtures)
+  await page.route(
+    '**/api/v1/admin/categories/*/assignments',
+    async (route) => {
+      const id = Number(
+        new URL(route.request().url()).pathname.split('/').at(-2),
+      )
+      if (route.request().method() === 'PUT') {
+        const payload = route
+          .request()
+          .postDataJSON() as CategoryAssignmentsPayload
+        assigned.set(
+          id,
+          payload.attributes.map((item) => ({
+            ...availableAttributes.find(
+              (definition) => definition.id === item.id,
+            )!,
+            ...item,
+          })),
+        )
+        assignedGroups.set(
+          id,
+          payload.attribute_groups.map((item) => ({
+            ...availableGroups.find((definition) => definition.id === item.id)!,
+            ...item,
+          })),
+        )
+      }
+      await route.fulfill({
+        json: {
+          data: {
+            revision: 'current',
+            attributes: (assigned.get(id) ?? []).map(
+              ({ id, is_required, attribute_group_id, sort_order }) => ({
+                id,
+                is_required,
+                attribute_group_id,
+                sort_order,
+              }),
+            ),
+            attribute_groups: (assignedGroups.get(id) ?? []).map(
+              ({ id, sort_order }) => ({ id, sort_order }),
+            ),
+          },
+        },
+      })
+    },
+  )
   await page.route('**/api/v1/admin/categories/*/attributes', async (route) => {
     const id = Number(new URL(route.request().url()).pathname.split('/').at(-2))
-    if (route.request().method() === 'PUT') {
-      const payload = route.request().postDataJSON() as {
-        attributes: { id: number; is_required: boolean }[]
-      }
-      assigned.set(
-        id,
-        (assigned.get(id) ?? [])
-          .filter((item) =>
-            payload.attributes.some((value) => value.id === item.id),
-          )
-          .map((item) => ({
-            ...item,
-            is_required:
-              payload.attributes.find((value) => value.id === item.id)
-                ?.is_required ?? false,
-          })),
-      )
-    }
     await route.fulfill({ json: { data: assigned.get(id) ?? [] } })
   })
-  await page.route('**/api/v1/admin/categories/*/attribute-groups', (route) =>
-    route.fulfill({ json: { data: [mainGroup, dimensions] } }),
+  await page.route(
+    '**/api/v1/admin/categories/*/attribute-groups',
+    async (route) => {
+      const id = Number(
+        new URL(route.request().url()).pathname.split('/').at(-2),
+      )
+      await route.fulfill({ json: { data: assignedGroups.get(id) ?? [] } })
+    },
   )
 }

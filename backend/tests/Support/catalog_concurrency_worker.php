@@ -8,6 +8,7 @@ use App\Models\ProductGroup;
 use App\Models\ProductImage;
 use App\Models\User;
 use App\Services\BannerManagementService;
+use App\Services\CategoryAttributeManagementService;
 use App\Services\CategoryManagementService;
 use App\Services\PageManagementService;
 use App\Services\ProductGroupManagementService;
@@ -114,6 +115,18 @@ $work = match ($operation) {
         return fn () => app(CategoryManagementService::class)->update($actor, $category, [
             'parent_id' => $payload['parent_id'],
         ]);
+    })(),
+    'category-assignments' => (function () use ($payload): Closure {
+        $actor = User::query()->findOrFail($payload['actor_id']);
+        $category = Category::query()->findOrFail($payload['category_id']);
+
+        return fn () => app(CategoryAttributeManagementService::class)->replaceAssignments(
+            $actor,
+            $category,
+            $payload['groups'],
+            $payload['attributes'],
+            $payload['revision'],
+        );
     })(),
     default => throw new InvalidArgumentException("Unknown Catalog concurrency operation: {$operation}"),
 };

@@ -16,6 +16,7 @@ export const auditActionLabels: Record<string, string> = {
   'category.updated': 'Изменена категория',
   'category.deleted': 'Удалена категория',
   'category.attributes-updated': 'Изменены характеристики категории',
+  'category.assignments-updated': 'Изменены назначения категории',
   'category.attribute-groups-updated':
     'Изменены группы характеристик категории',
   'brand.created': 'Создан бренд',

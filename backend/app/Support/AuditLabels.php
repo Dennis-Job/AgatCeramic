@@ -12,6 +12,7 @@ class AuditLabels
         'role.created' => 'Создана роль', 'role.updated' => 'Изменена роль', 'role.deleted' => 'Удалена роль',
         'category.created' => 'Создана категория', 'category.updated' => 'Изменена категория', 'category.deleted' => 'Удалена категория',
         'category.attributes-updated' => 'Изменены характеристики категории', 'category.attribute-groups-updated' => 'Изменены группы характеристик категории',
+        'category.assignments-updated' => 'Изменены назначения категории',
         'collection.created' => 'Создана коллекция', 'collection.updated' => 'Изменена коллекция', 'collection.deleted' => 'Удалена коллекция',
         'brand.created' => 'Создан бренд', 'brand.updated' => 'Изменён бренд', 'brand.deleted' => 'Удалён бренд',
         'attribute.created' => 'Создана характеристика', 'attribute.updated' => 'Изменена характеристика', 'attribute.deleted' => 'Удалена характеристика',

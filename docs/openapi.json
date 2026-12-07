@@ -2,7 +2,7 @@
     "openapi": "3.1.1",
     "info": {
         "title": "AgatCeramic API",
-        "version": "v30.2",
+        "version": "v30.3",
         "description": "Р С™Р С•Р Р…РЎвЂљРЎР‚Р В°Р С”РЎвЂљ Р С—РЎС“Р В±Р В»Р С‘РЎвЂЎР Р…Р С•Р С–Р С• Р С‘ Р В°Р Т‘Р СР С‘Р Р…Р С‘РЎРѓРЎвЂљРЎР‚Р В°РЎвЂљР С‘Р Р†Р Р…Р С•Р С–Р С• API AgatCeramic. Р вЂ™ РЎРѓР С—Р ВµРЎвЂ Р С‘РЎвЂћР С‘Р С”Р В°РЎвЂ Р С‘РЎР‹ Р Р†Р С”Р В»РЎР‹РЎвЂЎР В°РЎР‹РЎвЂљРЎРѓРЎРЏ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎР‚Р ВµР В°Р В»Р С‘Р В·Р С•Р Р†Р В°Р Р…Р Р…РЎвЂ№Р Вµ Р СР В°РЎР‚РЎв‚¬РЎР‚РЎС“РЎвЂљРЎвЂ№."
     },
     "servers": [
@@ -4565,6 +4565,49 @@
                     "404": {
                         "$ref": "#/components/responses/NotFound"
                     }
+                }
+            }
+        },
+        "/admin/categories/{category}/assignments": {
+            "parameters": [
+                {
+                    "name": "category",
+                    "in": "path",
+                    "required": true,
+                    "schema": {"type": "integer"}
+                }
+            ],
+            "get": {
+                "operationId": "getCategoryAssignments",
+                "summary": "Read category attribute and group assignments together",
+                "security": [{"sanctumSession": []}],
+                "responses": {
+                    "200": {"$ref": "#/components/responses/CategoryAssignmentsSnapshot"},
+                    "401": {"$ref": "#/components/responses/Unauthenticated"},
+                    "403": {"$ref": "#/components/responses/Forbidden"},
+                    "404": {"$ref": "#/components/responses/NotFound"}
+                }
+            },
+            "put": {
+                "operationId": "replaceCategoryAssignments",
+                "summary": "Replace category attribute and group assignments atomically",
+                "description": "Requires the revision from GET and both complete assignment arrays. A stale revision returns 409 with error code category_assignments_conflict. Removing an attribute used by category products returns 422. Include the group of each newly assigned grouped attribute and omit attributes of groups removed by this request. Existing assignments to already missing groups may be retained.",
+                "security": [{"sanctumSession": []}],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {"$ref": "#/components/schemas/ReplaceCategoryAssignmentsRequest"}
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {"$ref": "#/components/responses/CategoryAssignmentsSnapshot"},
+                    "401": {"$ref": "#/components/responses/Unauthenticated"},
+                    "403": {"$ref": "#/components/responses/Forbidden"},
+                    "404": {"$ref": "#/components/responses/NotFound"},
+                    "409": {"$ref": "#/components/responses/Conflict"},
+                    "422": {"$ref": "#/components/responses/ValidationFailed"}
                 }
             }
         },
@@ -11499,6 +11542,68 @@
                 },
                 "additionalProperties": false
             },
+            "ReplaceCategoryAssignmentsRequest": {
+                "type": "object",
+                "required": ["revision", "attribute_groups", "attributes"],
+                "properties": {
+                    "revision": {"$ref": "#/components/schemas/CategoryAssignmentsRevision"},
+                    "attribute_groups": {
+                        "type": "array",
+                        "maxItems": 100,
+                        "items": {
+                            "type": "object",
+                            "required": ["id"],
+                            "properties": {
+                                "id": {"type": "integer"},
+                                "sort_order": {"type": "integer", "minimum": 0, "maximum": 2147483647}
+                            }
+                        }
+                    },
+                    "attributes": {"$ref": "#/components/schemas/ReplaceCategoryAttributesRequest/properties/attributes"}
+                }
+            },
+            "CategoryAssignmentsRevision": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$",
+                "description": "Opaque revision of both assignment sets, their sort order and required flags."
+            },
+            "CategoryAssignmentsSnapshot": {
+                "type": "object",
+                "required": ["data"],
+                "properties": {
+                    "data": {
+                        "type": "object",
+                        "required": ["revision", "attribute_groups", "attributes"],
+                        "properties": {
+                            "revision": {"$ref": "#/components/schemas/CategoryAssignmentsRevision"},
+                            "attribute_groups": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": ["id", "sort_order"],
+                                    "properties": {
+                                        "id": {"type": "integer"},
+                                        "sort_order": {"type": "integer", "minimum": 0}
+                                    }
+                                }
+                            },
+                            "attributes": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "required": ["id", "sort_order", "is_required", "attribute_group_id"],
+                                    "properties": {
+                                        "id": {"type": "integer"},
+                                        "sort_order": {"type": "integer", "minimum": 0},
+                                        "is_required": {"type": "boolean"},
+                                        "attribute_group_id": {"type": ["integer", "null"]}
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
             "ReplaceCategoryAttributeGroupsRequest": {
                 "type": "object",
                 "required": [
@@ -17616,6 +17721,14 @@
                         "schema": {
                             "$ref": "#/components/schemas/ApiError"
                         }
+                    }
+                }
+            },
+            "CategoryAssignmentsSnapshot": {
+                "description": "Current category attribute and group assignments with their revision",
+                "content": {
+                    "application/json": {
+                        "schema": {"$ref": "#/components/schemas/CategoryAssignmentsSnapshot"}
                     }
                 }
             },

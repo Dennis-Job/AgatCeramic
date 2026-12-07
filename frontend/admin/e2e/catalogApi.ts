@@ -777,13 +777,30 @@ export async function mockCatalogApi(
       return
     }
 
-    if (path === '/admin/categories/1/attributes') {
-      const categoryAttributes: unknown[] = [attribute]
+    if (
+      path === '/admin/categories/1/attributes' ||
+      path === '/admin/categories/1/assignments'
+    ) {
+      const categoryAttributes = [attribute]
       if (options.includeSharedAttribute)
         categoryAttributes.push(sharedAttribute)
       if (options.includeOptionalSelectAttribute)
         categoryAttributes.push(optionalSelectAttribute)
-      await route.fulfill({ json: { data: categoryAttributes } })
+      const data = path.endsWith('/assignments')
+        ? {
+            revision: 'original',
+            attributes: categoryAttributes.map(
+              ({ id, sort_order, is_required, attribute_group_id }) => ({
+                id,
+                sort_order,
+                is_required,
+                attribute_group_id,
+              }),
+            ),
+            attribute_groups: [{ id: attributeGroup.id, sort_order: 0 }],
+          }
+        : categoryAttributes
+      await route.fulfill({ json: { data } })
       return
     }
 

@@ -142,6 +142,8 @@ Route::patch('orders/{order}/payment', [OrderController::class, 'updatePayment']
 Route::get('categories/overview', [CategoryController::class, 'overview'])->name('categories.overview');
 Route::get('categories/tree', [CategoryController::class, 'tree'])->name('categories.tree');
 Route::get('categories/{category}/attributes', [CategoryAttributeController::class, 'index'])->name('categories.attributes.index');
+Route::get('categories/{category}/assignments', [CategoryAttributeController::class, 'assignments'])->name('categories.assignments.index');
+Route::put('categories/{category}/assignments', [CategoryAttributeController::class, 'replaceAssignments'])->name('categories.assignments.replace');
 Route::put('categories/{category}/attributes', [CategoryAttributeController::class, 'replace'])->name('categories.attributes.replace');
 Route::get('categories/{category}/attribute-groups', [CategoryAttributeController::class, 'groups'])->name('categories.attribute-groups.index');
 Route::put('categories/{category}/attribute-groups', [CategoryAttributeController::class, 'replaceGroups'])->name('categories.attribute-groups.replace');

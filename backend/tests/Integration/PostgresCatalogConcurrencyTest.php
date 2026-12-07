@@ -2,7 +2,9 @@
 
 namespace Tests\Integration;
 
+use App\Exceptions\CategoryAssignmentsConflict;
 use App\Models\Attribute;
+use App\Models\AttributeGroup;
 use App\Models\AuditLog;
 use App\Models\Banner;
 use App\Models\Brand;
@@ -19,6 +21,7 @@ use App\Models\ProductRelation;
 use App\Models\Role;
 use App\Models\StorageCleanupTask;
 use App\Models\User;
+use App\Services\CategoryAttributeManagementService;
 use App\Services\CategoryManagementService;
 use App\Services\ProductCollectionManagementService;
 use App\Services\ProductGroupManagementService;
@@ -372,6 +375,94 @@ class PostgresCatalogConcurrencyTest extends TestCase
         $this->assertThrowableIs($outcome, ValidationException::class);
         $this->assertFalse($parent->fresh()->is_parent);
         $this->assertNull($child->fresh()->parent_id);
+    }
+
+    #[DataProvider('categoryAssignmentWriters')]
+    public function test_waiting_category_assignment_save_rejects_a_stale_revision(string $winner): void
+    {
+        $actor = User::factory()->create();
+        $category = Category::factory()->create();
+        $originalGroup = AttributeGroup::factory()->create();
+        $winningGroup = AttributeGroup::factory()->create();
+        $competingGroup = AttributeGroup::factory()->create();
+        $originalAttribute = Attribute::factory()->create(['attribute_group_id' => null]);
+        $winningAttribute = Attribute::factory()->create(['attribute_group_id' => null]);
+        $competingAttribute = Attribute::factory()->create(['attribute_group_id' => null]);
+        $category->attributeGroups()->attach($originalGroup->id);
+        $category->attributes()->attach($originalAttribute->id);
+
+        $assignments = app(CategoryAttributeManagementService::class);
+        $revision = $assignments->snapshot($category)['revision'];
+        $groups = [['id' => $winningGroup->id, 'sort_order' => 3]];
+        $attributes = [['id' => $winningAttribute->id, 'sort_order' => 5, 'is_required' => true]];
+
+        $outcome = $this->runCompetingTransactions(
+            "assignments-{$winner}",
+            fn () => match ($winner) {
+                'atomic' => $assignments->replaceAssignments($actor, $category, $groups, $attributes, $revision),
+                'legacy-groups' => $assignments->replaceGroups($actor, $category, $groups),
+                'legacy-attributes' => $assignments->replace($actor, $category, $attributes),
+            },
+            'category-assignments',
+            [
+                'actor_id' => $actor->id,
+                'category_id' => $category->id,
+                'groups' => [['id' => $competingGroup->id]],
+                'attributes' => [['id' => $competingAttribute->id]],
+                'revision' => $revision,
+            ],
+        );
+
+        $this->assertThrowableIs($outcome, CategoryAssignmentsConflict::class);
+        $this->assertSame(
+            [$winner === 'legacy-attributes' ? $originalGroup->id : $winningGroup->id],
+            $category->attributeGroups()->pluck('attribute_groups.id')->all(),
+        );
+        $this->assertSame(
+            [$winner === 'legacy-groups' ? $originalAttribute->id : $winningAttribute->id],
+            $category->attributes()->pluck('attributes.id')->all(),
+        );
+    }
+
+    public static function categoryAssignmentWriters(): array
+    {
+        return [
+            'combined write' => ['atomic'],
+            'legacy group write' => ['legacy-groups'],
+            'legacy attribute write' => ['legacy-attributes'],
+        ];
+    }
+
+    public function test_legacy_group_attachment_can_finish_while_another_category_save_waits_on_an_attribute(): void
+    {
+        $actor = User::factory()->create();
+        $legacyCategory = Category::factory()->create();
+        $category = Category::factory()->create();
+        $sharedGroup = AttributeGroup::factory()->create();
+        $attributeGroup = AttributeGroup::factory()->create();
+        $attribute = Attribute::factory()->create(['attribute_group_id' => $attributeGroup->id]);
+        $assignments = app(CategoryAttributeManagementService::class);
+        $revision = $assignments->snapshot($category)['revision'];
+
+        $outcome = $this->runCompetingTransactions(
+            'assignments-shared-group',
+            fn () => $assignments->replaceGroups($actor, $legacyCategory, []),
+            'category-assignments',
+            [
+                'actor_id' => $actor->id,
+                'category_id' => $category->id,
+                'groups' => [['id' => $sharedGroup->id], ['id' => $attributeGroup->id]],
+                'attributes' => [['id' => $attribute->id]],
+                'revision' => $revision,
+            ],
+            // The legacy writer still holds the attribute lock when it attaches the shared group.
+            fn () => $assignments->replaceGroups($actor, $legacyCategory, [['id' => $sharedGroup->id]]),
+        );
+
+        $this->assertOutcomeOk($outcome);
+        $this->assertSame([$sharedGroup->id], $legacyCategory->attributeGroups()->pluck('attribute_groups.id')->all());
+        $this->assertSame([$sharedGroup->id, $attributeGroup->id], $category->attributeGroups()->pluck('attribute_groups.id')->all());
+        $this->assertSame([$attribute->id], $category->attributes()->pluck('attributes.id')->all());
     }
 
     #[DataProvider('contentWriters')]

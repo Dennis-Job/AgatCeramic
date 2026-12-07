@@ -1,14 +1,13 @@
 import { computed, ref } from 'vue'
+import { ApiError } from '../../../services/apiError'
 import { getAllAttributes } from '../../attributes/services/attributes'
 import { getAllAttributeGroups } from '../../attribute-groups/services/attributeGroups'
 import type { Attribute } from '../../attributes/types/attribute.types'
 import type { AttributeGroup } from '../../attribute-groups/types/attributeGroup.types'
 import type { Category } from '../types/category.types'
 import {
-  getCategoryAttributeGroups,
-  getCategoryAttributes,
-  replaceCategoryAttributeGroups,
-  replaceCategoryAttributes,
+  getCategoryAssignments,
+  replaceCategoryAssignments,
 } from '../services/categories'
 
 export function useCategoryAssignments() {
@@ -16,6 +15,7 @@ export function useCategoryAssignments() {
   const busy = ref(false)
   const loading = ref(false)
   const ready = ref(false)
+  const conflicted = ref(false)
   const error = ref('')
   const category = ref<Category | null>(null)
   const attributes = ref<Attribute[]>([])
@@ -23,6 +23,7 @@ export function useCategoryAssignments() {
   const selectedAttributeIds = ref<number[]>([])
   const requiredAttributeIds = ref<number[]>([])
   const selectedGroupIds = ref<number[]>([])
+  let revision = ''
   let loadVersion = 0
   const groupedAttributes = computed(() =>
     groups.value
@@ -45,28 +46,25 @@ export function useCategoryAssignments() {
     category.value = value
     error.value = ''
     ready.value = false
+    conflicted.value = false
     loading.value = true
     open.value = true
     try {
-      const [
-        availableAttributes,
-        availableGroups,
-        assignedAttributes,
-        assignedGroups,
-      ] = await Promise.all([
-        getAllAttributes(),
-        getAllAttributeGroups(),
-        getCategoryAttributes(value.id),
-        getCategoryAttributeGroups(value.id),
-      ])
+      const [availableAttributes, availableGroups, snapshot] =
+        await Promise.all([
+          getAllAttributes(),
+          getAllAttributeGroups(),
+          getCategoryAssignments(value.id),
+        ])
       if (request !== loadVersion) return
+      revision = snapshot.revision
       attributes.value = availableAttributes
       groups.value = availableGroups
-      selectedAttributeIds.value = assignedAttributes.map((item) => item.id)
-      requiredAttributeIds.value = assignedAttributes
+      selectedAttributeIds.value = snapshot.attributes.map((item) => item.id)
+      requiredAttributeIds.value = snapshot.attributes
         .filter((item) => item.is_required)
         .map((item) => item.id)
-      selectedGroupIds.value = assignedGroups.map((item) => item.id)
+      selectedGroupIds.value = snapshot.attribute_groups.map((item) => item.id)
       ready.value = true
     } catch (reason) {
       if (request !== loadVersion) return
@@ -110,7 +108,13 @@ export function useCategoryAssignments() {
     )
   }
   async function submit(): Promise<boolean> {
-    if (!open.value || !ready.value || !category.value || busy.value)
+    if (
+      !open.value ||
+      !ready.value ||
+      !category.value ||
+      busy.value ||
+      conflicted.value
+    )
       return false
     const categoryId = category.value.id
     const groupPayload = selectedGroupIds.value.map((id, sort_order) => ({
@@ -127,24 +131,32 @@ export function useCategoryAssignments() {
     busy.value = true
     error.value = ''
     try {
-      await replaceCategoryAttributeGroups(categoryId, groupPayload)
-      await replaceCategoryAttributes(categoryId, attributePayload)
+      await replaceCategoryAssignments(categoryId, {
+        revision,
+        attribute_groups: groupPayload,
+        attributes: attributePayload,
+      })
       open.value = false
+      return true
     } catch (reason) {
+      conflicted.value =
+        reason instanceof ApiError &&
+        reason.code === 'category_assignments_conflict'
       error.value =
         reason instanceof Error
           ? reason.message
           : 'Не удалось сохранить характеристики категории.'
+      return false
     } finally {
       busy.value = false
     }
-    return true
   }
   return {
     open,
     busy,
     loading,
     ready,
+    conflicted,
     error,
     category,
     attributes,

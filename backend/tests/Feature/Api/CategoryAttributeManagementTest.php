@@ -14,6 +14,8 @@ use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
 use Tests\TestCase;
 
 class CategoryAttributeManagementTest extends TestCase
@@ -129,6 +131,136 @@ class CategoryAttributeManagementTest extends TestCase
         $this->actingAs($actor)->putJson("/api/v1/admin/categories/{$category->id}/attributes", [
             'attributes' => [['id' => $required->id]],
         ])->assertOk()->assertJsonPath('data.0.id', $required->id);
+    }
+
+    public function test_combined_replacement_updates_both_sets_and_assignment_metadata(): void
+    {
+        $category = Category::factory()->create();
+        $oldGroup = AttributeGroup::factory()->create();
+        $group = AttributeGroup::factory()->create();
+        $oldAttribute = Attribute::factory()->create(['attribute_group_id' => $oldGroup->id]);
+        $attribute = Attribute::factory()->create(['attribute_group_id' => $group->id]);
+        $category->attributeGroups()->attach($oldGroup->id);
+        $category->attributes()->attach($oldAttribute->id);
+        $url = "/api/v1/admin/categories/{$category->id}/assignments";
+        $this->actingAs($this->userWithRole('catalog-manager'));
+        $before = $this->getJson($url)->assertOk()->json('data');
+
+        $saved = $this->putJson($url, [
+            'revision' => $before['revision'],
+            'attribute_groups' => [['id' => $group->id, 'sort_order' => 12]],
+            'attributes' => [['id' => $attribute->id, 'sort_order' => 5, 'is_required' => true]],
+        ])->assertOk()->assertJsonCount(1, 'data.attribute_groups')->assertJsonCount(1, 'data.attributes')
+            ->assertJsonPath('data.attribute_groups.0.id', $group->id)
+            ->assertJsonPath('data.attribute_groups.0.sort_order', 12)
+            ->assertJsonPath('data.attributes.0.id', $attribute->id)
+            ->assertJsonPath('data.attributes.0.sort_order', 5)
+            ->assertJsonPath('data.attributes.0.is_required', true)->json('data');
+
+        $this->assertNotSame($before['revision'], $saved['revision']);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.revision', $saved['revision']);
+        $this->assertDatabaseMissing('category_attribute_group', ['category_id' => $category->id, 'attribute_group_id' => $oldGroup->id]);
+        $this->assertDatabaseMissing('category_attribute', ['category_id' => $category->id, 'attribute_id' => $oldAttribute->id]);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'category.assignments-updated', 'entity_id' => $category->id]);
+    }
+
+    public function test_combined_replacement_rolls_back_groups_when_attribute_write_fails(): void
+    {
+        $category = Category::factory()->create();
+        $oldGroup = AttributeGroup::factory()->create();
+        $group = AttributeGroup::factory()->create();
+        $oldAttribute = Attribute::factory()->create(['attribute_group_id' => $oldGroup->id]);
+        $attribute = Attribute::factory()->create(['attribute_group_id' => $group->id]);
+        $category->attributeGroups()->attach($oldGroup->id);
+        $category->attributes()->attach($oldAttribute->id);
+        $url = "/api/v1/admin/categories/{$category->id}/assignments";
+        $this->actingAs($this->userWithRole('catalog-manager'));
+        $before = $this->getJson($url)->assertOk()->json('data');
+
+        $interrupted = false;
+        DB::connection()->beforeExecuting(function (string $query) use ($category, $group, &$interrupted): void {
+            if (! str_starts_with($query, 'insert into "category_attribute"')) {
+                return;
+            }
+
+            $this->assertDatabaseHas('category_attribute_group', ['category_id' => $category->id, 'attribute_group_id' => $group->id]);
+            $interrupted = true;
+            throw new RuntimeException('Simulated attribute write failure.');
+        });
+        $this->putJson($url, [
+            'revision' => $before['revision'],
+            'attribute_groups' => [['id' => $group->id]],
+            'attributes' => [['id' => $attribute->id]],
+        ])->assertInternalServerError();
+
+        $this->assertTrue($interrupted);
+        $this->getJson($url)->assertOk()->assertJsonPath('data', $before);
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'category.assignments-updated', 'entity_id' => $category->id]);
+    }
+
+    public function test_combined_replacement_rejects_a_revision_after_either_legacy_write(): void
+    {
+        $category = Category::factory()->create();
+        $group = AttributeGroup::factory()->create();
+        $attribute = Attribute::factory()->create(['attribute_group_id' => $group->id]);
+        $base = "/api/v1/admin/categories/{$category->id}";
+        $this->actingAs($this->userWithRole('catalog-manager'));
+        foreach (['attribute-groups' => ['attribute_groups' => [['id' => $group->id]]],
+            'attributes' => ['attributes' => [['id' => $attribute->id, 'is_required' => true]]]] as $endpoint => $payload) {
+            $revision = $this->getJson("{$base}/assignments")->assertOk()->json('data.revision');
+            $this->putJson("{$base}/{$endpoint}", $payload)->assertOk();
+            $this->putJson("{$base}/assignments", [
+                'revision' => $revision,
+                'attribute_groups' => [],
+                'attributes' => [],
+            ])->assertConflict()->assertJsonPath('error.code', 'category_assignments_conflict');
+        }
+
+        $this->getJson("{$base}/assignments")->assertOk()
+            ->assertJsonPath('data.attribute_groups.0.id', $group->id)
+            ->assertJsonPath('data.attributes.0.is_required', true);
+    }
+
+    public function test_combined_replacement_validates_both_sets_and_preserves_a_used_attribute(): void
+    {
+        $category = Category::factory()->create();
+        $group = AttributeGroup::factory()->create();
+        $attribute = Attribute::factory()->create(['attribute_group_id' => $group->id]);
+        $category->attributeGroups()->attach($group->id);
+        $category->attributes()->attach($attribute->id);
+        $product = Product::factory()->create(['category_id' => $category->id]);
+        ProductAttributeValue::query()->create(['product_id' => $product->id, 'attribute_id' => $attribute->id, 'value' => 'used']);
+        $url = "/api/v1/admin/categories/{$category->id}/assignments";
+        $manager = $this->userWithRole('catalog-manager');
+        $this->actingAs($manager);
+        $before = $this->getJson($url)->assertOk()->json('data');
+        $this->putJson($url, ['revision' => $before['revision'], 'attribute_groups' => []])
+            ->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['attributes']]]);
+
+        $payload = ['revision' => $before['revision'], 'attribute_groups' => [], 'attributes' => []];
+        $this->putJson($url, $payload)->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['attributes']]]);
+        $this->getJson($url)->assertOk()->assertJsonPath('data', $before);
+
+        $this->actingAs($this->userWithRole('analyst'))->getJson($url)->assertForbidden();
+        $this->putJson($url, $payload)->assertForbidden();
+    }
+
+    public function test_combined_replacement_preserves_historical_out_of_group_assignments_but_rejects_new_ones(): void
+    {
+        $category = Category::factory()->create();
+        $group = AttributeGroup::factory()->create();
+        [$existing, $new] = Attribute::factory()->count(2)->create(['attribute_group_id' => $group->id])->all();
+        $category->attributes()->attach($existing->id);
+        $url = "/api/v1/admin/categories/{$category->id}/assignments";
+        $this->actingAs($this->userWithRole('catalog-manager'));
+        $revision = $this->getJson($url)->assertOk()->json('data.revision');
+
+        $this->putJson($url, [
+            'revision' => $revision, 'attribute_groups' => [], 'attributes' => [['id' => $existing->id]],
+        ])->assertOk()->assertJsonPath('data.attributes.0.id', $existing->id);
+        $this->putJson($url, [
+            'revision' => $revision, 'attribute_groups' => [], 'attributes' => [['id' => $existing->id], ['id' => $new->id]],
+        ])->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['attributes']]]);
     }
 
     private function userWithRole(string $slug): User

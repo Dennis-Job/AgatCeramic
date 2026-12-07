@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { X } from '@lucide/vue'
+import { useTemplateRef, watch } from 'vue'
 import UiAlert from '../../../components/ui/UiAlert.vue'
 import UiCheckbox from '../../../components/ui/UiCheckbox.vue'
 import UiCard from '../../../components/ui/UiCard.vue'
@@ -12,11 +13,12 @@ import type { Attribute } from '../../attributes/types/attribute.types'
 import type { AttributeGroup } from '../../attribute-groups/types/attributeGroup.types'
 import type { Category } from '../types/category.types'
 import { attributeTypeLabel } from '../../../utils/attributeTypes'
-defineProps<{
+const props = defineProps<{
   open: boolean
   busy: boolean
   loading: boolean
   ready: boolean
+  conflicted: boolean
   error: string
   category: Category | null
   groups: AttributeGroup[]
@@ -33,6 +35,22 @@ const emit = defineEmits<{
   attributesChange: [value: Array<number | string>]
   requiredChange: [value: Array<number | string>]
 }>()
+const title = useTemplateRef<HTMLHeadingElement>('title')
+const actions = useTemplateRef<HTMLDivElement>('actions')
+watch(
+  () => props.busy,
+  (busy) => {
+    if (!props.open) return
+    if (busy) {
+      title.value?.focus({ preventScroll: true })
+    } else if (props.error && !props.conflicted) {
+      actions.value
+        ?.querySelector<HTMLButtonElement>('button[type="submit"]')
+        ?.focus({ preventScroll: true })
+    }
+  },
+  { flush: 'post' },
+)
 </script>
 <template>
   <UiDialog
@@ -51,6 +69,8 @@ const emit = defineEmits<{
         <div class="min-w-0 flex-1">
           <h2
             id="category-attributes-title"
+            ref="title"
+            tabindex="-1"
             class="break-words text-lg font-bold text-gray-500 [overflow-wrap:anywhere]"
           >
             Характеристики: {{ category.name }}
@@ -66,9 +86,17 @@ const emit = defineEmits<{
           ><X :size="20"
         /></UiButton>
       </div>
-      <UiNotification v-if="ready && error">{{ error }}</UiNotification>
+      <UiAlert v-if="conflicted" class="mt-4 shrink-0">
+        Назначения категории изменились. Закройте окно и откройте его снова,
+        чтобы загрузить актуальные назначения и повторить правки.
+      </UiAlert>
+      <UiNotification v-else-if="ready && error">{{ error }}</UiNotification>
       <div
         class="mt-6 min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain"
+        :class="{ 'admin-focus': conflicted }"
+        :tabindex="conflicted ? 0 : undefined"
+        :role="conflicted ? 'region' : undefined"
+        :aria-label="conflicted ? 'Назначения категории' : undefined"
       >
         <UiLoadingState v-if="loading" label="Загрузка характеристик…" />
         <UiAlert v-else-if="!ready && error">{{ error }}</UiAlert>
@@ -91,7 +119,7 @@ const emit = defineEmits<{
                 :key="group.id"
                 :model-value="selectedGroupIds"
                 :value="group.id"
-                :disabled="busy"
+                :disabled="busy || conflicted"
                 class="h-auto min-h-[42px]"
                 @update:model-value="emit('groupsChange', $event)"
                 >{{ group.name }}</UiCheckbox
@@ -120,7 +148,7 @@ const emit = defineEmits<{
               <UiCheckbox
                 :model-value="selectedAttributeIds"
                 :value="attribute.id"
-                :disabled="busy"
+                :disabled="busy || conflicted"
                 class="h-auto min-h-[42px] min-w-0 flex-1 border-0"
                 @update:model-value="emit('attributesChange', $event)"
                 ><span class="block font-medium text-gray-500">{{
@@ -134,7 +162,7 @@ const emit = defineEmits<{
                 v-if="selectedAttributeIds.includes(attribute.id)"
                 :model-value="requiredAttributeIds"
                 :value="attribute.id"
-                :disabled="busy"
+                :disabled="busy || conflicted"
                 class="h-auto min-h-[42px] shrink-0 self-start sm:self-center"
                 :accessible-name="`Обязательная характеристика: ${attribute.name}`"
                 @update:model-value="emit('requiredChange', $event)"
@@ -169,7 +197,7 @@ const emit = defineEmits<{
               <UiCheckbox
                 :model-value="selectedAttributeIds"
                 :value="attribute.id"
-                :disabled="busy"
+                :disabled="busy || conflicted"
                 class="h-auto min-h-[42px] min-w-0 flex-1 border-0"
                 @update:model-value="emit('attributesChange', $event)"
                 >{{ attribute.name }}</UiCheckbox
@@ -177,7 +205,7 @@ const emit = defineEmits<{
                 v-if="selectedAttributeIds.includes(attribute.id)"
                 :model-value="requiredAttributeIds"
                 :value="attribute.id"
-                :disabled="busy"
+                :disabled="busy || conflicted"
                 class="h-auto min-h-[42px] shrink-0 self-start sm:self-center"
                 :accessible-name="`Обязательная характеристика: ${attribute.name}`"
                 @update:model-value="emit('requiredChange', $event)"
@@ -194,14 +222,19 @@ const emit = defineEmits<{
             категории.</span
           ></template
         >
-        <div class="flex shrink-0 items-center gap-3">
+        <div ref="actions" class="flex shrink-0 items-center gap-3">
           <UiButton
             type="button"
             variant="surface"
             :disabled="busy"
             @click="emit('close')"
             >Отмена</UiButton
-          ><UiButton :loading="busy" :disabled="!ready">Сохранить</UiButton>
+          ><UiButton
+            type="submit"
+            :loading="busy"
+            :disabled="!ready || conflicted"
+            >Сохранить</UiButton
+          >
         </div>
       </UiDialogFooter>
     </form></UiDialog

@@ -68,6 +68,7 @@ const {
   busy: assignmentsBusy,
   loading: assignmentsLoading,
   ready: assignmentsReady,
+  conflicted: assignmentsConflicted,
   error: assignmentsError,
   category: assignmentCategory,
   groups: assignmentGroups,
@@ -113,7 +114,6 @@ watch([selectedCategoryId, categorySearch], ([category, search]) => {
 })
 async function saveAssignments(): Promise<void> {
   const id = assignmentCategory.value?.id
-  // Group replacement can succeed even when attribute replacement fails.
   if (id !== undefined && (await submitAssignments())) await refreshOverview(id)
 }
 onMounted(load)
@@ -200,6 +200,7 @@ onMounted(load)
       :busy="assignmentsBusy"
       :loading="assignmentsLoading"
       :ready="assignmentsReady"
+      :conflicted="assignmentsConflicted"
       :error="assignmentsError"
       :category="assignmentCategory"
       :groups="assignmentGroups"

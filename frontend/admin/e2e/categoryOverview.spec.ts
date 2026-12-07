@@ -295,11 +295,9 @@ test('a failed overview refresh shows retry, never an empty assignment claim', a
 }) => {
   await mockCategoryOverview(page)
   let fail = true
-  let requested = 0
   browserIssueGuard.allowApiError(500, '/api/v1/admin/categories/1/attributes')
   await page.route('**/api/v1/admin/categories/1/attributes', async (route) => {
-    if (route.request().method() !== 'GET' || ++requested === 1 || !fail)
-      return route.fallback()
+    if (route.request().method() !== 'GET' || !fail) return route.fallback()
     await route.fulfill({
       status: 500,
       json: { error: { message: 'Ошибка загрузки характеристик' } },

@@ -54,6 +54,144 @@ test('category assignments remain read-only after loading fails', async ({
   await expect(opener).toBeFocused()
 })
 
+test('one combined write reports a stale draft even after scrolling and reopening loads fresh assignments', async ({
+  page,
+  browserIssueGuard,
+}) => {
+  await page.setViewportSize({ width: 320, height: 660 })
+  await mockCatalogApi(page)
+  const attributes = Array.from({ length: 20 }, (_, index) => ({
+    ...attribute,
+    id: index + 1,
+    name: `Размер ${index + 1}`,
+    slug: `dimension-${index + 1}`,
+  }))
+  await page.route(/\/api\/v1\/admin\/attributes\?/, (route) =>
+    route.fulfill({
+      json: {
+        data: attributes,
+        meta: {
+          current_page: 1,
+          last_page: 1,
+          per_page: 100,
+          total: attributes.length,
+        },
+      },
+    }),
+  )
+  const changes = Promise.withResolvers<void>()
+  const writes: unknown[] = []
+  let latest = false
+  browserIssueGuard.allowApiError(409, '/api/v1/admin/categories/1/assignments')
+  await page.route(
+    '**/api/v1/admin/categories/1/assignments',
+    async (route) => {
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          json: {
+            data: {
+              revision: latest ? 'updated' : 'original',
+              attribute_groups: [{ id: attributeGroup.id, sort_order: 0 }],
+              attributes: latest
+                ? [
+                    {
+                      id: 2,
+                      sort_order: 0,
+                      is_required: false,
+                      attribute_group_id: attributeGroup.id,
+                    },
+                  ]
+                : [],
+            },
+          },
+        })
+        return
+      }
+      writes.push(route.request().postDataJSON())
+      await changes.promise
+      latest = true
+      await route.fulfill({
+        status: 409,
+        json: {
+          error: {
+            code: 'category_assignments_conflict',
+            message: 'Назначения категории изменились.',
+          },
+        },
+      })
+    },
+  )
+
+  await page.goto('/categories')
+  const opener = page.getByRole('button', {
+    name: 'Настроить характеристики категории Керамогранит',
+  })
+  await opener.click()
+  const dialog = page.getByRole('dialog', {
+    name: 'Характеристики: Керамогранит',
+  })
+  const last = dialog.getByRole('checkbox', { name: /^Размер 20\b/ })
+  const save = dialog.getByRole('button', { name: 'Сохранить', exact: true })
+  const cancel = dialog.getByRole('button', { name: 'Отмена', exact: true })
+  await last.scrollIntoViewIfNeeded()
+  await last.press('Space')
+  await expect(last).toBeChecked()
+  try {
+    await save.press('Enter')
+    await expect.poll(() => writes.length).toBe(1)
+    await expect(save).toBeDisabled()
+    await expect(cancel).toBeDisabled()
+    await expect(dialog.getByRole('heading', { level: 2 })).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(dialog).toBeFocused()
+    expect(writes).toEqual([
+      {
+        revision: 'original',
+        attribute_groups: [{ id: attributeGroup.id, sort_order: 0 }],
+        attributes: [{ id: 20, sort_order: 0, is_required: false }],
+      },
+    ])
+  } finally {
+    changes.resolve()
+  }
+
+  const conflict = dialog.getByRole('alert')
+  await expect(conflict).toContainText('Закройте окно и откройте его снова')
+  await expect(conflict).toBeInViewport()
+  await expect(save).toBeDisabled()
+  await expect(last).toBeChecked()
+  await expect(last).toBeDisabled()
+  await expect(cancel).toBeInViewport()
+  await page.keyboard.press('Tab')
+  await expect(
+    dialog.getByRole('button', {
+      name: 'Закрыть окно характеристик категории',
+    }),
+  ).toBeFocused()
+  await page.keyboard.press('Tab')
+  await expect(
+    dialog.getByRole('region', { name: 'Назначения категории', exact: true }),
+  ).toBeFocused()
+  expect(
+    (await new AxeBuilder({ page }).include('[role="dialog"]').analyze())
+      .violations,
+  ).toEqual([])
+  await page.screenshot({
+    path: '.tmp/category-assignments-conflict-320x660.png',
+  })
+
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(opener).toBeFocused()
+  await opener.click()
+  await expect(
+    dialog.getByRole('checkbox', { name: /^Размер 2\b/ }),
+  ).toBeChecked()
+  await expect(last).not.toBeChecked()
+  await expect(save).toBeEnabled()
+  expect(writes).toHaveLength(1)
+})
+
 for (const viewport of [
   { width: 320, height: 900 },
   { width: 640, height: 900 },
@@ -101,9 +239,16 @@ for (const viewport of [
         },
       }),
     )
-    await page.route(
-      /\/api\/v1\/admin\/categories\/1\/attribute-groups$/,
-      (route) => route.fulfill({ json: { data: groups } }),
+    await page.route(/\/api\/v1\/admin\/categories\/1\/assignments$/, (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            revision: 'original',
+            attributes: [],
+            attribute_groups: groups,
+          },
+        },
+      }),
     )
     await page.route(/\/api\/v1\/admin\/attributes\?/, (route) =>
       route.fulfill({

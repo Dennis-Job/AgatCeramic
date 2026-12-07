@@ -3,6 +3,8 @@ import type { Attribute } from '../../attributes/types/attribute.types'
 import type { AttributeGroup } from '../../attribute-groups/types/attributeGroup.types'
 import type {
   Category,
+  CategoryAssignmentsPayload,
+  CategoryAssignmentsSnapshot,
   CategoryAttributeAssignment,
   CategoryAttributeGroupAssignment,
   CategoryPayload,
@@ -40,6 +42,22 @@ export async function saveCategory(
 export async function deleteCategory(id: number): Promise<void> {
   await apiFetch(`/admin/categories/${id}`, {
     method: 'DELETE',
+  })
+}
+export async function getCategoryAssignments(
+  id: number,
+): Promise<CategoryAssignmentsSnapshot> {
+  const response = await apiFetch(`/admin/categories/${id}/assignments`)
+  return ((await response.json()) as { data: CategoryAssignmentsSnapshot }).data
+}
+export async function replaceCategoryAssignments(
+  id: number,
+  payload: CategoryAssignmentsPayload,
+): Promise<void> {
+  await apiFetch(`/admin/categories/${id}/assignments`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
   })
 }
 export async function getCategoryAttributes(id: number): Promise<Attribute[]> {
