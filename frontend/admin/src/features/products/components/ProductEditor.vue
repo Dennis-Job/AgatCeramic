@@ -28,6 +28,8 @@ const {
   opened,
   photosOnly,
   saving,
+  visibilitySaving,
+  canChangeVisibility,
   editing,
   activeStep,
   steps,
@@ -43,7 +45,7 @@ const {
   saveMain,
   saveVisibility,
 } = state
-const { form, copiedFromProduct } = main
+const { form, copiedFromProduct, dirty } = main
 const {
   currentGroup,
   groupRolesPending,
@@ -67,6 +69,10 @@ const stepNavigation = useTemplateRef('stepNavigation')
 function retryAndFocusStep() {
   stepNavigation.value?.focusActiveStep()
   void retrySection()
+}
+function changeVisibility(isActive: boolean) {
+  stepNavigation.value?.focusActiveStep()
+  void saveVisibility(isActive)
 }
 const sectionLabel = computed(() => {
   switch (activeStep.value) {
@@ -117,11 +123,15 @@ const footerNotes = computed(() => {
       'Объедините самостоятельные товары и назначьте характеристики для выбора варианта, индивидуальные и общие.',
       'Первые 25 совпадений той же категории и бренда. Уточните поиск, если товара нет.',
     ]
-  if (activeStep.value === 'review')
+  if (activeStep.value === 'review') {
+    if (visibilitySaving.value) return ['Сохраняем видимость товара…']
+    if (dirty.value)
+      return ['Сначала сохраните изменения на шаге «Основное и продажа».']
     return [
       'Проверьте основные данные перед завершением.',
       'Добавьте товары, которые стоит предложить покупателю вместе с этой позицией.',
     ]
+  }
   return []
 })
 </script>
@@ -339,19 +349,21 @@ const footerNotes = computed(() => {
         ><UiButton
           v-if="!form.is_active"
           type="button"
-          :loading="saving"
-          :disabled="saving"
-          @click="saveVisibility(true)"
-          >{{ saving ? 'Публикация…' : 'Опубликовать товар' }}</UiButton
+          :loading="visibilitySaving"
+          :disabled="!canChangeVisibility"
+          @click="changeVisibility(true)"
+          >{{
+            visibilitySaving ? 'Публикация…' : 'Опубликовать товар'
+          }}</UiButton
         ><UiButton
           v-else
           type="button"
           variant="secondary"
-          :loading="saving"
-          :disabled="saving"
-          @click="saveVisibility(false)"
+          :loading="visibilitySaving"
+          :disabled="!canChangeVisibility"
+          @click="changeVisibility(false)"
           ><EyeOff :size="17" />{{
-            saving ? 'Скрытие…' : 'Скрыть товар'
+            visibilitySaving ? 'Скрытие…' : 'Скрыть товар'
           }}</UiButton
         ></template
       >

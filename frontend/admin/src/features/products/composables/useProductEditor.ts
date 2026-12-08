@@ -31,6 +31,7 @@ export function useProductEditor({
   const photosOnly = ref(false)
   const editing = ref<Product | null>(null)
   const success = ref('')
+  const visibilitySaving = ref(false)
   const { activeStep, reset: resetStep, steps } = useProductEditorSteps()
   const copyingAttributes = ref(false)
   let editorSession = 0
@@ -38,6 +39,9 @@ export function useProductEditor({
 
   const session: ProductEditorSession = { editing, saving, error, success }
   const main = useProductForm(editing, catalog)
+  const canChangeVisibility = computed(
+    () => canManage.value && !saving.value && !main.dirty.value,
+  )
   const groups = useProductGroups(
     session,
     main.copiedFromProduct,
@@ -165,6 +169,7 @@ export function useProductEditor({
   }
 
   function enabled(step: string) {
+    if (visibilitySaving.value) return step === activeStep.value
     return step === 'main' || editing.value !== null
   }
 
@@ -246,9 +251,11 @@ export function useProductEditor({
   }
 
   async function saveVisibility(isActive: boolean) {
-    if (!editing.value || saving.value) return
+    if (!editing.value || !canChangeVisibility.value) return
     saving.value = true
+    visibilitySaving.value = true
     error.value = ''
+    success.value = ''
     try {
       const saved = await main.saveVisibility(editing.value.id, isActive)
       editing.value = saved
@@ -265,6 +272,7 @@ export function useProductEditor({
             ? 'Не удалось опубликовать товар.'
             : 'Не удалось скрыть товар.'
     } finally {
+      visibilitySaving.value = false
       saving.value = false
     }
   }
@@ -274,6 +282,8 @@ export function useProductEditor({
     photosOnly,
     editing,
     saving,
+    visibilitySaving,
+    canChangeVisibility,
     error,
     success,
     canManage,

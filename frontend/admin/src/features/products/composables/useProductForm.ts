@@ -58,6 +58,14 @@ export function useProductForm(
   }: ReturnType<typeof useProductCatalogOptions>,
 ) {
   const form = ref<ProductPayload>(emptyProduct())
+  const changedFields = computed(() => {
+    if (!editing.value) return []
+    const saved = toPayload(editing.value)
+    return (Object.keys(saved) as Array<keyof ProductPayload>).filter(
+      (field) => field !== 'is_active' && form.value[field] !== saved[field],
+    )
+  })
+  const dirty = computed(() => changedFields.value.length > 0)
   const manuallyEditedSlug = ref(false)
   const copiedFromProduct = ref<Product | null>(null)
   const copiedNameError = ref('')
@@ -129,17 +137,23 @@ export function useProductForm(
   }
 
   function save() {
-    return saveProduct(editing.value?.id ?? null, {
+    const payload = {
       ...form.value,
-      is_active: editing.value ? form.value.is_active : false,
       article_number: form.value.article_number || null,
       barcode: form.value.barcode || null,
       old_price: form.value.old_price || null,
-    })
+    }
+    if (!editing.value)
+      return saveProduct(null, { ...payload, is_active: false })
+
+    const changes = Object.fromEntries(
+      changedFields.value.map((field) => [field, payload[field]]),
+    )
+    return saveProduct(editing.value.id, changes)
   }
 
   function saveVisibility(id: number, isActive: boolean) {
-    return saveProduct(id, { ...form.value, is_active: isActive })
+    return saveProduct(id, { is_active: isActive })
   }
 
   return {
@@ -150,6 +164,7 @@ export function useProductForm(
     copiedFromName,
     copiedNameError,
     form,
+    dirty,
     manuallyEditedSlug,
     slugify: productSlug,
     selectedCategory,

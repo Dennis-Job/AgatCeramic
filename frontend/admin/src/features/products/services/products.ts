@@ -181,8 +181,9 @@ export async function getProductImport(id: number): Promise<ProductImport> {
   return ((await response.json()) as { data: ProductImport }).data
 }
 export async function saveProduct(
-  id: number | null,
-  payload: ProductPayload,
+  ...[id, payload]:
+    | [id: number | null, payload: ProductPayload]
+    | [id: number, payload: Partial<ProductPayload>]
 ): Promise<Product> {
   const response = await apiFetch(
     id === null ? '/admin/products' : `/admin/products/${id}`,

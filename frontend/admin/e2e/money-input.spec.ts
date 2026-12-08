@@ -91,9 +91,12 @@ for (const width of [320, 640, 768, 1024, 1280]) {
         req.method() === 'PATCH' && req.url().endsWith('/admin/products/1'),
     )
     await dialog.getByRole('button', { name: 'Сохранить и продолжить' }).click()
-    expect((await clearRequest).postDataJSON()).toMatchObject({
-      price: '1234567.89',
-      old_price: null,
-    })
+    expect((await clearRequest).postDataJSON()).toEqual({ old_price: null })
+    await expect(
+      dialog.getByRole('button', { name: 'Характеристики' }),
+    ).toHaveAttribute('aria-current', 'step')
+    await dialog.getByRole('button', { name: /Основное и продажа/ }).click()
+    await expect(price).toHaveValue('1\u00a0234\u00a0567,89')
+    await expect(oldPrice).toHaveValue('')
   })
 }

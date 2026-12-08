@@ -1189,12 +1189,7 @@ test('editing, hiding and republishing a product keeps the list and stock in syn
   await editDialog
     .getByRole('button', { name: 'Сохранить и продолжить' })
     .click()
-  expect((await edited).postDataJSON()).toMatchObject({
-    name: updatedName,
-    slug: 'monte-tiberio',
-    is_active: true,
-    stock_quantity: 12,
-  })
+  expect((await edited).postDataJSON()).toEqual({ name: updatedName })
   await expect(productRow.getByTestId('product-name-preview')).toHaveText(
     updatedName,
   )
@@ -1224,11 +1219,7 @@ test('editing, hiding and republishing a product keeps the list and stock in syn
 
   const published = waitForUpdate()
   await dialog.getByRole('button', { name: 'Опубликовать товар' }).click()
-  expect((await published).postDataJSON()).toMatchObject({
-    name: updatedName,
-    is_active: true,
-    stock_quantity: 12,
-  })
+  expect((await published).postDataJSON()).toEqual({ is_active: true })
   await expect(
     dialog.getByRole('status').filter({ hasText: 'Товар опубликован.' }),
   ).toBeVisible()

@@ -866,6 +866,11 @@ nullable `primary_image`. The same primary-image projection is present in produc
 candidates, and product-group members so selectors can show the correct standalone product image.
 The endpoints require `catalog.manage` and record `product.created`, `product.updated`, and
 `product.deleted` in the audit log.
+
+Для изменения только видимости отправьте `PATCH /admin/products/{product}` с телом
+`{"is_active": true}` для публикации или `{"is_active": false}` для скрытия. При публикации
+API проверяет обязательные данные сохранённого товара. Ответ содержит актуальные поля товара.
+
 Category responses expose the read-only `sku_prefix`. New root categories receive the next permanent
 code; a child inherits its parent's code. Moving a category subtree changes the prefix used for
 products created there in the future but does not change any existing SKU.

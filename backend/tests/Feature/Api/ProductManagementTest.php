@@ -18,6 +18,7 @@ use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ProductManagementTest extends TestCase
@@ -62,6 +63,47 @@ class ProductManagementTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'product.created', 'entity_id' => $id]);
         $this->assertDatabaseHas('audit_logs', ['action' => 'product.updated', 'entity_id' => $id]);
         $this->assertDatabaseHas('audit_logs', ['action' => 'product.deleted', 'entity_id' => $id]);
+    }
+
+    #[DataProvider('visibilityChanges')]
+    public function test_visibility_only_update_preserves_another_managers_commercial_changes(bool $isActive): void
+    {
+        $visibilityEditor = $this->userWithRole('catalog-manager');
+        $commercialEditor = $this->userWithRole('catalog-manager');
+        $product = Product::factory()->create([
+            'price' => '1990.00',
+            'stock_quantity' => 12,
+            'is_active' => ! $isActive,
+        ]);
+        $path = '/api/v1/admin/products/'.$product->id;
+
+        $this->actingAs($visibilityEditor)->getJson($path)->assertOk()
+            ->assertJsonPath('data.price', '1990.00')
+            ->assertJsonPath('data.stock_quantity', 12)
+            ->assertJsonPath('data.is_active', ! $isActive);
+
+        $this->actingAs($commercialEditor)->patchJson($path, [
+            'price' => '2490.50',
+            'stock_quantity' => 27,
+        ])->assertOk();
+
+        $this->actingAs($visibilityEditor)->patchJson($path, ['is_active' => $isActive])->assertOk()
+            ->assertJsonPath('data.is_active', $isActive)
+            ->assertJsonPath('data.price', '2490.50')
+            ->assertJsonPath('data.stock_quantity', 27);
+
+        $this->assertDatabaseHas('products', [
+            'id' => $product->id,
+            'is_active' => $isActive,
+            'price' => '2490.50',
+            'stock_quantity' => 27,
+        ]);
+    }
+
+    /** @return array<string, array{bool}> */
+    public static function visibilityChanges(): array
+    {
+        return ['publish' => [true], 'hide' => [false]];
     }
 
     public function test_product_validation_and_authorization_are_enforced(): void
