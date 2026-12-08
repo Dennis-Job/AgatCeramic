@@ -35,7 +35,7 @@
     "@playwright/test": "^1.62.1",
     "@types/node": "^24.13.3",
     "@vitejs/plugin-vue": "^6.0.8",
-    "@vue/test-utils": "^2.4.11",
+    "@vue/test-utils": "^2.6.0",
     "@vue/tsconfig": "^0.9.1",
     "eslint": "^10.10.0",
     "eslint-config-prettier": "^10.1.8",
@@ -48,5 +48,13 @@
     "vite": "^8.2.0",
     "vitest": "^4.1.11",
     "vue-tsc": "^3.3.8"
+  },
+  "overrides": {
+    "@vue/test-utils": {
+      "js-beautify": {
+        "glob": "15.0.2",
+        "editorconfig": "4.0.3"
+      }
+    }
   }
 }
