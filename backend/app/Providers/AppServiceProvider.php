@@ -106,6 +106,15 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(5)->by(hash('sha256', $identity));
         });
 
+        RateLimiter::for('admin-profile-confirmation', static function (Request $request): Limit {
+            $user = $request->user();
+            $body = $request->isJson() ? $request->json() : $request->request;
+
+            return $user instanceof User && $body->has('current_password')
+                ? Limit::perMinute(5)->by((string) $user->id)
+                : Limit::none();
+        });
+
         RateLimiter::for('order-create', static fn (Request $request): Limit => Limit::perMinute(5)->by($request->ip()));
         RateLimiter::for('callback-request', static fn (Request $request): Limit => Limit::perMinute(5)->by($request->ip()));
         RateLimiter::for('email-request', static fn (Request $request): Limit => Limit::perMinute(5)->by($request->ip()));

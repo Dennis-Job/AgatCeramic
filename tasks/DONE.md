@@ -20,6 +20,34 @@
 
 ## Декабрь 2026
 
+### TASK-A110 — Подтверждение личности при изменении учётных данных
+
+- **Дата завершения.** 2026-12-08
+- **Результат.** При смене email для входа или задании нового пароля в «Моём профиле»
+  сотрудник вводит текущий пароль при каждом сохранении. Для редактирования имени
+  подтверждение не требуется. Сервер сверяет пароль с актуальной записью под блокировкой
+  и при ошибке отклоняет сохранение всего профиля. Запросы с подтверждением ограничены
+  пятью в минуту на сотрудника. Смена email сохраняет сессию, смена пароля завершает все
+  сессии и возвращает сотрудника на экран входа.
+- **Проверки.** На SQLite прошли 1 045 тестов с 12 условными пропусками, на PostgreSQL
+  17.9 — 25 целевых тестов профиля, аудита и OpenAPI. Прошли PHPStan, Pint,
+  проверка архитектуры и валидация OpenAPI. В Admin прошли ESLint, Prettier, сборка,
+  362 модульных теста и 15 целевых сценариев Chromium. UI Design Guard проверил
+  клавиатурный фокус, загрузку, ошибку и повторное сохранение на ширинах 320, 640,
+  768, 1024 и 1280 px. Блокирующих замечаний нет.
+- **Ограничения.** Axe показал 3,75:1 у текста ошибки при пороге 4,5:1 для утверждённой
+  пары цветов. [Палитра](../docs/ADMIN_APPROVED_PALETTE_TESTS.md#известные-контрастные-ограничения).
+  Аудит Composer сообщил об отдельной уязвимости Laravel
+  [CVE-2026-142610](https://github.com/advisories/GHSA-c25c-x5r7-2v5m).
+- **Выпуск.** Реализовано локально. Выпустить API v31.0, затем сразу Admin.
+  [Порядок перехода](../docs/OPENAPI_MIGRATION_PLAN.md#v310--подтверждение-смены-учётных-данных-admin).
+- **Изменённые файлы.** Backend `AuthController.php`, `UpdateCurrentAdminProfileRequest.php`,
+  `AppServiceProvider.php`, `AdminAuthenticationService.php`, `lang/ru/validation.php`,
+  `routes/api/v1.php`, `AdminAuthenticationTest.php`, `ProfileAuditTest.php`,
+  `OpenApiDocumentationTest.php`. Admin `ProfileWorkspace.vue`, `useProfileEditor.ts`,
+  `services/auth.ts`, `stores/auth.ts`, `e2e/profile.spec.ts`. Документация `API.md`,
+  `CURRENT_STATE.md`, `openapi.json`, `OPENAPI_MIGRATION_PLAN.md`, `TODO.md`, `DONE.md`.
+
 ### TASK-A109 — Компактная выдача списка заказов
 
 - **Дата завершения.** 2026-12-08

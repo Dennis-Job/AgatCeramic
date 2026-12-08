@@ -58,7 +58,12 @@ class AuthController extends Controller
     public function updateProfile(UpdateCurrentAdminProfileRequest $request): AdminUserResource
     {
         $attributes = $request->validated();
-        $user = $this->authenticationService->updateProfile($this->authenticatedAdmin($request), $attributes);
+        unset($attributes['current_password']);
+        $user = $this->authenticationService->updateProfile(
+            $this->authenticatedAdmin($request),
+            $attributes,
+            $request->safe()->string('current_password')->toString(),
+        );
 
         if (array_key_exists('password', $attributes)) {
             Auth::guard('web')->logout();

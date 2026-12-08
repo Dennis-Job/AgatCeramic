@@ -764,8 +764,14 @@ initializes CSRF again. Each submission can send at most one mutation.
   the standard `401 unauthenticated` response.
 - `GET /admin/auth/me` — returns the authenticated active administrator.
 - `PATCH /admin/auth/me` — allows every authenticated administrator to update only their own
-  `name`, `email`, and password. It does not require `admin-users.manage`; it cannot alter roles or
-  status. Changing the password ends the current session and revokes all other sessions.
+  `name`, `email`, and password, without the `admin-users.manage` permission. A change to the
+  login email or a new `password` requires `current_password` with every request. Send
+  `password_confirmation` with a new password. Name edits and resubmitting the existing email
+  after normalization require no confirmation. Missing or incorrect confirmation returns `422`
+  with `error.details.current_password` and leaves the whole profile unchanged. Requests with
+  `current_password` are limited to five per minute per administrator. Additional requests get
+  `429` with `Retry-After`. A successful email change keeps the current session. A successful
+  password change ends the current session and revokes all other sessions.
 - `POST /admin/auth/logout` — invalidates the current session and CSRF token.
 - `POST /admin/auth/forgot-password` — accepts an administrator email and always returns `204` to
   prevent account enumeration. Active accounts receive a single-use password-reset link by email.

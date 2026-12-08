@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { watch } from 'vue'
 import UiNotification from '../../../components/ui/UiNotification.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
 import UiCard from '../../../components/ui/UiCard.vue'
@@ -13,11 +14,22 @@ const {
   email,
   password,
   passwordConfirmation,
+  currentPassword,
+  currentPasswordError,
+  confirmationRequired,
   error,
   success,
   isSubmitting,
   submit,
 } = useProfileEditor()
+
+watch(
+  currentPasswordError,
+  (message) => {
+    if (message) document.getElementById('profile-current-password')?.focus()
+  },
+  { flush: 'post' },
+)
 </script>
 
 <template>
@@ -95,6 +107,33 @@ const {
               /></UiField>
             </div>
           </section>
+          <div v-if="confirmationRequired">
+            <UiField
+              label="Текущий пароль"
+              :error="currentPasswordError"
+              required
+            >
+              <UiInput
+                id="profile-current-password"
+                v-model="currentPassword"
+                class="mt-1.5 w-full font-normal"
+                type="password"
+                name="current_password"
+                autocomplete="current-password"
+                aria-describedby="profile-current-password-help"
+                :aria-invalid="currentPasswordError ? 'true' : undefined"
+                required
+                :disabled="isSubmitting"
+                @update:model-value="currentPasswordError = ''"
+              />
+            </UiField>
+            <p
+              id="profile-current-password-help"
+              class="mt-1 text-sm text-gray-500"
+            >
+              Подтвердите смену email или пароля.
+            </p>
+          </div>
         </div>
         <div class="mt-6 flex justify-end">
           <UiButton

@@ -9,6 +9,14 @@ export type AdminUser = {
   permissions?: string[]
 }
 
+export type AdminProfileUpdate = {
+  name?: string
+  email?: string
+  current_password?: string
+  password?: string
+  password_confirmation?: string
+}
+
 export function currentAdmin(): Promise<AdminUser> {
   return apiData('/admin/auth/me', {
     errorMessage: 'Unauthenticated',
@@ -16,12 +24,9 @@ export function currentAdmin(): Promise<AdminUser> {
   })
 }
 
-export function updateCurrentAdmin(payload: {
-  name?: string
-  email?: string
-  password?: string
-  password_confirmation?: string
-}): Promise<AdminUser> {
+export function updateCurrentAdmin(
+  payload: AdminProfileUpdate,
+): Promise<AdminUser> {
   return apiData('/admin/auth/me', {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },

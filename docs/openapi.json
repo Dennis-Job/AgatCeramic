@@ -2,7 +2,7 @@
     "openapi": "3.1.1",
     "info": {
         "title": "AgatCeramic API",
-        "version": "v30.7",
+        "version": "v31.0",
         "description": "Р С™Р С•Р Р…РЎвЂљРЎР‚Р В°Р С”РЎвЂљ Р С—РЎС“Р В±Р В»Р С‘РЎвЂЎР Р…Р С•Р С–Р С• Р С‘ Р В°Р Т‘Р СР С‘Р Р…Р С‘РЎРѓРЎвЂљРЎР‚Р В°РЎвЂљР С‘Р Р†Р Р…Р С•Р С–Р С• API AgatCeramic. Р вЂ™ РЎРѓР С—Р ВµРЎвЂ Р С‘РЎвЂћР С‘Р С”Р В°РЎвЂ Р С‘РЎР‹ Р Р†Р С”Р В»РЎР‹РЎвЂЎР В°РЎР‹РЎвЂљРЎРѓРЎРЏ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎР‚Р ВµР В°Р В»Р С‘Р В·Р С•Р Р†Р В°Р Р…Р Р…РЎвЂ№Р Вµ Р СР В°РЎР‚РЎв‚¬РЎР‚РЎС“РЎвЂљРЎвЂ№."
     },
     "servers": [
@@ -2007,6 +2007,7 @@
             "patch": {
                 "operationId": "updateCurrentAdminProfile",
                 "summary": "Update the current administrator profile",
+                "description": "Changing the normalized login email or supplying a new password requires the current password with each request. An email change keeps the session valid. A password change ends the current session and revokes other sessions.",
                 "security": [
                     {
                         "sanctumSession": []
@@ -2041,6 +2042,9 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationFailed"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/TooManyRequests"
                     }
                 }
             }
@@ -9988,6 +9992,13 @@
                         "type": "string",
                         "format": "email"
                     },
+                    "current_password": {
+                        "type": "string",
+                        "format": "password",
+                        "minLength": 1,
+                        "writeOnly": true,
+                        "description": "Required in the request body for each change of the login email or password. A missing or incorrect confirmation is reported in error.details.current_password. Requests that include this field are limited to five per minute per administrator."
+                    },
                     "password": {
                         "type": "string",
                         "format": "password",
@@ -9998,8 +10009,11 @@
                         "format": "password"
                     }
                 },
+                "dependentRequired": {
+                    "password": ["current_password", "password_confirmation"]
+                },
                 "additionalProperties": false,
-                "description": "At least one field is required. password_confirmation is required when password is supplied."
+                "description": "Send the profile fields to update. Name changes and resubmitting the existing email require no confirmation."
             },
             "AdminUserCollection": {
                 "type": "object",

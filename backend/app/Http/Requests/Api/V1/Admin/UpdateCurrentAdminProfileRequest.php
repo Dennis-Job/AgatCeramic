@@ -16,6 +16,8 @@ class UpdateCurrentAdminProfileRequest extends FormRequest
     #[\Override]
     protected function prepareForValidation(): void
     {
+        $this->query->remove('current_password');
+
         if ($this->has('email')) {
             $this->merge(['email' => strtolower($this->string('email')->toString())]);
         }
@@ -30,6 +32,7 @@ class UpdateCurrentAdminProfileRequest extends FormRequest
         return [
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'email' => ['sometimes', 'required', 'string', 'email:rfc', 'max:255', Rule::unique('users', 'email')->ignore($user)],
+            'current_password' => ['sometimes', 'required', 'string'],
             'password' => ['sometimes', 'required', 'string', 'min:12', 'confirmed'],
         ];
     }

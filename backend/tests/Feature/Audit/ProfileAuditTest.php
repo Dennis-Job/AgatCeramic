@@ -38,8 +38,9 @@ class ProfileAuditTest extends TestCase
 
     public function test_password_profile_audit_has_only_a_field_name_and_preserves_legacy_metadata(): void
     {
-        $user = User::factory()->create();
-        $updated = $this->app->make(AdminAuthenticationService::class)->updateProfile($user, ['password' => 'private-profile-password']);
+        $user = User::factory()->create(['password' => 'private-current-password']);
+        $updated = $this->app->make(AdminAuthenticationService::class)
+            ->updateProfile($user, ['password' => 'private-profile-password'], 'private-current-password');
 
         $metadata = AuditLog::query()->where('action', 'auth.profile.updated')->sole()->metadata;
         $this->assertSame(['password'], $metadata['fields']);
@@ -47,6 +48,7 @@ class ProfileAuditTest extends TestCase
         $this->assertTrue($metadata['credentials_changed']);
         $this->assertSame([], $metadata['changes'] ?? []);
         $serialized = json_encode($metadata, JSON_THROW_ON_ERROR);
+        $this->assertStringNotContainsString('private-current-password', $serialized);
         $this->assertStringNotContainsString('private-profile-password', $serialized);
         $this->assertStringNotContainsString($updated->getRawOriginal('password'), $serialized);
         $this->assertStringNotContainsString($updated->getRawOriginal('remember_token'), $serialized);

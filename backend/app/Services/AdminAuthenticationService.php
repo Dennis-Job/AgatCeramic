@@ -82,13 +82,18 @@ class AdminAuthenticationService
     }
 
     /** @param array<string, mixed> $attributes */
-    public function updateProfile(User $user, array $attributes): User
+    public function updateProfile(User $user, #[\SensitiveParameter] array $attributes, #[\SensitiveParameter] string $currentPassword = ''): User
     {
-        return DB::transaction(function () use ($user, $attributes): User {
+        return DB::transaction(function () use ($user, $attributes, $currentPassword): User {
             $user = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
-            $before = $this->auditLogService->capture($user);
             $passwordChanged = array_key_exists('password', $attributes);
+            $emailChanged = ($attributes['email'] ?? $user->email) !== $user->email;
 
+            if ($emailChanged || $passwordChanged) {
+                $this->confirmCurrentPassword($user, $currentPassword);
+            }
+
+            $before = $this->auditLogService->capture($user);
             $user->fill($attributes);
             $fields = array_keys(array_diff_key($user->getDirty(), ['remember_token' => true]));
             $changedFields = array_values(array_diff($fields, ['password']));
@@ -111,6 +116,17 @@ class AdminAuthenticationService
 
             return $user->load('roles.permissions');
         });
+    }
+
+    private function confirmCurrentPassword(User $user, #[\SensitiveParameter] string $currentPassword): void
+    {
+        if ($currentPassword === '') {
+            throw ValidationException::withMessages(['current_password' => [__('validation.current_password_required')]]);
+        }
+
+        if (! Hash::check($currentPassword, $user->password)) {
+            throw ValidationException::withMessages(['current_password' => [__('validation.current_password')]]);
+        }
     }
 
     private function throwInvalidPasswordReset(): never

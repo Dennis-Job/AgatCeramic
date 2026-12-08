@@ -4,6 +4,7 @@ import {
   login,
   logout,
   updateCurrentAdmin,
+  type AdminProfileUpdate,
   type AdminUser,
 } from '../services/auth'
 import { ApiError } from '../services/apiError'
@@ -36,13 +37,9 @@ export const useAuthStore = defineStore('auth', {
       await logout()
       this.user = null
     },
-    async updateProfile(payload: {
-      name?: string
-      email?: string
-      password?: string
-      password_confirmation?: string
-    }): Promise<void> {
-      this.user = await updateCurrentAdmin(payload)
+    async updateProfile(payload: AdminProfileUpdate): Promise<void> {
+      const user = await updateCurrentAdmin(payload)
+      this.user = payload.password === undefined ? user : null
     },
   },
 })

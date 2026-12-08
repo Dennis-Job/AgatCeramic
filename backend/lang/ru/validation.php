@@ -6,6 +6,8 @@ return [
     'after_or_equal' => 'Дата в поле :attribute должна быть не раньше :date.',
     'array' => 'Поле :attribute должно быть массивом.',
     'confirmed' => 'Поле :attribute не совпадает с подтверждением.',
+    'current_password' => 'Текущий пароль указан неверно.',
+    'current_password_required' => 'Введите текущий пароль.',
     'date_format' => 'Поле :attribute должно соответствовать формату :format.',
     'distinct' => 'Поле :attribute содержит повторяющееся значение.',
     'email' => 'Поле :attribute должно быть корректным email-адресом.',
@@ -31,6 +33,7 @@ return [
     'attributes' => [
         'action' => 'действие',
         'actor_id' => 'сотрудник',
+        'current_password' => 'текущий пароль',
         'date_from' => 'дата начала',
         'date_to' => 'дата окончания',
         'description' => 'описание',

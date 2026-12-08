@@ -20,6 +20,12 @@ class OpenApiDocumentationTest extends TestCase
         );
 
         $this->assertSame('3.1.1', $specification['openapi']);
+        $profileUpdate = $specification['paths']['/admin/auth/me']['patch'];
+        $profileRequest = $specification['components']['schemas']['UpdateCurrentAdminProfileRequest'];
+        $this->assertSame('#/components/responses/ValidationFailed', $profileUpdate['responses']['422']['$ref']);
+        $this->assertSame('#/components/responses/TooManyRequests', $profileUpdate['responses']['429']['$ref']);
+        $this->assertTrue($profileRequest['properties']['current_password']['writeOnly']);
+        $this->assertSame(['current_password', 'password_confirmation'], $profileRequest['dependentRequired']['password']);
         $this->assertSame('/api/v1', $specification['servers'][0]['url']);
         $this->assertArrayHasKey('/', $specification['paths']);
         $this->assertArrayHasKey('get', $specification['paths']['/']);
