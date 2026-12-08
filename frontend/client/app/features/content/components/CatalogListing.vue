@@ -2,9 +2,10 @@
 import { fetchCatalog } from '~/services/contentPages'
 import PageState from '~/components/shared/PageState.vue'
 import SectionHeading from '~/components/shared/SectionHeading.vue'
+import UiLoadingStatus from '~/components/ui/UiLoadingStatus.vue'
 import ProductCardList from '~/features/product/components/ProductCardList.vue'
 
-defineProps<{ title: string; description: string }>()
+defineProps<{ title: string; description: string; silentLoading?: boolean }>()
 const route = useRoute()
 const headerHeight = useSiteHeaderHeight()
 const stickyCategories = computed(() => /^\/catalog\/?$/.test(route.path))
@@ -86,14 +87,14 @@ const page = computed(() => {
   return typeof raw === 'string' && /^[1-9]\d{0,5}$/.test(raw) ? Number(raw) : 1
 })
 const { requestBase, publicBase } = usePublicApiConfig()
-const {
-  data: catalog,
-  status,
-  error,
-  refresh,
-} = await useAsyncData(
+const result = useAsyncData(
   () => `catalog:${page.value}:${JSON.stringify(filters.value)}`,
   () => fetchCatalog(requestBase, publicBase, page.value, filters.value),
+)
+const { data: catalog, status, error, refresh } = result
+await useCatalogOpening().waitFor(result, status.value === 'pending')
+const listingPending = computed(
+  () => status.value === 'idle' || status.value === 'pending',
 )
 function pageLink(next: number) {
   return {
@@ -119,17 +120,19 @@ function pageLink(next: number) {
       <p v-if="contextLabel" class="catalog-context">
         {{ contextLabel }} · <NuxtLink to="/catalog">Весь каталог</NuxtLink>
       </p>
+      <UiLoadingStatus
+        :message="listingPending ? 'Загружаем товары…' : ''"
+        :silent="silentLoading"
+      />
       <PageState
-        v-if="error || status === 'pending'"
+        v-if="error"
         title="Товары"
-        :message="
-          error ? 'Не удалось загрузить каталог.' : 'Загружаем каталог…'
-        "
-        :error="!!error"
-        :loading="status === 'pending'"
+        message="Не удалось загрузить каталог."
+        error
+        :loading="listingPending"
         @retry="refresh()"
       />
-      <template v-else>
+      <template v-else-if="!listingPending">
         <nav
           v-if="catalog?.categories.length"
           ref="categoriesElement"

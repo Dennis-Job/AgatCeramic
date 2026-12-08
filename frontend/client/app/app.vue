@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import UiLoadingStatus from '~/components/ui/UiLoadingStatus.vue'
 import CartHost from '~/features/cart/components/CartHost.vue'
+
+const { pending: openingCatalog } = useCatalogOpening()
 </script>
 
 <template>
@@ -7,6 +10,10 @@ import CartHost from '~/features/cart/components/CartHost.vue'
   <NuxtLayout>
     <NuxtPage />
   </NuxtLayout>
+  <UiLoadingStatus
+    :message="openingCatalog ? 'Загружаем товары…' : ''"
+    floating
+  />
   <UiSuccessNotification />
   <CartHost />
 </template>

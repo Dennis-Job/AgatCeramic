@@ -104,6 +104,9 @@ test('repeated activation is ignored and an old next page cannot enter new filte
   await page.getByRole('link', { name: 'Показать ещё 3' }).click()
   const loading = page.getByRole('link', { name: 'Загружаем…' })
   await expect(loading).toHaveAttribute('aria-disabled', 'true')
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Загружаем ещё товары…' }),
+  ).toBeInViewport()
   await loading.press('Enter')
   await expect(page.locator('.product-card')).toHaveCount(24)
   await page

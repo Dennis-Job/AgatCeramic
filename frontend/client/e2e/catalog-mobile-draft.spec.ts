@@ -54,12 +54,31 @@ test('plumbing discloses all children and only Apply commits category and filter
   await page.screenshot({
     path: testInfo.outputPath('mobile-draft-plumbing.png'),
   })
-  await drawer.getByRole('button', { name: 'Применить', exact: true }).click()
-  await expect(drawer).toHaveCount(0)
-  await expect(page).toHaveURL(/category=bath/)
-  await expect(page).toHaveURL(/in_stock=1/)
+  let release: () => void = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/v1/catalog?**', async (route) => {
+    if (new URL(route.request().url()).searchParams.has('in_stock')) await held
+    await route.continue()
+  })
+  const loading = page
+    .getByRole('status')
+    .filter({ hasText: 'Обновляем список товаров…' })
+  try {
+    await drawer.getByRole('button', { name: 'Применить', exact: true }).click()
+    await expect(drawer).toHaveCount(0)
+    await expect(page).toHaveURL(/category=bath/)
+    await expect(page).toHaveURL(/in_stock=1/)
+    await expect(loading).toBeInViewport()
+    await expect(page.locator('.product-card')).toHaveCount(24)
+    await page.screenshot({ path: testInfo.outputPath('mobile-updating.png') })
+  } finally {
+    release()
+  }
   await expect(page.locator('.product-card')).toHaveCount(2)
   await expect(page.locator('.product-card').first()).toContainText('Ванна 01')
+  await expect(loading).toBeHidden()
 })
 
 test('disclosure Escape returns to parent; closing and resetting drafts do not change results', async ({

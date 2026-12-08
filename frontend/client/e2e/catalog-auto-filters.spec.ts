@@ -6,7 +6,7 @@ test.beforeEach(async ({ request }) => {
 
 test('desktop filters apply without a button, retain cards while pending and ignore stale responses', async ({
   page,
-}) => {
+}, testInfo) => {
   await page.goto('/catalog?category=tile&page=2#catalog-products')
   const form = page.getByRole('complementary')
   await expect(
@@ -28,9 +28,14 @@ test('desktop filters apply without a button, retain cards while pending and ign
     'aria-busy',
     'true',
   )
+  const loading = page.getByRole('status').filter({
+    hasText: 'Обновляем список товаров…',
+  })
+  await expect(loading).toBeInViewport()
   await expect(page.locator('.product-card')).toHaveCount(3)
   await expect(form.getByLabel('В наличии', { exact: true })).toBeEnabled()
   await expect(form.getByLabel('Серый', { exact: true }).first()).toBeEnabled()
+  await page.screenshot({ path: testInfo.outputPath('catalog-updating.png') })
   await form.getByLabel('В наличии', { exact: true }).uncheck()
   await expect(page).not.toHaveURL(/in_stock=|page=/)
   await expect(page.locator('.product-card')).toHaveCount(24)
@@ -39,12 +44,101 @@ test('desktop filters apply without a button, retain cards while pending and ign
     'aria-busy',
     'false',
   )
+  await expect(loading).toBeHidden()
   await expect(page.locator('.product-card')).toHaveCount(24)
   await form.getByLabel('В наличии', { exact: true }).check()
   await expect(page.locator('.product-card')).toHaveCount(14)
   await page.goBack()
   await expect(form.getByLabel('В наличии', { exact: true })).not.toBeChecked()
   await expect(page.locator('.product-card')).toHaveCount(24)
+})
+
+test('opening the catalog shows a loader until the first product list arrives', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto('/cart')
+  let release: () => void = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/v1/catalog?**', async (route) => {
+    await held
+    await route.continue()
+  })
+
+  const loading = page.getByRole('status').filter({
+    hasText: 'Загружаем товары…',
+  })
+  try {
+    await page.getByRole('link', { name: 'Перейти в каталог' }).click()
+    await expect(loading).toBeInViewport()
+    await expect(loading.locator('[aria-hidden]')).toHaveCSS(
+      'animation-name',
+      'none',
+    )
+    await page.screenshot({ path: testInfo.outputPath('catalog-loading.png') })
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await expect(loading.locator('[aria-hidden]')).not.toHaveCSS(
+      'animation-name',
+      'none',
+    )
+    for (const width of [320, 640, 768, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 800 })
+      await expect(loading).toBeInViewport({ ratio: 1 })
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => document.documentElement.scrollWidth <= window.innerWidth,
+          ),
+        )
+        .toBe(true)
+    }
+    await expect(
+      page.getByText('По вашему запросу ничего не найдено'),
+    ).toBeHidden()
+    await expect(page.locator('.product-card')).toHaveCount(0)
+  } finally {
+    release()
+  }
+  await expect(page.locator('.product-card')).toHaveCount(24)
+  await expect(loading).toBeHidden()
+})
+
+test('returning from a product restores the catalog scroll after delayed loading', async ({
+  page,
+}) => {
+  await page.goto('/catalog')
+  const product = page.locator('.product-card h3 a').nth(19)
+  await product.scrollIntoViewIfNeeded()
+  const savedScroll = await page.evaluate(() => window.scrollY)
+  const href = (await product.getAttribute('href'))!
+  await product.click()
+  await expect(page).toHaveURL(href)
+
+  let release: () => void = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route('**/api/v1/catalog?**', async (route) => {
+    await held
+    await route.continue()
+  })
+
+  try {
+    await page.goBack()
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Загружаем товары…' }),
+    ).toBeInViewport()
+  } finally {
+    release()
+  }
+  await expect(page.locator('.product-card')).toHaveCount(24)
+  await expect
+    .poll(() =>
+      page.evaluate((saved) => Math.abs(window.scrollY - saved), savedScroll),
+    )
+    .toBeLessThan(5)
 })
 
 test('price input debounces complete valid values and an immediate selection flushes the latest price', async ({

@@ -31,6 +31,9 @@ const blocks = computed(() =>
     }
   }),
 )
+const firstCatalogIndex = computed(() =>
+  blocks.value.findIndex((block) => block.type === 'catalog'),
+)
 </script>
 
 <template>
@@ -72,6 +75,7 @@ const blocks = computed(() =>
       v-else-if="block.type === 'catalog'"
       :title="block.data.title"
       :description="block.data.description"
+      :silent-loading="index !== firstCatalogIndex"
     />
   </template>
 </template>

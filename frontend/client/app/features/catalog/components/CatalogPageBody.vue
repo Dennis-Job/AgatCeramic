@@ -5,6 +5,7 @@ import PageIntro from '~/components/shared/PageIntro.vue'
 import PageState from '~/components/shared/PageState.vue'
 import UiButton from '~/components/ui/UiButton.vue'
 import UiDialog from '~/components/ui/UiDialog.vue'
+import UiLoadingStatus from '~/components/ui/UiLoadingStatus.vue'
 import UiSelect from '~/components/ui/UiSelect.vue'
 import BrandBanner from '~/features/brands/components/BrandBanner.vue'
 import CollectionBanner from '~/features/collections/components/CollectionBanner.vue'
@@ -84,12 +85,15 @@ const {
   },
   () => drawer.value,
 )
-await ready
+await useCatalogOpening().waitFor(ready, status.value === 'pending')
 const previousCatalog = shallowRef(responseCatalog.value)
 watch(responseCatalog, (value) => {
   if (value) previousCatalog.value = value
 })
 const catalog = computed(() => responseCatalog.value || previousCatalog.value)
+const listingPending = computed(
+  () => status.value === 'idle' || status.value === 'pending',
+)
 const showPageError = computed(
   () =>
     !props.preview &&
@@ -97,11 +101,7 @@ const showPageError = computed(
     error.value &&
     error.value.statusCode !== 422,
 )
-const more = useCatalogLoadMore(
-  catalog,
-  query,
-  computed(() => status.value === 'pending'),
-)
+const more = useCatalogLoadMore(catalog, query, listingPending)
 const {
   products,
   loading: loadingMore,
@@ -111,6 +111,11 @@ const {
   nextPage,
   nextCount,
 } = more
+const loadingMessage = computed(() => {
+  if (listingPending.value)
+    return catalog.value ? 'Обновляем список товаров…' : 'Загружаем товары…'
+  return loadingMore.value ? 'Загружаем ещё товары…' : ''
+})
 const moreControl = ref<HTMLElement | null>(null)
 const moreCounter = ref<HTMLElement | null>(null)
 watch(
@@ -410,6 +415,7 @@ if (!props.preview) {
 </script>
 
 <template>
+  <UiLoadingStatus :message="loadingMessage" floating />
   <PageError
     v-if="showPageError"
     :status="503"
@@ -477,22 +483,16 @@ if (!props.preview) {
             :hide-collection="!!collection"
             :scoped="scoped"
             @retry="refreshDraftFilters()"
-            :busy="status === 'pending'"
+            :busy="listingPending"
             @apply="commit(undefined, $event)"
             @reset="scoped ? clearFilters() : clear()"
           />
         </aside>
-        <div
-          class="catalog-results"
-          :aria-busy="status === 'pending' || loadingMore"
-        >
+        <div class="catalog-results" :aria-busy="listingPending || loadingMore">
           <div class="catalog-toolbar">
             <div class="catalog-toolbar__heading">
               <h2>{{ listingTitle }}</h2>
-              <p role="status">
-                Товаров: {{ catalog?.meta.total ?? '—'
-                }}<span v-if="status === 'pending'"> · Обновляем…</span>
-              </p>
+              <p role="status">Товаров: {{ catalog?.meta.total ?? '—' }}</p>
             </div>
             <UiButton
               class="catalog-mobile-toggle"
@@ -541,15 +541,10 @@ if (!props.preview) {
                 : 'Попробуйте ещё раз позже.'
             "
             error
+            :loading="listingPending"
             @retry="refresh()"
           />
-          <PageState
-            v-else-if="status === 'pending' && !catalog"
-            title="Товары"
-            message="Загружаем каталог…"
-            loading
-          />
-          <template v-else>
+          <template v-else-if="!listingPending || catalog">
             <ProductCardList
               v-if="catalog?.data.length"
               :products="products"
@@ -587,7 +582,7 @@ if (!props.preview) {
                 <UiButton
                   :to="router.resolve(pageLink(nextPage)).href"
                   variant="outline"
-                  :aria-disabled="loadingMore || status === 'pending'"
+                  :aria-disabled="loadingMore || listingPending"
                   >{{
                     loadingMore ? 'Загружаем…' : `Показать ещё ${nextCount}`
                   }}</UiButton
@@ -632,7 +627,7 @@ if (!props.preview) {
           :hide-collection="!!collection"
           :scoped="!!(draft.category || draft.brand)"
           @retry="refreshDraftFilters()"
-          :busy="status === 'pending'"
+          :busy="listingPending"
           @apply="commit(close)"
           @reset="resetDraft()"
         />

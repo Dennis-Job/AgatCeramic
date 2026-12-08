@@ -20,6 +20,28 @@
 
 ## Декабрь 2026
 
+### Индикатор загрузки списка товаров
+
+- **Дата завершения.** 2026-12-08
+- **Результат.** При переходе к товарной выдаче, изменении фильтров,
+  сортировке и нажатии «Показать ещё» появляется общий индикатор загрузки.
+  Пока обновляется выдача, покупатель видит прежние карточки и может
+  пользоваться фильтрами. Возврат из карточки восстанавливает прокрутку
+  после получения списка.
+- **Проверки.** Production-сборка Client, Nuxt typecheck, Prettier, 7 unit-тестов
+  и 137 сценариев Chromium. Проверены задержанные ответы, применение мобильных
+  фильтров, возврат из карточки, уменьшенное движение и ширины 320–1280 px.
+- **Файлы.** Хост и состояние первого перехода
+  ([app.vue](../frontend/client/app/app.vue), [useCatalogOpening](../frontend/client/app/composables/useCatalogOpening.ts)),
+  общий [UiLoadingStatus](../frontend/client/app/components/ui/UiLoadingStatus.vue),
+  подключение в [CatalogPageBody](../frontend/client/app/features/catalog/components/CatalogPageBody.vue)
+  и CMS ([CatalogListing](../frontend/client/app/features/content/components/CatalogListing.vue),
+  [PageBlocks](../frontend/client/app/features/content/components/PageBlocks.vue)),
+  проверки [фильтров](../frontend/client/e2e/catalog-auto-filters.spec.ts),
+  [мобильного применения](../frontend/client/e2e/catalog-mobile-draft.spec.ts)
+  и [подгрузки](../frontend/client/e2e/catalog-load-more.spec.ts).
+- **Правила интерфейса.** [Client UI-kit](../docs/CLIENT_UI_KIT.md#автоматическая-desktop-фильтрация--ui-037--2026-11-18).
+
 ### TASK-A108 — Защита правок товара при публикации и скрытии
 
 - **Дата завершения.** 2026-12-08
