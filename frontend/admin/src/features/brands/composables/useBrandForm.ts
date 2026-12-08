@@ -59,6 +59,7 @@ export function useBrandForm(
   }
   return {
     open,
+    editing,
     busy,
     mediaPending,
     mediaUploading,

@@ -330,6 +330,18 @@ export async function mockCatalogApi(
       return
     }
 
+    if (path === '/admin/brands/options') {
+      await route.fulfill({
+        json: {
+          data: [
+            { id: 2, name: 'Italon' },
+            { id: brand.id, name: brand.name },
+          ],
+        },
+      })
+      return
+    }
+
     if (path === '/admin/brands') {
       await route.fulfill({
         json:

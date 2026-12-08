@@ -102,6 +102,61 @@ async function openForm(page: Page, edit = false) {
   }
 }
 
+test('brand document search keeps an attached PDF and Enter does not save the form', async ({
+  page,
+}) => {
+  const api = await mockDocuments(page)
+  const requests: string[] = []
+  await page.route('**/api/v1/admin/media?*', (route) => {
+    const url = new URL(route.request().url())
+    if (url.searchParams.get('kind') !== 'document') return route.fallback()
+    const search = url.searchParams.get('search') || ''
+    const pageNumber = Number(url.searchParams.get('page') || 1)
+    requests.push(`${search}:${pageNumber}`)
+    return route.fulfill({
+      json: {
+        data: pageNumber === 2 ? [uploaded] : [],
+        meta: {
+          current_page: pageNumber,
+          last_page: search ? 2 : 1,
+          per_page: 25,
+          total: search ? 26 : 0,
+        },
+      },
+    })
+  })
+  const detailRequests: string[] = []
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname
+    if (/\/admin\/media\/\d+$/.test(path)) detailRequests.push(path)
+  })
+  const { dialog, save } = await openForm(page, true)
+  const attached = dialog.getByRole('checkbox', {
+    name: `${document.title}, файл ${document.id}`,
+  })
+  await expect(attached).toBeChecked()
+  const search = dialog.getByRole('searchbox', {
+    name: 'Поиск: Документы бренда',
+  })
+  await search.fill('новый')
+  await search.press('Enter')
+  await expect.poll(() => requests).toEqual([':1', 'новый:1'])
+  expect(api.saves).toEqual([])
+  await expect(attached).toBeChecked()
+  await dialog.getByRole('button', { name: 'Показать ещё' }).click()
+  await expect(search).toBeFocused()
+  const secondPageFile = dialog.getByRole('checkbox', {
+    name: `${uploaded.title}, файл ${uploaded.id}`,
+  })
+  await secondPageFile.press('Space')
+  await expect(secondPageFile).toBeChecked()
+  await save.click()
+  await expect(dialog).toHaveCount(0)
+  expect(requests).toEqual([':1', 'новый:1', 'новый:2'])
+  expect(detailRequests).toEqual([])
+  expect(api.saves[0]?.document_ids).toEqual([document.id, uploaded.id])
+})
+
 for (const edit of [false, true]) {
   test(`brand ${edit ? 'edit' : 'create'} uploads PDF and saves its attachment`, async ({
     page,

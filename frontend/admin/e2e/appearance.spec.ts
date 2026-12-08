@@ -898,10 +898,8 @@ test('appearance exposes media selection and upload for a media manager', async 
     page.getByRole('button', { name: 'Выберите или перетащите логотип' }),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Выбрать из загруженных' }).click()
-  await expect(
-    page.getByRole('button', { name: 'Логотип сайта', exact: true }),
-  ).toBeVisible()
-  await expect(page.getByText('Изображений пока нет.')).toBeVisible()
+  await page.getByRole('button', { name: 'Логотип сайта', exact: true }).click()
+  await expect(page.getByText('Изображения не найдены.')).toBeVisible()
 })
 
 test('logo selection stays usable and accessible in narrow screens and the desktop inspector', async ({

@@ -154,6 +154,7 @@ Route::put('categories/{category}/attribute-groups', [CategoryAttributeControlle
 Route::apiResource('categories', CategoryController::class);
 Route::apiResource('attribute-groups', AttributeGroupController::class);
 Route::apiResource('attributes', AttributeController::class);
+Route::get('brands/options', [BrandController::class, 'options'])->name('brands.options');
 Route::apiResource('brands', BrandController::class);
 Route::apiResource('collections', ProductCollectionController::class);
 Route::get('products/filter-counts', [ProductController::class, 'filterCounts'])->name('products.filter-counts');

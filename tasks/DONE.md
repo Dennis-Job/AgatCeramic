@@ -20,6 +20,58 @@
 
 ## Декабрь 2026
 
+### TASK-A106 — Облегчённые справочники для селекторов Admin
+
+- **Дата завершения.** 2026-12-08
+- **Результат.** Форма товара и фильтр списка получают `id` и `name` брендов одним
+  запросом. Медиаселекторы ищут по названию или ID на сервере и догружают по 25 записей.
+  Уже выбранные файлы отображаются при смене страницы и поискового запроса. Для бренда
+  используются уже полученные логотип и PDF. Остальные сохранённые файлы при необходимости
+  запрашиваются по ID. Рабочие области брендов и медиатеки получают полные записи
+  с прежними правами доступа.
+- **Замер.** На SQLite использованы наборы из 25 и 250 брендов и такого же числа
+  изображений. У каждого бренда один логотип и один общий PDF. Замерены число HTTP-запросов,
+  сумма байтов несжатых JSON-ответов и число SELECT к таблицам брендов и медиа,
+  включая связи и подсчёт. Запросы авторизации и сессии из счётчика исключены.
+
+  | Сценарий | Записей | HTTP до → после | JSON, байт до → после | SELECT до → после |
+  | --- | ---: | ---: | ---: | ---: |
+  | Справочник брендов | 25 | 1 → 1 | 24 987 → 901 | 4 → 1 |
+  | Справочник брендов | 250 | 10 → 1 | 261 922 → 9 152 | 40 → 1 |
+  | Первое открытие списка изображений | 25 | 1 → 1 | 9 526 → 9 559 | 2 → 2 |
+  | Первое открытие списка изображений | 250 | 10 → 1 | 105 722 → 10 663 | 20 → 2 |
+
+  Поиск с одним совпадением занял 960 байт и два SELECT в обоих наборах. Восстановление
+  выбранного изображения по ID заняло 367 байт и один SELECT. Пустое поле изображения
+  без открытого списка запросов не выполняет.
+- **Проверки.** Backend: 1 029 тестов SQLite и 12 условных пропусков, 17 целевых тестов
+  PostgreSQL 17.9, PHPStan, Pint, архитектурная проверка и совместимость OpenAPI v30.6.
+  Admin: 361 unit-тест, сборка, ESLint, Prettier, пять целевых сценариев Chromium
+  и десять независимых сценариев UI Design Guard на ширинах 320, 640, 768, 1024 и 1280 px.
+- **Полный Chromium-прогон.** Прошли 788 из 794 сценариев. Четыре расходящихся с эталонами
+  PNG побайтно совпали с результатом прогона исходной сборки. Тест пустой медиавыдачи
+  прошёл после обновления ожидания, тест скачивания товаров на 1024 px прошёл отдельно
+  после `ERR_NO_BUFFER_SPACE` в параллельном прогоне.
+- **Выпуск.** Сначала обновить API, затем Admin. Миграций БД нет.
+- **Материалы.** [Справочник брендов](../docs/API.md#бренды),
+  [поиск медиа](../docs/API.md#медиатека),
+  [выпуск и откат](../docs/OPENAPI_MIGRATION_PLAN.md#v306--справочники-для-селекторов-admin),
+  [проверка справочника в товаре](../frontend/admin/e2e/productEditorLoading.spec.ts),
+  [выбор изображения](../frontend/admin/e2e/categoryImages.spec.ts) и
+  [выбор PDF](../frontend/admin/e2e/brandDocuments.spec.ts).
+- **Файлы.** Backend: `BrandController.php`, `MediaController.php`, `ListMediaRequest.php`,
+  `BrandOptionResource.php`, `BrandQuery.php`, `MediaQuery.php`, `routes/api/v1/admin.php`,
+  `BrandManagementTest.php`, `MediaLibraryTest.php`.
+  Admin: `UiSelect.vue`, `UI_KIT.md`, `BrandFormDialog.vue`, `BrandsWorkspace.vue`,
+  `useBrandForm.ts`, `brands.ts`, `brand.types.ts`, `MediaImageEditor.vue`,
+  `MediaOptionsSelect.vue`, `MediaReferenceField.vue`, `useMediaOptions.ts`, `media.ts`,
+  `useProductCatalogOptions.ts`. Проверки Admin: `appearanceLogo.test.ts`,
+  `adminBaselineApi.ts`, `appearance.spec.ts`, `brandDocuments.spec.ts`, `catalogApi.ts`,
+  `categoryImages.spec.ts`, `content-blocks.spec.ts`, `page-intro.spec.ts`,
+  `productEditorLoading.spec.ts`, `productFilterCounts.spec.ts`.
+  Документация: `API.md`, `openapi.json`, `OPENAPI_MIGRATION_PLAN.md`,
+  `ADMIN_2026-12-03_AUDIT.md`, `TODO.md`, `DONE.md`.
+
 ### TASK-A105 — Сокращение фоновых запросов уведомлений
 
 - **Дата завершения.** 2026-12-07

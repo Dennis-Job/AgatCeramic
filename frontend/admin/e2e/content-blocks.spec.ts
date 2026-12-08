@@ -105,8 +105,11 @@ async function fixture(
       stored = { ...stored, has_unpublished_changes: false }
       return route.fulfill({ json: { data: stored } })
     }
-    if (path === '/admin/media' && method === 'GET') {
+    if (path === `/admin/media/${media.id}` && method === 'GET') {
       mediaReads++
+      return route.fulfill({ json: { data: media } })
+    }
+    if (path === '/admin/media' && method === 'GET') {
       return route.fulfill({
         json: {
           data: [media],

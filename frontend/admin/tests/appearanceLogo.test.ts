@@ -4,7 +4,8 @@ import MediaImageEditor from '../src/features/media/components/MediaImageEditor.
 
 const state = vi.hoisted(() => ({
   permissions: [] as string[],
-  getAllMedia: vi.fn(),
+  getMedia: vi.fn(),
+  getMediaById: vi.fn(),
   uploadMedia: vi.fn(),
 }))
 vi.mock('../src/stores/auth', () => ({
@@ -14,13 +15,18 @@ vi.mock('../src/stores/auth', () => ({
   }),
 }))
 vi.mock('../src/features/media/services/media', () => ({
-  getAllMedia: state.getAllMedia,
+  getMedia: state.getMedia,
+  getMediaById: state.getMediaById,
   uploadMedia: state.uploadMedia,
 }))
 
 beforeEach(() => {
   state.permissions = ['content.manage']
-  state.getAllMedia.mockReset().mockResolvedValue([])
+  state.getMedia.mockReset().mockResolvedValue({
+    data: [],
+    meta: { current_page: 1, last_page: 1 },
+  })
+  state.getMediaById.mockReset().mockRejectedValue(new Error('Файл недоступен'))
   state.uploadMedia.mockReset()
 })
 
@@ -38,7 +44,8 @@ function editor(modelValue: number | null = null, restricted = true) {
 test('content editors cannot select, clear or upload a restricted logo and an empty value does not request media', async () => {
   const wrapper = editor()
   await flushPromises()
-  expect(state.getAllMedia).not.toHaveBeenCalled()
+  expect(state.getMedia).not.toHaveBeenCalled()
+  expect(state.getMediaById).not.toHaveBeenCalled()
   expect(wrapper.find('input[type="file"]').exists()).toBe(false)
   expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
   expect(wrapper.text()).not.toContain('Выбрать из загруженных')
@@ -49,18 +56,18 @@ test('content editors cannot select, clear or upload a restricted logo and an em
 })
 
 test('content editors can still see the selected logo without acquiring media controls', async () => {
-  state.getAllMedia.mockResolvedValue([
-    {
-      id: 7,
-      title: 'Логотип',
-      alt: 'AgatCeramic',
-      url: '/logo.png',
-      thumbnail_url: '/logo-small.png',
-    },
-  ])
+  state.getMediaById.mockResolvedValue({
+    id: 7,
+    kind: 'image',
+    title: 'Логотип',
+    alt: 'AgatCeramic',
+    url: '/logo.png',
+    thumbnail_url: '/logo-small.png',
+  })
   const wrapper = editor(7)
   await flushPromises()
-  expect(state.getAllMedia).toHaveBeenCalledWith('image')
+  expect(state.getMediaById).toHaveBeenCalledWith(7, expect.any(AbortSignal))
+  expect(state.getMedia).not.toHaveBeenCalled()
   expect(wrapper.find('img').attributes('src')).toBe('/logo-small.png')
   expect(wrapper.text()).not.toContain('Выбрать из загруженных')
   expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
@@ -70,9 +77,20 @@ test('content editors can still see the selected logo without acquiring media co
 test('the existing unrestricted image editor keeps content-editor library access', async () => {
   const wrapper = editor(null, false)
   await flushPromises()
-  expect(state.getAllMedia).toHaveBeenCalledWith('image')
+  expect(state.getMedia).not.toHaveBeenCalled()
   expect(wrapper.text()).toContain('Выбрать из загруженных')
   expect(wrapper.find('input[type="file"]').exists()).toBe(false)
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text() === 'Выбрать из загруженных')!
+    .trigger('click')
+  await wrapper.get('button[aria-label="Логотип сайта"]').trigger('click')
+  await flushPromises()
+  expect(state.getMedia).toHaveBeenCalledWith('image', {
+    page: 1,
+    search: '',
+    signal: expect.any(AbortSignal),
+  })
   wrapper.unmount()
 })
 
@@ -94,6 +112,7 @@ test('a page source image has one preview and an explicit source choice; unavail
   expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false)
   expect(wrapper.text()).not.toContain('Без изображения')
   await wrapper.setProps({ modelValue: 99 })
+  await flushPromises()
   expect(wrapper.text()).toContain('Использовать исходное изображение')
   expect(wrapper.find('img').exists()).toBe(false)
   expect(wrapper.text()).toContain('Выбран файл #99. Предпросмотр недоступен.')

@@ -1,6 +1,15 @@
 <script setup lang="ts">
 // Source-of-truth select primitive.
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onBeforeUpdate,
+  onUpdated,
+  ref,
+  useId,
+  watch,
+} from 'vue'
 import { Check, ChevronDown, X } from '@lucide/vue'
 
 type SelectOption = { label: string; value: string }
@@ -14,6 +23,7 @@ const props = withDefaults(
     descriptionId?: string
     searchable?: boolean
     searchPlaceholder?: string
+    searchMaxLength?: number
     remoteSearch?: boolean
     searchStatus?: string
     clearable?: boolean
@@ -25,6 +35,7 @@ const props = withDefaults(
     descriptionId: '',
     searchable: false,
     searchPlaceholder: 'Начните вводить для поиска',
+    searchMaxLength: undefined,
     searchStatus: '',
     clearable: false,
     teleportMenu: false,
@@ -43,6 +54,7 @@ const menu = ref<HTMLElement | null>(null)
 const menuStyle = ref<Record<string, string>>({})
 const search = ref('')
 const searchInput = ref<HTMLInputElement | null>(null)
+const menuFooter = ref<HTMLElement | null>(null)
 const menuId = useId()
 const selectedDescriptionId = useId()
 const describedBy = computed(() =>
@@ -81,6 +93,21 @@ function toggle(): void {
 
 watch([isOpen, search], ([open, query]) => {
   if (open && props.remoteSearch) emit('search', query)
+})
+
+let focusedFooter: Element | null = null
+let previousOptionCount = 0
+onBeforeUpdate(() => {
+  focusedFooter = menuFooter.value?.contains(document.activeElement)
+    ? document.activeElement
+    : null
+  if (focusedFooter) previousOptionCount = optionButtons().length
+})
+onUpdated(() => {
+  if (!focusedFooter || !isOpen.value) return
+  const firstAdded = optionButtons()[previousOptionCount]
+  if (firstAdded) firstAdded.focus()
+  else if (!focusedFooter.isConnected) searchInput.value?.focus()
 })
 
 function optionButtons(): HTMLButtonElement[] {
@@ -279,6 +306,7 @@ onBeforeUnmount(() => {
             type="search"
             class="min-h-[var(--admin-control-height-md)] w-full min-w-0 rounded-md border border-gray-200 px-3 py-1.5 text-sm outline-none admin-control-focus"
             :placeholder="searchPlaceholder"
+            :maxlength="searchMaxLength"
             :aria-label="`Поиск: ${accessibleName}`"
           />
         </div>
@@ -315,6 +343,9 @@ onBeforeUnmount(() => {
           >
             Ничего не найдено
           </p>
+        </div>
+        <div v-if="$slots.footer" ref="menuFooter" class="px-2">
+          <slot name="footer" />
         </div>
       </div>
     </Teleport>

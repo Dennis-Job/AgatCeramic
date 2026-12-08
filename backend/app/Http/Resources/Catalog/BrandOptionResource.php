@@ -1,0 +1,18 @@
+<?php
+
+namespace App\Http\Resources\Catalog;
+
+use App\Http\Resources\ApiResource;
+use App\Models\Brand;
+use Illuminate\Http\Request;
+
+/** @extends ApiResource<Brand> */
+class BrandOptionResource extends ApiResource
+{
+    /** @return array{id: int, name: string} */
+    #[\Override]
+    public function toArray(Request $request): array
+    {
+        return ['id' => $this->id, 'name' => $this->name];
+    }
+}

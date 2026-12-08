@@ -1,6 +1,5 @@
-import { apiFetch } from '../../../services/api'
+import { apiData, apiFetch } from '../../../services/api'
 import {
-  loadAllPages,
   withPage,
   type PageRequest,
   type PaginatedResponse,
@@ -9,19 +8,21 @@ import type { Media } from '../types/media.types'
 
 export async function getMedia(
   kind?: Media['kind'],
-  request: PageRequest = {},
+  request: PageRequest & { search?: string; signal?: AbortSignal } = {},
 ): Promise<PaginatedResponse<Media>> {
   const query = new URLSearchParams()
   if (kind) query.set('kind', kind)
+  if (request.search) query.set('search', request.search)
   withPage(query, request)
   const response = await apiFetch(
     `/admin/media${query.size ? `?${query}` : ''}`,
+    { signal: request.signal },
   )
   return (await response.json()) as PaginatedResponse<Media>
 }
 
-export function getAllMedia(kind: Media['kind']): Promise<Media[]> {
-  return loadAllPages((request) => getMedia(kind, request))
+export function getMediaById(id: number, signal: AbortSignal): Promise<Media> {
+  return apiData<Media>(`/admin/media/${id}`, { signal })
 }
 
 export async function uploadMedia(

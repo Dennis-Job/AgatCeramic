@@ -2,7 +2,7 @@
     "openapi": "3.1.1",
     "info": {
         "title": "AgatCeramic API",
-        "version": "v30.5",
+        "version": "v30.6",
         "description": "Р С™Р С•Р Р…РЎвЂљРЎР‚Р В°Р С”РЎвЂљ Р С—РЎС“Р В±Р В»Р С‘РЎвЂЎР Р…Р С•Р С–Р С• Р С‘ Р В°Р Т‘Р СР С‘Р Р…Р С‘РЎРѓРЎвЂљРЎР‚Р В°РЎвЂљР С‘Р Р†Р Р…Р С•Р С–Р С• API AgatCeramic. Р вЂ™ РЎРѓР С—Р ВµРЎвЂ Р С‘РЎвЂћР С‘Р С”Р В°РЎвЂ Р С‘РЎР‹ Р Р†Р С”Р В»РЎР‹РЎвЂЎР В°РЎР‹РЎвЂљРЎРѓРЎРЏ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎР‚Р ВµР В°Р В»Р С‘Р В·Р С•Р Р†Р В°Р Р…Р Р…РЎвЂ№Р Вµ Р СР В°РЎР‚РЎв‚¬РЎР‚РЎС“РЎвЂљРЎвЂ№."
     },
     "servers": [
@@ -4118,6 +4118,43 @@
                 }
             }
         },
+        "/admin/brands/options": {
+            "get": {
+                "operationId": "listBrandOptions",
+                "summary": "List brand options",
+                "description": "Requires catalog.manage. Returns all brands, including inactive brands, ordered by name and ID.",
+                "security": [{ "sanctumSession": [] }],
+                "responses": {
+                    "200": {
+                        "description": "Brand options for selectors",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": ["data"],
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "required": ["id", "name"],
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                    "id": { "type": "integer" },
+                                                    "name": { "type": "string" }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": { "$ref": "#/components/responses/Unauthenticated" },
+                    "403": { "$ref": "#/components/responses/Forbidden" }
+                }
+            }
+        },
         "/admin/brands/{brand}": {
             "parameters": [
                 {
@@ -5750,7 +5787,7 @@
             "get": {
                 "operationId": "listMedia",
                 "summary": "List managed media",
-                "description": "Requires media.manage, catalog.manage or content.manage. Optional kind filter; 25 items per page.",
+                "description": "Requires media.manage, catalog.manage or content.manage. Returns up to 25 items per page in descending ID order. The kind and search filters can be combined.",
                 "security": [
                     {
                         "sanctumSession": []
@@ -5768,6 +5805,19 @@
                                 "document"
                             ]
                         }
+                    },
+                    {
+                        "name": "search",
+                        "in": "query",
+                        "required": false,
+                        "description": "Literal case-insensitive title substring or exact positive numeric ID. Whitespace is trimmed and empty values omit the filter.",
+                        "schema": { "type": ["string", "null"], "maxLength": 255 }
+                    },
+                    {
+                        "name": "page",
+                        "in": "query",
+                        "required": false,
+                        "schema": { "type": "integer", "minimum": 1, "default": 1 }
                     }
                 ],
                 "responses": {

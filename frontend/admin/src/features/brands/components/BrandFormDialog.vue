@@ -11,7 +11,7 @@ import UiButton from '../../../components/ui/UiButton.vue'
 import UiDialog from '../../../components/ui/UiDialog.vue'
 import UiDialogFooter from '../../../components/ui/UiDialogFooter.vue'
 import { COUNTRY_OPTIONS } from '../../../constants/countries'
-import type { BrandPayload } from '../types/brand.types'
+import type { Brand, BrandPayload } from '../types/brand.types'
 import { slugPattern } from '../../catalog/validation/slug'
 import MediaImageEditor from '../../media/components/MediaImageEditor.vue'
 import MediaReferenceField from '../../media/components/MediaReferenceField.vue'
@@ -19,6 +19,7 @@ import MediaReferenceField from '../../media/components/MediaReferenceField.vue'
 const imagePreviewOpen = ref(false)
 defineProps<{
   open: boolean
+  editing: Brand | null
   title: string
   busy: boolean
   mediaPending: boolean
@@ -119,6 +120,7 @@ watch(
           /></label>
           <MediaImageEditor
             label="Логотип бренда"
+            :initial-file="editing?.logo"
             preview-label="Увеличить логотип бренда"
             remove-label="Убрать логотип бренда"
             upload-success-message="Логотип загружен и выбран. Сохраните бренд, чтобы применить его."
@@ -146,6 +148,7 @@ watch(
           <MediaReferenceField
             kind="document"
             label="Документы бренда"
+            :initial-files="editing?.documents"
             inline-upload
             upload-success-message="Документ загружен и выбран. Сохраните бренд, чтобы прикрепить его."
             :model-value="form.document_ids"

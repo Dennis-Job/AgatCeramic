@@ -11,7 +11,7 @@ test('product badges show scoped totals and reset has surface and hover states',
   let categoryRequests = 0
   page.on('request', (request) => {
     const path = new URL(request.url()).pathname
-    if (path.endsWith('/admin/brands')) brandRequests += 1
+    if (path.endsWith('/admin/brands/options')) brandRequests += 1
     if (path.endsWith('/admin/categories/tree')) categoryRequests += 1
   })
   await page.route('**/api/v1/admin/products/filter-counts*', (route) => {

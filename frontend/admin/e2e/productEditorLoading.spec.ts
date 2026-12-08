@@ -10,6 +10,24 @@ async function openEditor(page: Page) {
   return page.getByRole('dialog', { name: 'Монте Тиберио' })
 }
 
+test('product filter and editor share the compact brand options request', async ({
+  page,
+}) => {
+  await mockCatalogApi(page)
+  const requests: string[] = []
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname
+    if (path.startsWith('/api/v1/admin/brands')) requests.push(path)
+  })
+  await page.goto('/products')
+  const dialog = await openEditor(page)
+  await dialog.getByRole('button', { name: 'Бренд', exact: true }).click()
+  await expect(
+    page.getByRole('button', { name: 'Italon', exact: true }),
+  ).toBeVisible()
+  expect(requests).toEqual(['/api/v1/admin/brands/options'])
+})
+
 test('requests section data only when needed and reloads after reopening', async ({
   page,
 }) => {

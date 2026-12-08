@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import UiNotification from '../../../components/ui/UiNotification.vue'
+import UiAlert from '../../../components/ui/UiAlert.vue'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { FileText } from '@lucide/vue'
-import UiSelect from '../../../components/ui/UiSelect.vue'
 import UiCheckbox from '../../../components/ui/UiCheckbox.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
 import UiField from '../../../components/ui/UiField.vue'
@@ -14,11 +14,13 @@ import { useInlineMediaUpload } from '../composables/useInlineMediaUpload'
 import { useMediaOptions } from '../composables/useMediaOptions'
 import type { Media } from '../types/media.types'
 import MediaImagePreview from './MediaImagePreview.vue'
+import MediaOptionsSelect from './MediaOptionsSelect.vue'
 
 const props = defineProps<{
   kind: Media['kind']
   label: string
   modelValue: number | null | number[]
+  initialFiles?: Media[]
   disabled?: boolean
   inlineUpload?: boolean
   uploadSuccessMessage?: string
@@ -48,18 +50,53 @@ const canSelect = computed(
     canManage.value ||
     (!props.requireManagePermission && canPreview.value),
 )
-const { options, loading, error, load } = useMediaOptions(
-  props.kind,
-  () => canSelect.value || (canPreview.value && Boolean(props.modelValue)),
-  props.loadOptions,
-)
+const mediaOptions = useMediaOptions(props.kind, {
+  canBrowse: canSelect,
+  canReadSelection: () => canManage.value || canPreview.value,
+  selection: () => props.modelValue,
+  initialFiles: () => props.initialFiles,
+  eager: props.kind === 'document',
+  loadOptions: props.loadOptions,
+})
+const {
+  options,
+  loading,
+  error,
+  hasMore,
+  selectedFiles,
+  selectionLoading,
+  selectionError,
+  remember,
+  search,
+  loadMore,
+  retry,
+  loadSelection,
+} = mediaOptions
+const documentSearch = ref('')
+const documentSearchInput = ref<InstanceType<typeof UiInput> | null>(null)
+const documentPageAction = ref<InstanceType<typeof UiButton> | null>(null)
+watch(documentSearch, search)
+watch([error, hasMore], ([listError, more]) => {
+  if (
+    !listError &&
+    !more &&
+    documentPageAction.value?.$el === document.activeElement
+  )
+    void nextTick(() =>
+      documentSearchInput.value?.$el.querySelector('input')?.focus(),
+    )
+})
+const visibleDocuments = computed(() => {
+  const resultIds = new Set(options.value.map((item) => item.id))
+  return [
+    ...selectedFiles.value.filter((item) => !resultIds.has(item.id)),
+    ...options.value,
+  ]
+})
 const upload = useInlineMediaUpload(
   props.kind,
   (media) => {
-    options.value = [
-      media,
-      ...options.value.filter((item) => item.id !== media.id),
-    ]
+    remember(media)
     emit(
       'update:modelValue',
       props.kind === 'document' ? [...selected.value, media.id] : media.id,
@@ -71,9 +108,7 @@ watch(
   () => upload.uploading.value || Boolean(upload.file.value),
   (value) => emit('pending', value),
 )
-const preview = computed(() =>
-  options.value.find((item) => item.id === props.modelValue),
-)
+const preview = computed(() => selectedFiles.value[0])
 const previewUrl = computed(
   () =>
     preview.value?.thumbnail_url ||
@@ -101,7 +136,6 @@ function toggle(id: number, checked: boolean) {
 function chooseDocumentFiles(files: FileList | null) {
   if (
     props.disabled ||
-    loading.value ||
     upload.uploading.value ||
     !canManage.value ||
     !files?.length
@@ -128,27 +162,21 @@ async function cancelFile() {
         {{ modelValue ? `Выбран файл #${modelValue}.` : 'Файл не выбран.' }}
         Выбор и загрузка доступны сотруднику с правом управления медиа.
       </p>
-      <p
-        v-if="loading && modelValue"
-        class="mt-1 text-sm text-gray-500"
-        role="status"
-      >
-        Загрузка выбранного изображения…
-      </p>
-      <UiNotification v-else-if="error">
-        {{ error }}
-      </UiNotification>
       <UiImagePreview
-        v-if="kind === 'image' && modelValue && !loading"
+        v-if="kind === 'image' && modelValue && !selectionLoading"
         :url="preview?.thumbnail_url || preview?.url || null"
         :alt="preview?.alt || label"
         class="mt-2 max-w-sm"
       />
     </template>
-    <p v-else-if="loading" class="mt-1 text-sm text-gray-500" role="status">
+    <p
+      v-else-if="loadOptions && loading"
+      class="mt-1 text-sm text-gray-500"
+      role="status"
+    >
       Загрузка файлов…
     </p>
-    <div v-else-if="error" class="mt-1">
+    <div v-else-if="loadOptions && error" class="mt-1">
       <UiNotification>{{ error }}</UiNotification>
       <UiButton
         type="button"
@@ -156,27 +184,19 @@ async function cancelFile() {
         size="sm"
         class="mt-2"
         :disabled="disabled || upload.uploading.value"
-        @click="load"
+        @click="retry"
         >Повторить загрузку</UiButton
       >
     </div>
     <template v-else-if="kind === 'image'">
-      <UiSelect
-        :model-value="modelValue === null ? '' : String(modelValue)"
-        :options="[
-          { label: emptyImageLabel ?? 'Без изображения', value: '' },
-          ...options.map((item) => ({
-            label: `${item.title} (#${item.id})`,
-            value: String(item.id),
-          })),
-        ]"
-        :accessible-name="label"
-        searchable
-        teleport-menu
+      <MediaOptionsSelect
+        :model-value="typeof modelValue === 'number' ? modelValue : null"
+        :state="mediaOptions"
+        :empty-label="emptyImageLabel ?? 'Без изображения'"
+        :label="label"
+        :local-search="Boolean(loadOptions)"
         :disabled="disabled || upload.uploading.value"
-        @update:model-value="
-          emit('update:modelValue', $event ? Number($event) : null)
-        "
+        @update:model-value="emit('update:modelValue', $event)"
       />
       <UiImagePreview
         v-if="inlineUpload"
@@ -191,7 +211,7 @@ async function cancelFile() {
         class="mt-2 h-20 w-20 max-w-full"
       />
       <p
-        v-if="modelValue && !preview"
+        v-if="modelValue && !preview && !selectionLoading && !selectionError"
         class="mt-1 text-sm text-gray-500"
         role="status"
       >
@@ -199,44 +219,99 @@ async function cancelFile() {
         Выберите другой файл или обновите список.
       </p>
       <p
-        v-if="!options.length"
+        v-if="loadOptions && !options.length"
         class="mt-1 text-sm text-gray-500"
         role="status"
       >
         Изображений пока нет.
       </p>
     </template>
-    <div
-      v-else
-      class="mt-2 max-h-44 space-y-2 overflow-y-auto rounded-lg border border-gray-200 p-3"
-    >
-      <p v-if="!options.length" class="text-sm text-gray-500" role="status">
-        Документов пока нет.
-      </p>
+    <div v-else class="mt-2 space-y-2">
+      <UiInput
+        ref="documentSearchInput"
+        v-model="documentSearch"
+        type="search"
+        :aria-label="`Поиск: ${label}`"
+        placeholder="Название или номер файла"
+        maxlength="255"
+        :disabled="disabled"
+        @keydown.enter.prevent
+      />
       <div
-        v-for="item in options"
-        :key="item.id"
-        class="flex flex-wrap items-center gap-2"
+        v-if="visibleDocuments.length"
+        class="max-h-44 space-y-2 overflow-y-auto rounded-lg border border-gray-200 p-3"
       >
-        <UiCheckbox
-          mode="boolean"
-          :checked="selected.includes(item.id)"
-          :disabled="disabled"
-          :accessible-name="`${item.title}, файл ${item.id}`"
-          class="min-w-0 flex-1"
-          @update:checked="toggle(item.id, $event)"
-          >{{ item.title }} · #{{ item.id }}</UiCheckbox
+        <div
+          v-for="item in visibleDocuments"
+          :key="item.id"
+          class="flex flex-wrap items-center gap-2"
         >
-        <a
-          :href="item.url"
-          target="_blank"
-          rel="noopener noreferrer"
-          :aria-label="`Открыть документ ${item.title}, файл ${item.id}`"
-          class="text-sm text-primary-500 underline admin-focus"
-          >Открыть</a
-        >
+          <UiCheckbox
+            mode="boolean"
+            :checked="selected.includes(item.id)"
+            :disabled="disabled"
+            :accessible-name="`${item.title}, файл ${item.id}`"
+            class="relative min-w-0 flex-1"
+            @update:checked="toggle(item.id, $event)"
+            ><span class="break-words [overflow-wrap:anywhere]"
+              >{{ item.title }} · #{{ item.id }}</span
+            ></UiCheckbox
+          >
+          <a
+            :href="item.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            :aria-label="`Открыть документ ${item.title}, файл ${item.id}`"
+            class="text-sm text-primary-500 underline admin-focus"
+            >Открыть</a
+          >
+        </div>
       </div>
+      <p v-if="loading" class="text-sm text-gray-500" role="status">
+        Загрузка файлов…
+      </p>
+      <p
+        v-else-if="!error && !options.length"
+        class="text-sm text-gray-500"
+        role="status"
+      >
+        Документы не найдены.
+      </p>
+      <UiAlert v-if="error && !loading" class="break-words">{{
+        error
+      }}</UiAlert>
+      <UiButton
+        v-if="error || hasMore"
+        ref="documentPageAction"
+        type="button"
+        variant="secondary"
+        size="sm"
+        :disabled="disabled"
+        :aria-disabled="loading"
+        @click="error ? retry() : loadMore()"
+        >{{ error ? 'Повторить загрузку' : 'Показать ещё' }}</UiButton
+      >
     </div>
+    <p v-if="selectionLoading" class="mt-1 text-sm text-gray-500" role="status">
+      Загрузка выбранных файлов…
+    </p>
+    <template
+      v-else-if="
+        selectionError &&
+        selectedFiles.length <
+          (Array.isArray(modelValue) ? modelValue.length : 1)
+      "
+    >
+      <UiNotification>{{ selectionError }}</UiNotification>
+      <UiButton
+        type="button"
+        variant="secondary"
+        size="sm"
+        :disabled="disabled"
+        @click="loadSelection"
+        >Повторить загрузку выбранных файлов</UiButton
+      >
+    </template>
     <div
       v-if="canManage && inlineUpload"
       class="mt-4 space-y-3"
@@ -249,7 +324,7 @@ async function cancelFile() {
           type="file"
           accept="application/pdf"
           :aria-label="`Загрузить файл — ${label}`"
-          :disabled="disabled || loading || upload.uploading.value"
+          :disabled="disabled || upload.uploading.value"
           class="hidden"
           tabindex="-1"
           @change="
@@ -263,7 +338,7 @@ async function cancelFile() {
           description="Формат — PDF. Размер — не больше 20 МБ."
           format-label="PDF"
           icon-tone="red"
-          :disabled="disabled || loading || upload.uploading.value"
+          :disabled="disabled || upload.uploading.value"
           @choose="documentInput?.click()"
           @files="chooseDocumentFiles"
         >
@@ -313,7 +388,7 @@ async function cancelFile() {
             :variant="kind === 'document' ? 'primary' : 'secondary'"
             size="sm"
             :loading="upload.uploading.value"
-            :disabled="disabled || loading"
+            :disabled="disabled"
             @click="upload.upload"
             >Загрузить и выбрать</UiButton
           >

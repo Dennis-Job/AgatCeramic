@@ -42,6 +42,26 @@ class BrandManagementTest extends TestCase
             ->assertUnprocessable()->assertJsonPath('error.code', 'validation_failed')->assertJsonStructure(['error' => ['details' => ['country_code']]]);
     }
 
+    public function test_brand_options_return_only_ids_and_names_across_the_full_catalog(): void
+    {
+        $brand = Brand::factory()->create(['name' => 'A discontinued brand', 'is_active' => false]);
+        for ($number = 1; $number <= 25; $number++) {
+            Brand::factory()->create(['name' => "Z current brand {$number}"]);
+        }
+
+        $this->getJson('/api/v1/admin/brands/options')->assertUnauthorized();
+        $this->actingAs($this->userWithRole('analyst'))->getJson('/api/v1/admin/brands/options')->assertForbidden();
+
+        $options = $this->actingAs($this->userWithRole('catalog-manager'))->getJson('/api/v1/admin/brands/options')
+            ->assertOk()->assertJsonCount(26, 'data')
+            ->assertJsonMissingPath('meta')->assertJsonMissingPath('links')->json('data');
+
+        $this->assertSame(['id' => $brand->id, 'name' => 'A discontinued brand'], $options[0]);
+        foreach ($options as $option) {
+            $this->assertSame(['id', 'name'], array_keys($option));
+        }
+    }
+
     public function test_brand_search_filters_before_paginating_and_preserves_search_in_links(): void
     {
         $actor = $this->userWithRole('catalog-manager');

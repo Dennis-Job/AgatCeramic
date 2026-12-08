@@ -1,18 +1,18 @@
 import { computed, ref } from 'vue'
 import { compareAlphabetically, sortByLabel } from '../../../utils/alphabetical'
-import { getAllBrands } from '../../brands/services/brands'
-import type { Brand } from '../../brands/types/brand.types'
+import { getBrandOptions } from '../../brands/services/brands'
+import type { BrandOption } from '../../brands/types/brand.types'
 import { getCategories } from '../../categories/services/categories'
 import type { Category } from '../../categories/types/category.types'
 import { flattenCategoryTree } from '../../categories/utils/categoryTree'
 
-type CatalogOptions = { categoryList: Category[]; brandList: Brand[] }
+type CatalogOptions = { categoryList: Category[]; brandList: BrandOption[] }
 
 export function useProductCatalogOptions() {
   const categories = ref<Category[]>([])
-  const brands = ref<Brand[]>([])
+  const brands = ref<BrandOption[]>([])
   let categoriesRequest: Promise<Category[]> | null = null
-  let brandsRequest: Promise<Brand[]> | null = null
+  let brandsRequest: Promise<BrandOption[]> | null = null
 
   const categoryOptions = computed(() =>
     flattenCategoryTree(categories.value, (left, right) =>
@@ -39,7 +39,7 @@ export function useProductCatalogOptions() {
       categoriesRequest = null
       throw reason
     })
-    brandsRequest ??= getAllBrands().catch((reason: unknown) => {
+    brandsRequest ??= getBrandOptions().catch((reason: unknown) => {
       brandsRequest = null
       throw reason
     })

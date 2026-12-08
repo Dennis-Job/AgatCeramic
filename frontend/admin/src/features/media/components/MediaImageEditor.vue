@@ -10,15 +10,17 @@ import UiFileDropzone from '../../../components/ui/UiFileDropzone.vue'
 import UiImagePreview from '../../../components/ui/UiImagePreview.vue'
 import UiInput from '../../../components/ui/UiInput.vue'
 import UiNotification from '../../../components/ui/UiNotification.vue'
-import UiSelect from '../../../components/ui/UiSelect.vue'
 import { useAuthStore } from '../../../stores/auth'
 import { useInlineMediaUpload } from '../composables/useInlineMediaUpload'
 import { useMediaOptions } from '../composables/useMediaOptions'
+import type { Media } from '../types/media.types'
 import { contentImageUrl } from '../utils/contentImageUrl'
+import MediaOptionsSelect from './MediaOptionsSelect.vue'
 
 const props = defineProps<{
   label: string
   modelValue: number | null
+  initialFile?: Media | null
   disabled?: boolean
   uploadSuccessMessage?: string
   previewLabel?: string
@@ -46,10 +48,19 @@ const canPreview = computed(
 const canSelect = computed(
   () => canUpload.value || (!props.requireManagePermission && canPreview.value),
 )
-const { options, loading, error, load } = useMediaOptions(
-  'image',
-  () => canSelect.value || (canPreview.value && props.modelValue !== null),
-)
+const mediaOptions = useMediaOptions('image', {
+  canBrowse: canSelect,
+  canReadSelection: () => canUpload.value || canPreview.value,
+  selection: () => props.modelValue,
+  initialFiles: () => (props.initialFile ? [props.initialFile] : undefined),
+})
+const {
+  selectedFiles,
+  selectionLoading,
+  selectionError,
+  remember,
+  loadSelection,
+} = mediaOptions
 const input = ref<HTMLInputElement | null>(null)
 const dropzone = ref<InstanceType<typeof UiFileDropzone> | null>(null)
 const libraryOpen = ref(false)
@@ -60,9 +71,7 @@ const viewerTitleId = useId()
 const noImage = ref(props.modelValue === null)
 const noImageControl = ref<InstanceType<typeof UiCheckbox> | null>(null)
 const previousImage = ref(props.modelValue)
-const preview = computed(() =>
-  options.value.find((item) => item.id === props.modelValue),
-)
+const preview = computed(() => selectedFiles.value[0])
 const displayedImage = computed(() =>
   props.modelValue !== null
     ? preview.value
@@ -77,10 +86,7 @@ const displayedImage = computed(() =>
 const upload = useInlineMediaUpload(
   'image',
   (media) => {
-    options.value = [
-      media,
-      ...options.value.filter((item) => item.id !== media.id),
-    ]
+    remember(media)
     emit('update:modelValue', media.id)
   },
   props.uploadSuccessMessage,
@@ -125,10 +131,10 @@ function toggleNoImage(value: boolean) {
     emit('update:modelValue', previousImage.value)
   }
 }
-async function selectImage(value: string) {
+async function selectImage(value: number | null) {
   if (!canSelect.value || controlsDisabled.value) return
-  noImage.value = value === ''
-  emit('update:modelValue', value ? Number(value) : null)
+  noImage.value = value === null
+  emit('update:modelValue', value)
   libraryOpen.value = false
   await nextTick()
   libraryButton.value?.$el.focus()
@@ -226,7 +232,7 @@ async function cancelFile() {
           class="image-editor-preview"
         />
         <p
-          v-if="modelValue && !preview && !loading"
+          v-if="modelValue && !preview && !selectionLoading"
           class="mt-2 text-xs text-gray-500"
           role="status"
         >
@@ -288,7 +294,7 @@ async function cancelFile() {
                 type="button"
                 size="sm"
                 :loading="upload.uploading.value"
-                :disabled="disabled || loading"
+                :disabled="disabled"
                 @click="upload.upload"
                 >Загрузить и выбрать</UiButton
               >
@@ -309,52 +315,37 @@ async function cancelFile() {
           type="button"
           variant="surface"
           size="sm"
-          :disabled="controlsDisabled || loading || Boolean(upload.file.value)"
+          :disabled="controlsDisabled || Boolean(upload.file.value)"
           :aria-expanded="libraryOpen"
           @click="libraryOpen = !libraryOpen"
           >{{
             libraryOpen ? 'Скрыть список изображений' : 'Выбрать из загруженных'
           }}</UiButton
         >
-        <UiSelect
+        <MediaOptionsSelect
           v-if="canSelect && libraryOpen"
-          :model-value="modelValue === null ? '' : String(modelValue)"
-          :options="[
-            {
-              label: fallbackUrl
-                ? 'Исходное изображение'
-                : emptySelectionLabel || 'Без изображения',
-              value: '',
-            },
-            ...options.map((item) => ({
-              label: `${item.title} (#${item.id})`,
-              value: String(item.id),
-            })),
-          ]"
-          :accessible-name="label"
-          searchable
-          teleport-menu
+          :model-value="modelValue"
+          :state="mediaOptions"
+          :empty-label="
+            fallbackUrl
+              ? 'Исходное изображение'
+              : emptySelectionLabel || 'Без изображения'
+          "
+          :label="label"
           :disabled="controlsDisabled"
           @update:model-value="selectImage"
         />
-        <p
-          v-if="canSelect && libraryOpen && !options.length"
-          class="text-xs text-gray-500"
-          role="status"
-        >
-          Изображений пока нет.
+        <p v-if="selectionLoading" class="text-xs text-gray-500" role="status">
+          Загрузка выбранного изображения…
         </p>
-        <p v-if="loading" class="text-xs text-gray-500" role="status">
-          Загрузка файлов…
-        </p>
-        <template v-if="error && !viewerOpen">
-          <UiNotification>{{ error }}</UiNotification>
+        <template v-if="selectionError && !preview && !viewerOpen">
+          <UiNotification>{{ selectionError }}</UiNotification>
           <UiButton
             type="button"
             variant="secondary"
             size="sm"
             :disabled="controlsDisabled"
-            @click="load"
+            @click="loadSelection"
             >Повторить загрузку</UiButton
           >
         </template>

@@ -1,11 +1,11 @@
-import { apiFetch } from '../../../services/api'
+import { apiData, apiFetch } from '../../../services/api'
 import {
   loadAllPages,
   withPage,
   type PageRequest,
   type PaginatedResponse,
 } from '../../../services/pagination'
-import type { Brand, BrandPayload } from '../types/brand.types'
+import type { Brand, BrandOption, BrandPayload } from '../types/brand.types'
 
 export async function getBrands(
   request: PageRequest & { search?: string } = {},
@@ -18,7 +18,10 @@ export async function getBrands(
   )
   return (await response.json()) as PaginatedResponse<Brand>
 }
-export async function getAllBrands(): Promise<Brand[]> {
+export function getBrandOptions(): Promise<BrandOption[]> {
+  return apiData<BrandOption[]>('/admin/brands/options')
+}
+export function getAllBrands(): Promise<Brand[]> {
   return loadAllPages(getBrands)
 }
 async function persistBrand(

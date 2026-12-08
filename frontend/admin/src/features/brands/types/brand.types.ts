@@ -1,5 +1,7 @@
 import type { Media } from '../../media/types/media.types'
 
+export type BrandOption = Pick<Brand, 'id' | 'name'>
+
 export type Brand = {
   id: number
   name: string

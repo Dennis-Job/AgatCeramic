@@ -64,6 +64,8 @@ async function setup(page: Page) {
       uploaded = true
       return route.fulfill({ status: 201, json: { data: image } })
     }
+    if (new URL(route.request().url()).pathname.endsWith(`/media/${image.id}`))
+      return route.fulfill({ json: { data: image } })
     return route.fulfill({
       json: {
         data: uploaded ? [image] : [],

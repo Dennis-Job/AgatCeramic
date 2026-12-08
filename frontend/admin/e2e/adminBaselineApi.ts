@@ -264,6 +264,8 @@ export async function mockAdminBaseline(
       return route.fulfill({ json: data([category]) })
     if (path === '/admin/brands')
       return route.fulfill({ json: collection([brand]) })
+    if (path === '/admin/brands/options')
+      return route.fulfill({ json: data([{ id: brand.id, name: brand.name }]) })
     if (path === '/admin/attribute-groups')
       return route.fulfill({ json: collection([attributeGroup]) })
     if (path === '/admin/attributes')

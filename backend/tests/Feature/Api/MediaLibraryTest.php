@@ -94,6 +94,72 @@ class MediaLibraryTest extends TestCase
         ])->assertForbidden();
     }
 
+    public function test_media_search_filters_before_pagination_and_preserves_filters_in_links(): void
+    {
+        $actor = $this->userWithRole('catalog-manager');
+        for ($number = 1; $number <= 27; $number++) {
+            $this->createMedia("Collection {$number}", "collection-{$number}.jpg");
+        }
+        $this->createMedia('Collection catalogue', 'catalogue.pdf', 'document');
+        $this->createMedia('Unrelated image', 'unrelated.jpg');
+
+        $firstPage = $this->actingAs($actor)->getJson('/api/v1/admin/media?'.http_build_query(['kind' => 'image', 'search' => '  cOLLEction  ']))
+            ->assertOk()->assertJsonCount(25, 'data')->assertJsonPath('meta.total', 27)
+            ->assertJsonPath('data.0.title', 'Collection 27')->assertJsonPath('data.24.title', 'Collection 3');
+        $nextPage = $firstPage->json('links.next');
+        $this->assertIsString($nextPage);
+        $this->assertStringContainsString('kind=image', $nextPage);
+        $this->assertStringContainsString('search=cOLLEction', $nextPage);
+        $this->getJson($nextPage)->assertOk()->assertJsonCount(2, 'data')
+            ->assertJsonPath('meta.current_page', 2)->assertJsonPath('meta.total', 27)
+            ->assertJsonPath('data.0.title', 'Collection 2')->assertJsonPath('data.1.title', 'Collection 1');
+    }
+
+    public function test_media_search_matches_literal_text_or_exact_id_within_the_requested_kind(): void
+    {
+        $image = $this->createMedia('Lookbook 100%_!', 'lookbook.jpg');
+        $this->createMedia('An unrelated file', 'unrelated.jpg');
+        $this->actingAs($this->userWithRole('catalog-manager'));
+
+        foreach (['%', '_', '!', (string) $image->id] as $search) {
+            $this->getJson('/api/v1/admin/media?'.http_build_query(['kind' => 'image', 'search' => $search]))
+                ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $image->id);
+        }
+
+        $this->getJson("/api/v1/admin/media?kind=document&search={$image->id}")
+            ->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/admin/media?search='.str_repeat('9', 60))
+            ->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson("/api/v1/admin/media/{$image->id}")
+            ->assertOk()->assertJsonPath('data.title', 'Lookbook 100%_!');
+    }
+
+    public function test_postgres_media_search_matches_cyrillic_titles_without_case_sensitivity(): void
+    {
+        if (Media::query()->getConnection()->getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('PostgreSQL verifies Unicode case conversion; SQLite LOWER only handles ASCII.');
+        }
+
+        $image = $this->createMedia('КАТАЛОГ Агат', 'catalogue.jpg');
+        $this->createMedia('Другой файл', 'other.jpg');
+
+        $this->actingAs($this->userWithRole('catalog-manager'))
+            ->getJson('/api/v1/admin/media?'.http_build_query(['search' => 'кАтАлОг']))
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $image->id);
+    }
+
+    public function test_media_search_requires_existing_read_permission_and_validates_search(): void
+    {
+        $this->getJson('/api/v1/admin/media?search=collection')->assertUnauthorized();
+        $this->actingAs($this->userWithRole('analyst'))->getJson('/api/v1/admin/media?search=collection')->assertForbidden();
+        $this->actingAs($this->userWithRole('catalog-manager'));
+
+        foreach ([str_repeat('a', 256), ['collection']] as $search) {
+            $this->getJson('/api/v1/admin/media?'.http_build_query(['search' => $search]))
+                ->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['search']]]);
+        }
+    }
+
     public function test_banner_managed_image_can_be_cleared_without_reintroducing_its_url(): void
     {
         $actor = $this->userWithRole('content-manager');
@@ -127,5 +193,13 @@ class MediaLibraryTest extends TestCase
         $user->roles()->attach(Role::query()->where('slug', $slug)->sole());
 
         return $user;
+    }
+
+    private function createMedia(string $title, string $filename, string $kind = 'image'): Media
+    {
+        return Media::query()->create([
+            'kind' => $kind, 'disk' => 'public', 'path' => "media/{$filename}",
+            'mime_type' => $kind === 'image' ? 'image/jpeg' : 'application/pdf', 'size' => 1, 'title' => $title,
+        ]);
     }
 }

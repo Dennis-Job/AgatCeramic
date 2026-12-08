@@ -33,6 +33,7 @@ const {
 const editor = useBrandForm(saveBrand, load)
 const {
   open,
+  editing,
   title,
   busy: saving,
   mediaPending,
@@ -164,6 +165,7 @@ onMounted(load)
       @change="load"
     /><BrandFormDialog
       :open="open"
+      :editing="editing"
       :title="title"
       :busy="saving"
       :media-pending="mediaPending"

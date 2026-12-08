@@ -182,16 +182,19 @@ for (const mode of ['create', 'edit'] as const) {
   })
 }
 
-test('category upload waits for the media list to preserve the new image selection', async ({
+test('category upload does not need to load the media list', async ({
   page,
 }) => {
   const api = await mockImages(page)
-  const read = api.deferred.defer('mediaRead')
+  const reads: string[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'GET' && request.url().includes('/admin/media'))
+      reads.push(request.url())
+  })
   await page.goto('/categories')
   await page
     .getByRole('button', { name: 'Добавить категорию', exact: true })
     .click()
-  await read.requested
   const dialog = page.getByRole('dialog')
   await dialog
     .getByLabel('Загрузить файл — Изображение категории')
@@ -201,9 +204,6 @@ test('category upload waits for the media list to preserve the new image selecti
     name: 'Загрузить и выбрать',
     exact: true,
   })
-  await expect(upload).toBeDisabled()
-  expect(api.uploads()).toBe(0)
-  read.release()
   await expect(upload).toBeEnabled()
   await upload.click()
   await expect(
@@ -216,6 +216,62 @@ test('category upload waits for the media list to preserve the new image selecti
   await expect(
     dialog.getByRole('button', { name: 'Сохранить', exact: true }),
   ).toBeEnabled()
+  expect(api.uploads()).toBe(1)
+  expect(reads).toEqual([])
+})
+
+test('image selector searches and loads only requested pages, keeping the chosen file visible', async ({
+  page,
+}) => {
+  await mockImages(page)
+  const requests: string[] = []
+  await page.route('**/api/v1/admin/media?*', (route) => {
+    const params = new URL(route.request().url()).searchParams
+    const search = params.get('search') || ''
+    const pageNumber = Number(params.get('page') || 1)
+    requests.push(`${search}:${pageNumber}`)
+    return route.fulfill({
+      json: {
+        data:
+          search === 'плитка' && pageNumber === 2
+            ? [media]
+            : [{ ...media, id: 100, title: 'Другой файл' }],
+        meta: {
+          current_page: pageNumber,
+          last_page: 2,
+          per_page: 25,
+          total: 26,
+        },
+      },
+    })
+  })
+  await page.goto('/categories')
+  await page
+    .getByRole('button', { name: 'Добавить категорию', exact: true })
+    .click()
+  const dialog = page.getByRole('dialog')
+  const library = dialog.getByRole('button', { name: 'Выбрать из загруженных' })
+  await expect(library).toBeEnabled()
+  expect(requests).toEqual([])
+  await library.click()
+  const trigger = dialog.getByRole('button', {
+    name: 'Изображение категории',
+    exact: true,
+  })
+  await trigger.click()
+  await expect(
+    page.getByRole('button', { name: 'Другой файл (#100)' }),
+  ).toBeVisible()
+  expect(requests).toEqual([':1'])
+  await page
+    .getByRole('searchbox', { name: 'Поиск: Изображение категории' })
+    .fill('плитка')
+  await expect.poll(() => requests).toEqual([':1', 'плитка:1'])
+  await page.getByRole('button', { name: 'Показать ещё' }).click()
+  await page.getByRole('button', { name: 'category (#77)' }).click()
+  await expect(dialog.getByRole('img', { name: media.alt })).toBeVisible()
+  await expect(library).toBeFocused()
+  expect(requests).toEqual([':1', 'плитка:1', 'плитка:2'])
 })
 
 test('category upload validates description, retries errors and allows cancelling a pending file', async ({

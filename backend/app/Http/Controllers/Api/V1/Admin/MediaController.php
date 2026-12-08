@@ -3,10 +3,12 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Api\V1\Admin\ListMediaRequest;
 use App\Http\Requests\Api\V1\Admin\StoreMediaRequest;
 use App\Http\Requests\Api\V1\Admin\UpdateMediaRequest;
 use App\Http\Resources\MediaResource;
 use App\Models\Media;
+use App\Queries\MediaQuery;
 use App\Services\MediaManagementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,16 +22,12 @@ class MediaController extends Controller
 {
     public function __construct(private readonly MediaManagementService $managementService) {}
 
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(ListMediaRequest $request, MediaQuery $query): AnonymousResourceCollection
     {
-        Gate::authorize('viewAny', Media::class);
-        $request->validate(['kind' => ['sometimes', 'in:image,document']]);
-        $kind = $request->query('kind');
-        $kind = is_string($kind) ? $kind : null;
-        $media = Media::query()->when($kind, fn ($query) => $query->where('kind', $kind))
-            ->orderByDesc('id')->paginate(25);
-
-        return MediaResource::collection($media);
+        return MediaResource::collection($query->paginate(
+            $request->string('kind')->toString() ?: null,
+            $request->string('search')->toString(),
+        ));
     }
 
     public function store(StoreMediaRequest $request): JsonResponse

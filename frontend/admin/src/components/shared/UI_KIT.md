@@ -449,6 +449,9 @@ UI-kit в примере «Информационное сообщение.» р
 | `AuthCard`                                       | общий guest-auth form shell: branding, title, description и card surface; `headingTag=h2` только для embedded preview                     |
 | `PageHeader`                                     | eyebrow, title, description, actions slot                                                                                                 |
 
+При серверном поиске `UiSelect` принимает действия догрузки и повтора в слот `footer`.
+После добавления вариантов фокус с действия переходит на первый новый вариант.
+
 Все визуальные константы берутся из `src/styles/tokens.css`; Tailwind theme в
 `styles/index.css` отображает эти значения для общих utility classes. Текст Admin
 использует существующие значения палитр `500`: `gray`, `primary`, `blue-light`,
