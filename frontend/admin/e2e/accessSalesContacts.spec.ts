@@ -1,4 +1,5 @@
 import { orderStatistics } from './orderStatisticsFixtures'
+import { orderSummaryFixture } from './orderSummaryFixture'
 import AxeBuilder from './approvedAccessibility'
 import { expect, test, type Page } from './fixtures'
 import { contactStatuses } from './contactStatusFixtures'
@@ -71,6 +72,8 @@ const order = {
   },
   delivery_address: 'Москва',
   customer_comment: null,
+  assignee: null,
+  assigned_at: null,
   status: 'new',
   payment_status: 'not_paid',
   payment_amount: null,
@@ -186,8 +189,8 @@ async function mockApi(page: Page, options: MockOptions = {}): Promise<void> {
           ],
         },
       })
-    if (path === '/admin/orders')
-      return route.fulfill({ json: pageOf([order]) })
+    if (path === '/admin/order-summaries')
+      return route.fulfill({ json: pageOf([orderSummaryFixture(order)]) })
     if (path === '/admin/orders/1')
       return route.fulfill({ json: { data: order } })
     if (path === '/admin/orders/1/status-history')

@@ -6,7 +6,7 @@ import { useAuthStore } from '../src/stores/auth'
 import { useAdminNotifications } from '../src/features/notifications/composables/useAdminNotifications'
 import { ApiError } from '../src/services/apiError'
 import type { Contact } from '../src/features/contacts/types/contact.types'
-import type { Order } from '../src/features/orders/types/order.types'
+import type { OrderSummary } from '../src/features/orders/types/order.types'
 import type { PaginatedResponse } from '../src/services/pagination'
 import { notifyAdminNotificationsChanged } from '../src/features/notifications/services/notificationChanges'
 
@@ -36,23 +36,14 @@ const contacts: Contact[] = ['callback', 'email', 'partner'].map((type, i) => ({
   completed_at: null,
   created_at: '2026-10-21T10:00:00Z',
 }))
-const order: Order = {
+const order: OrderSummary = {
   assignee: null,
-  assigned_at: null,
   id: 42,
   order_number: 'AG-42',
-  customer: { name: 'Покупатель', phone: '+79991234567', email: null },
-  delivery_address: 'Тестовый адрес',
-  customer_comment: null,
+  customer: { name: 'Покупатель', phone: '+79991234567' },
   status: 'new',
-  payment_status: 'unpaid',
-  payment_amount: null,
-  payment_method: null,
-  payment_reference: null,
+  payment_status: 'not_paid',
   total_amount: '1000.00',
-  items: [],
-  paid_at: null,
-  completed_at: null,
   created_at: '2026-10-21T10:00:00Z',
 }
 function page<T>(data: T[], total: number): PaginatedResponse<T> {

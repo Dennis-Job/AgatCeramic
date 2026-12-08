@@ -3,13 +3,13 @@ import UiBadge from '../../../components/ui/UiBadge.vue'
 import UiEmptyState from '../../../components/ui/UiEmptyState.vue'
 import UiLoadingState from '../../../components/ui/UiLoadingState.vue'
 import UiTable from '../../../components/ui/UiTable.vue'
-import type { Order } from '../types/order.types'
+import type { OrderSummary } from '../types/order.types'
 import { orderStatusTone } from '../utils/orderStatusTone'
 import { paymentStatusTone } from '../utils/paymentStatusTone'
 import { formatPhone } from '../../../utils/phone'
 
 defineProps<{
-  orders: Order[]
+  orders: OrderSummary[]
   selectedId?: number
   loading: boolean
   date: (value: string | null) => string
@@ -17,7 +17,7 @@ defineProps<{
   statusName: (code: string) => string
   paymentName: (code: string) => string
 }>()
-defineEmits<{ select: [order: Order] }>()
+defineEmits<{ select: [order: OrderSummary] }>()
 </script>
 
 <template>
@@ -52,10 +52,12 @@ defineEmits<{ select: [order: Order] }>()
                 order.order_number
               }}</span
               ><time
+                v-if="order.created_at"
                 class="mt-1 block text-xs text-gray-500"
                 :datetime="order.created_at"
                 >{{ date(order.created_at) }}</time
               >
+              <span v-else class="mt-1 block text-xs text-gray-500">—</span>
             </div>
             <strong class="text-gray-500">{{
               amount(order.total_amount)
@@ -150,9 +152,10 @@ defineEmits<{ select: [order: Order] }>()
               {{ order.assignee?.name ?? 'Не назначен' }}
             </td>
             <td class="px-5 py-4 text-sm text-gray-500">
-              <time :datetime="order.created_at">{{
-                date(order.created_at)
-              }}</time>
+              <time v-if="order.created_at" :datetime="order.created_at">
+                {{ date(order.created_at) }}
+              </time>
+              <span v-else>—</span>
             </td>
           </tr>
         </tbody></UiTable

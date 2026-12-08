@@ -1,4 +1,5 @@
 import { orderStatistics } from './orderStatisticsFixtures'
+import { orderSummaryFixture } from './orderSummaryFixture'
 import AxeBuilder from './approvedAccessibility'
 import { createDeferredApiRequests } from './deferredApi'
 import { expect, test, type Page } from './fixtures'
@@ -142,7 +143,7 @@ async function mockOrdersApi(
           ],
         },
       })
-    if (path === '/admin/orders') {
+    if (path === '/admin/order-summaries') {
       const query = new URL(route.request().url()).searchParams
       const matches =
         (!query.get('assignee_id') ||
@@ -151,7 +152,7 @@ async function mockOrdersApi(
       return route.fulfill({
         json: {
           ...responsePage,
-          data: matches ? [record] : [],
+          data: matches ? [orderSummaryFixture(record)] : [],
           meta: { ...responsePage.meta, total: matches ? 1 : 0 },
         },
       })
@@ -219,6 +220,12 @@ test('orders workspace exposes protected snapshot, keyboard selection, and manag
   page,
 }) => {
   await mockOrdersApi(page)
+  const detailPath = '/api/v1/admin/orders/1'
+  const detailRequests: string[] = []
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname
+    if (path === detailPath) detailRequests.push(path)
+  })
   await page.goto('/orders')
   await expect(
     page.getByRole('heading', { level: 1, name: 'Заказы' }),
@@ -226,12 +233,16 @@ test('orders workspace exposes protected snapshot, keyboard selection, and manag
   const opener = page.getByRole('button', {
     name: `Открыть заказ ${order.order_number}`,
   })
+  await expect(opener).toBeVisible()
+  expect(detailRequests).toEqual([])
   await opener.focus()
   await page.keyboard.press('Enter')
   await expect(
     page.getByRole('heading', { level: 3, name: 'Клиент и доставка' }),
   ).toBeVisible()
   await expect(page.getByText(order.delivery_address)).toBeVisible()
+  await expect(page.getByText('Керамогранит', { exact: true })).toBeVisible()
+  expect(detailRequests).toEqual([detailPath])
   await expect(
     page
       .getByText('+7 (999) 000-00-00', { exact: true })
@@ -445,11 +456,11 @@ test('late activity from the previous order leaves the next order and its draft 
     await deferred.wait(oldCommentsPath)
     await route.fulfill({ json: { data: [comment('Комментарий заказа А')] } })
   })
-  await page.route(/\/api\/v1\/admin\/orders\?/, (route) =>
+  await page.route(/\/api\/v1\/admin\/order-summaries\?/, (route) =>
     route.fulfill({
       json: {
         ...responsePage,
-        data: [order, nextOrder],
+        data: [orderSummaryFixture(order), orderSummaryFixture(nextOrder)],
         meta: { ...responsePage.meta, total: 2, to: 2 },
       },
     }),
@@ -613,7 +624,7 @@ test('order filters use tabs and a compact select while month statistics stay in
   await expect(statistics).toContainText('Нет базы')
   const filterRequest = page.waitForRequest(
     (req) =>
-      req.url().includes('/admin/orders?') &&
+      req.url().includes('/admin/order-summaries?') &&
       new URL(req.url()).searchParams
         .getAll('statuses[]')
         .includes('processing'),
@@ -867,7 +878,7 @@ test('manager assignment, reassignment and removal preserve drafts and update th
   ).toBeVisible()
   const request = page.waitForRequest(
     (req) =>
-      req.url().includes('/admin/orders?') &&
+      req.url().includes('/admin/order-summaries?') &&
       new URL(req.url()).searchParams.get('unassigned') === '1',
   )
   await filter.click()

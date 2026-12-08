@@ -80,7 +80,7 @@ async function mockNavigation(page: Page, permissions = allPermissions) {
         },
       })
     if (
-      path === '/admin/orders' ||
+      path === '/admin/order-summaries' ||
       (path === '/admin/contact-requests' &&
         url.searchParams.get('per_page') === '5')
     )

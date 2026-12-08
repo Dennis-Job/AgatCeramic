@@ -151,9 +151,14 @@ onScopeDispose(() => void state.setActiveSection(undefined))
                     formatPhone(item.customer.phone)
                   }}</span>
                   <span>{{ formatMoney(item.total_amount) }}</span>
-                  <time class="text-xs" :datetime="item.created_at">{{
-                    date(item.created_at)
-                  }}</time>
+                  <time
+                    v-if="item.created_at"
+                    class="text-xs"
+                    :datetime="item.created_at"
+                  >
+                    {{ date(item.created_at) }}
+                  </time>
+                  <span v-else class="text-xs">—</span>
                 </RouterLink>
               </li>
             </template>

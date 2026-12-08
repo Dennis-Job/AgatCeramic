@@ -28,7 +28,7 @@ const stateApiPaths: Record<(typeof stateRoutes)[number], string> = {
   '/roles': '/admin/roles',
   '/permissions': '/admin/permissions',
   '/audit-log': '/admin/audit-logs',
-  '/orders': '/admin/orders',
+  '/orders': '/admin/order-summaries',
   '/contacts': '/admin/contact-requests',
   '/media': '/admin/media',
   '/content': '/admin/pages',

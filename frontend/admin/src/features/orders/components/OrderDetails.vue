@@ -97,9 +97,14 @@ defineEmits<{
           >
         </div>
         <strong class="text-lg">{{ amount(selected.total_amount) }}</strong>
-        <time class="w-full text-xs" :datetime="selected.created_at">{{
-          date(selected.created_at)
-        }}</time>
+        <time
+          v-if="selected.created_at"
+          class="w-full text-xs"
+          :datetime="selected.created_at"
+        >
+          {{ date(selected.created_at) }}
+        </time>
+        <span v-else class="w-full text-xs">—</span>
       </div>
       <section>
         <h3 class="text-sm font-semibold text-gray-500">Клиент и доставка</h3>

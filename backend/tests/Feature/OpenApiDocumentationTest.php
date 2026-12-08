@@ -73,6 +73,15 @@ class OpenApiDocumentationTest extends TestCase
             $specification['paths']['/admin/order-statuses']['get']['operationId'],
         );
         $this->assertSame('listOrders', $specification['paths']['/admin/orders']['get']['operationId']);
+        $this->assertSame('listOrderSummaries', $specification['paths']['/admin/order-summaries']['get']['operationId']);
+        $this->assertSame(
+            '#/components/schemas/AdminOrderSummaryCollection',
+            $specification['paths']['/admin/order-summaries']['get']['responses']['200']['content']['application/json']['schema']['$ref'],
+        );
+        $this->assertSame(
+            '#/components/schemas/AdminOrderCollection',
+            $specification['paths']['/admin/orders']['get']['responses']['200']['content']['application/json']['schema']['$ref'],
+        );
         $this->assertSame('getOrder', $specification['paths']['/admin/orders/{order}']['get']['operationId']);
         $this->assertArrayHasKey('AdminOrder', $specification['components']['schemas']);
         $this->assertSame(

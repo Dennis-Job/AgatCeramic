@@ -58,7 +58,8 @@ export async function mockAdminBaseline(
     if (path === '/admin/notification-counts')
       return route.fulfill({ json: { data: { contacts: 0, orders: 0 } } })
     if (
-      (path === '/admin/contact-requests' || path === '/admin/orders') &&
+      (path === '/admin/contact-requests' ||
+        path === '/admin/order-summaries') &&
       url.searchParams.get('per_page') === '5'
     ) {
       return route.fulfill({ json: page([]) })
@@ -175,19 +176,11 @@ export async function mockAdminBaseline(
       customer: {
         name: 'Иван Петров',
         phone: '+79990000000',
-        email: 'ivan@example.test',
       },
-      delivery_address: 'Москва, ул. Пример, 1',
-      customer_comment: null,
+      assignee: null,
       status: 'new',
       payment_status: 'not_paid',
-      payment_amount: null,
-      payment_method: null,
-      payment_reference: null,
       total_amount: '1990.00',
-      items: [],
-      paid_at: null,
-      completed_at: null,
       created_at: timestamp,
     }
     const contact = {
@@ -332,7 +325,7 @@ export async function mockAdminBaseline(
           { code: 'new', name: 'Новый', sort_order: 1, is_terminal: false },
         ]),
       })
-    if (path === '/admin/orders')
+    if (path === '/admin/order-summaries')
       return route.fulfill({ json: collection([order]) })
     if (path === '/admin/contact-workflow')
       return route.fulfill({

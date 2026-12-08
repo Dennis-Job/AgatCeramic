@@ -62,7 +62,19 @@ test('production Admin crosses the real Sanctum and Laravel boundary', async ({
   expect((await brandMutation).status()).toBe(201)
   await expect(page.getByText(createdBrandName, { exact: true })).toBeVisible()
 
+  const orderPage = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'GET' &&
+      new URL(response.url()).pathname === '/api/v1/admin/order-summaries',
+  )
   await page.goto('/orders')
+  const orderListResponse = await orderPage
+  expect(orderListResponse.status()).toBe(200)
+  const orderList = await orderListResponse.json()
+  expect(orderList).toMatchObject({
+    data: [{ id: state.order.id, order_number: state.order.number }],
+  })
+  expect(orderList).not.toHaveProperty('data.0.items')
   const orderOpener = page.getByRole('button', {
     name: `Открыть заказ ${state.order.number}`,
   })
@@ -130,7 +142,7 @@ test('production Admin crosses the real Sanctum and Laravel boundary', async ({
 
   await login(page, state.view_only)
   await page.goto('/brands')
-  await expect(page).toHaveURL('/')
+  await expect(page).toHaveURL('/403')
 
   const forbidden = await page.evaluate(async () => {
     const response = await fetch('/api/v1/admin/brands', {
@@ -144,5 +156,7 @@ test('production Admin crosses the real Sanctum and Laravel boundary', async ({
     body: { error: { code: 'forbidden' } },
   })
 
+  await page.getByRole('link', { name: 'На главную' }).click()
+  await expect(page).toHaveURL('/')
   await logout(page)
 })

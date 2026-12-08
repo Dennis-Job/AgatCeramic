@@ -1,6 +1,7 @@
 import AxeBuilder from './approvedAccessibility'
 import { expect, test } from './fixtures'
 import { mockAdminBaseline } from './adminBaselineApi'
+import { orderSummaryFixture } from './orderSummaryFixture'
 import { attribute, attributeGroup, brand } from './catalogApi'
 
 const widths = [320, 602, 640, 768, 1024, 1280, 1440, 1920, 2560]
@@ -33,6 +34,8 @@ const order = {
   },
   delivery_address: longName,
   customer_comment: null,
+  assignee: null,
+  assigned_at: null,
   status: 'new',
   payment_status: 'not_paid',
   payment_amount: null,
@@ -91,7 +94,7 @@ const fixtures = {
       roles: [role],
     }),
   },
-  '/admin/orders': collection(repeated(order)),
+  '/admin/order-summaries': collection(repeated(orderSummaryFixture(order))),
   '/admin/orders/1': { data: order },
   '/admin/contact-requests': collection(repeated(contact)),
   '/admin/contact-requests/1': { data: contact },

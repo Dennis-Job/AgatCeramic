@@ -8,24 +8,30 @@ export type OrderItem = {
 }
 export type OrderAssignee = { id: number; name: string }
 export type OrderStatusCounts = Record<'new' | 'working' | 'shipped', number>
-export type Order = {
+type OrderCustomer = { name: string | null; phone: string | null }
+
+export type OrderSummary = {
   id: number
   order_number: string
-  customer: { name: string; phone: string | null; email: string | null }
-  delivery_address: string
-  customer_comment: string | null
+  customer: OrderCustomer
   assignee: OrderAssignee | null
-  assigned_at: string | null
   status: string
   payment_status: string
+  total_amount: string
+  created_at: string | null
+}
+
+export type Order = OrderSummary & {
+  customer: OrderCustomer & { email: string | null }
+  delivery_address: string | null
+  customer_comment: string | null
+  assigned_at: string | null
   payment_amount: string | null
   payment_method: string | null
   payment_reference: string | null
-  total_amount: string
   items: OrderItem[]
   paid_at: string | null
   completed_at: string | null
-  created_at: string
 }
 export type OrderStatus = {
   code: string

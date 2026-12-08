@@ -1,4 +1,5 @@
 import { orderStatistics } from './orderStatisticsFixtures'
+import { orderSummaryFixture } from './orderSummaryFixture'
 import AxeBuilder from './approvedAccessibility'
 import { expect, test, type Page } from './fixtures'
 import { contactStatuses } from './contactStatusFixtures'
@@ -31,6 +32,8 @@ const order = {
   },
   delivery_address: 'Москва',
   customer_comment: null,
+  assignee: null,
+  assigned_at: null,
   status: 'new',
   payment_status: 'not_paid',
   payment_amount: null,
@@ -52,6 +55,7 @@ async function mockApi(page: Page, permissions = ['contacts.view']) {
     contactPages: [] as number[],
     mutations: 0,
     failOrders: false,
+    orderCreatedAt: order.created_at as string | null,
   }
   await page.route('**/api/v1/**', async (route) => {
     const url = new URL(route.request().url())
@@ -130,7 +134,7 @@ async function mockApi(page: Page, permissions = ['contacts.view']) {
         },
       })
     }
-    if (path === '/admin/orders') {
+    if (path === '/admin/order-summaries') {
       if (state.failOrders)
         return route.fulfill({
           status: 503,
@@ -138,13 +142,17 @@ async function mockApi(page: Page, permissions = ['contacts.view']) {
         })
       return route.fulfill({
         json: {
-          data: [order],
+          data: [
+            orderSummaryFixture({ ...order, created_at: state.orderCreatedAt }),
+          ],
           meta: { current_page: 1, last_page: 1, per_page: 5, total: 1 },
         },
       })
     }
     if (path === '/admin/orders/58')
-      return route.fulfill({ json: { data: order } })
+      return route.fulfill({
+        json: { data: { ...order, created_at: state.orderCreatedAt } },
+      })
     if (path === '/admin/order-statuses')
       return route.fulfill({
         json: {
@@ -369,7 +377,7 @@ test('one failed section keeps the other available', async ({
 }) => {
   const state = await mockApi(page, ['contacts.view', 'orders.view'])
   state.failOrders = true
-  browserIssueGuard.allowApiError(503, '/api/v1/admin/orders')
+  browserIssueGuard.allowApiError(503, '/api/v1/admin/order-summaries')
   await page.goto('/notifications')
   const panel = page.getByRole('region', { name: 'Уведомления', exact: true })
   await expect(panel.getByRole('alert')).toContainText(
@@ -385,6 +393,18 @@ test('one failed section keeps the other available', async ({
   await expect(
     panel.getByRole('status').filter({ hasText: 'Новых уведомлений нет' }),
   ).toHaveCount(0)
+})
+
+test('order notifications display a placeholder when the creation date is missing', async ({
+  page,
+}) => {
+  const state = await mockApi(page, ['orders.view'])
+  state.orderCreatedAt = null
+  await page.goto('/notifications?section=orders')
+
+  const orderLink = page.getByRole('link', { name: /Заказ AC-20261026-58/ })
+  await expect(orderLink.getByText('—', { exact: true })).toBeVisible()
+  await expect(orderLink.locator('time')).toHaveCount(0)
 })
 
 test('only permitted sections appear even when a different section is requested in the URL', async ({

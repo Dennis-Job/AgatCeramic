@@ -13,13 +13,14 @@ import type {
   OrderStatistics,
   OrderAssignee,
   OrderStatusCounts,
+  OrderSummary,
 } from '../types/order.types'
 
 export async function getOrders(
   filters: OrderFilters = {},
   page: PageRequest = {},
   signal?: AbortSignal,
-): Promise<PaginatedResponse<Order>> {
+): Promise<PaginatedResponse<OrderSummary>> {
   const query = new URLSearchParams()
   Object.entries(filters).forEach(([key, value]) => {
     if (Array.isArray(value))
@@ -27,11 +28,11 @@ export async function getOrders(
     else if (value) query.set(key, value === true ? '1' : value)
   })
   withPage(query, { ...page, perPage: page.perPage ?? 25 })
-  const response = await apiFetch(`/admin/orders?${query}`, {
+  const response = await apiFetch(`/admin/order-summaries?${query}`, {
     signal,
     errorMessage: 'Не удалось загрузить заказы.',
   })
-  return (await response.json()) as PaginatedResponse<Order>
+  return (await response.json()) as PaginatedResponse<OrderSummary>
 }
 
 export const getOrder = async (id: number): Promise<Order> =>

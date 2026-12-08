@@ -11,6 +11,7 @@ use App\Http\Requests\Api\V1\Admin\StoreOrderCommentRequest;
 use App\Http\Requests\Api\V1\Admin\UpdateOrderPaymentRequest;
 use App\Http\Requests\Api\V1\Admin\UpdateOrderStatusRequest;
 use App\Http\Resources\AdminOrderResource;
+use App\Http\Resources\AdminOrderSummaryResource;
 use App\Http\Resources\OrderCommentResource;
 use App\Http\Resources\OrderResource;
 use App\Http\Resources\OrderStatusHistoryResource;
@@ -40,6 +41,13 @@ class OrderController extends Controller
     {
         return AdminOrderResource::collection(
             $this->orders->paginate($request->validated(), $request->integer('per_page', 25)),
+        );
+    }
+
+    public function summaries(ListOrdersRequest $request): AnonymousResourceCollection
+    {
+        return AdminOrderSummaryResource::collection(
+            $this->orders->paginateSummaries($request->validated(), $request->integer('per_page', 25)),
         );
     }
 

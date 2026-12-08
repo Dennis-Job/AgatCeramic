@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\OrderStatus;
 use App\Support\RussianPhoneNumber;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 class OrderQuery
@@ -48,7 +49,33 @@ class OrderQuery
      */
     public function paginate(array $filters, int $perPage): LengthAwarePaginator
     {
-        $query = Order::query()->with(['items', 'assignee:id,name']);
+        return $this->filteredOrders($filters)
+            ->with(['items', 'assignee:id,name'])
+            ->paginate($perPage)->withQueryString();
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return LengthAwarePaginator<int, Order>
+     */
+    public function paginateSummaries(array $filters, int $perPage): LengthAwarePaginator
+    {
+        return $this->filteredOrders($filters)
+            ->select([
+                'id', 'order_number', 'customer_name', 'customer_phone', 'status',
+                'assignee_id', 'payment_status', 'total_amount', 'created_at',
+            ])
+            ->with('assignee:id,name')
+            ->paginate($perPage)->withQueryString();
+    }
+
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return Builder<Order>
+     */
+    private function filteredOrders(array $filters): Builder
+    {
+        $query = Order::query();
 
         $search = $filters['search'] ?? null;
         $search = is_string($search) ? trim($search) : '';
@@ -86,7 +113,7 @@ class OrderQuery
             $query->whereNull('assignee_id');
         }
 
-        return $query->latest()->paginate($perPage)->withQueryString();
+        return $query->latest();
     }
 
     public function prepare(Order $order): Order

@@ -21,6 +21,7 @@ import type {
   OrderComment,
   OrderHistory,
   OrderStatus,
+  OrderSummary,
   PaymentForm,
 } from '../types/order.types'
 
@@ -62,7 +63,9 @@ function samePayment(first: PaymentForm, second: PaymentForm): boolean {
 export function useOrdersWorkspace() {
   const queueCounts = useOrderStatusCounts()
   const auth = useAuthStore()
-  const list = usePaginatedCollection<Order>('Не удалось загрузить заказы.')
+  const list = usePaginatedCollection<OrderSummary>(
+    'Не удалось загрузить заказы.',
+  )
   const details = ref<{
     order: Order
     histories: OrderHistory[]
@@ -229,7 +232,7 @@ export function useOrdersWorkspace() {
     }
   }
 
-  async function selectOrder(order: Pick<Order, 'id'>): Promise<void> {
+  async function selectOrder(order: Pick<OrderSummary, 'id'>): Promise<void> {
     if (selectedId !== order.id) clearSelection()
     selectedId = order.id
     saving.value = false

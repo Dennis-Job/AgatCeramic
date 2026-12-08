@@ -5,7 +5,7 @@ import { useAuthStore } from '../../../stores/auth'
 import { getContacts } from '../../contacts/services/contacts'
 import type { Contact } from '../../contacts/types/contact.types'
 import { getOrders } from '../../orders/services/orders'
-import type { Order } from '../../orders/types/order.types'
+import type { OrderSummary } from '../../orders/types/order.types'
 import { getNotificationCounts } from '../services/notificationCounts'
 import { subscribeAdminNotificationChanges } from '../services/notificationChanges'
 
@@ -34,7 +34,7 @@ export function useAdminNotifications() {
   const total = computed(() => contactsTotal.value + ordersTotal.value)
 
   const contacts = ref<Contact[]>([])
-  const orders = ref<Order[]>([])
+  const orders = ref<OrderSummary[]>([])
   const loading = ref(false)
   const error = ref('')
   const meta = ref(emptyMeta())

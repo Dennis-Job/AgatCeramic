@@ -20,6 +20,57 @@
 
 ## Декабрь 2026
 
+### TASK-A109 — Компактная выдача списка заказов
+
+- **Дата завершения.** 2026-12-08
+- **Результат.** Список заказов и панель уведомлений Admin используют
+  `GET /admin/order-summaries` с правом `orders.view`. Сортировка, фильтры,
+  поиск и пагинация общие с прежней выдачей. Позиции, адрес, email и
+  реквизиты оплаты загружаются при открытии карточки. Для существующих
+  потребителей `GET /admin/orders` возвращает полные записи.
+- **Замер.** На SQLite использованы 100 синтетических заказов с тремя позициями
+  в каждом и одним общим ответственным. Сравнивались SQL-запросы за один HTTP-запрос
+  и байты несжатого JSON на первой странице каждого размера.
+
+  | Заказов на странице | SQL до → после | JSON, байт до → после |
+  | ---: | ---: | ---: |
+  | 5 | 6 → 5 | 11 539 → 4 392 |
+  | 25 | 6 → 5 | 48 760 → 12 341 |
+  | 100 | 6 → 5 | 191 392 → 45 428 |
+
+  Дополнительный запрос в прежней выдаче читает позиции всех заказов страницы.
+  PostgreSQL 17.9 показал такое же сокращение числа запросов.
+- **Проверки.** Полный прогон SQLite завершился с 1 036 успешными тестами
+  и 12 условными пропусками. На PostgreSQL 17.9 прошли 36 целевых тестов.
+  Прошли PHPStan, Pint, архитектурная проверка, валидация OpenAPI и проверка
+  обратной совместимости. В Admin прошли 362 unit-теста, ESLint, Prettier,
+  проверка типов, сборка и 39 целевых сценариев Chromium, включая визуальные
+  эталоны заказов и axe. UI Design Guard проверил список, карточку, панель
+  уведомлений и состояния загрузки, пустой выдачи и ошибки.
+  Сквозной Playwright-тест с Sanctum, Laravel, PostgreSQL и Redis подтвердил
+  компактный ответ и работу карточки. В сценарии доступа к брендам обновлено
+  ожидание перехода на `/403` и добавлен возврат на главную перед выходом.
+- **Расширенный прогон Chromium.** Прошли 289 из 293 сценариев. Четыре
+  расхождения с эталонами на `/products`, `/roles`, `/permissions` и
+  `/settings` воспроизвелись на исходном `4432a30`.
+- **Выпуск.** Сначала API, затем Admin. Миграций БД нет.
+  [OpenAPI v30.7 и порядок отката](../docs/OPENAPI_MIGRATION_PLAN.md#v307--компактный-список-заказов-admin).
+- **Файлы.** [Контроллер](../backend/app/Http/Controllers/Api/V1/Admin/OrderController.php),
+  [выборка](../backend/app/Queries/OrderQuery.php),
+  [ресурс строки](../backend/app/Http/Resources/AdminOrderSummaryResource.php),
+  [маршрут](../backend/routes/api/v1/admin.php),
+  [клиент списка](../frontend/admin/src/features/orders/services/orders.ts),
+  [рабочая область](../frontend/admin/src/features/orders/composables/useOrdersWorkspace.ts),
+  [типы заказов](../frontend/admin/src/features/orders/types/order.types.ts),
+  [список](../frontend/admin/src/features/orders/components/OrdersList.vue),
+  [карточка](../frontend/admin/src/features/orders/components/OrderDetails.vue),
+  [уведомления](../frontend/admin/src/features/notifications/composables/useAdminNotifications.ts),
+  [панель уведомлений](../frontend/admin/src/features/notifications/components/NotificationsWorkspace.vue),
+  [тест API](../backend/tests/Feature/Api/AdminOrderWorkspaceTest.php),
+  [браузерные проверки заказов](../frontend/admin/e2e/orders.spec.ts)
+  и [уведомлений](../frontend/admin/e2e/contactNotifications.spec.ts),
+  [сквозная проверка с реальным API](../frontend/admin/smoke/adminFullStack.spec.ts).
+
 ### Индикатор загрузки списка товаров
 
 - **Дата завершения.** 2026-12-08

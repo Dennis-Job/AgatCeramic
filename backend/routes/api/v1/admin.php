@@ -135,6 +135,7 @@ Route::get('analytics/monthly-report', MonthlyAnalyticsReportController::class)
 Route::get('analytics/catalog-sales', CatalogSalesReportController::class)
     ->can('viewAnalytics', Order::class)->name('analytics.catalog-sales.index');
 Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
+Route::get('order-summaries', [OrderController::class, 'summaries'])->name('order-summaries.index');
 Route::get('order-assignees', [OrderAssignmentController::class, 'candidates'])->name('order-assignees.index');
 Route::patch('orders/{order}/assignee', [OrderAssignmentController::class, 'update'])->name('orders.assignee.update');
 Route::get('orders/{order}', [OrderController::class, 'show'])->name('orders.show');
