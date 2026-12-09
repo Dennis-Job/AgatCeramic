@@ -22,6 +22,46 @@
 
 ## Эксплуатационные процедуры
 
+### Кеширование Admin API
+
+Laravel выставляет `Cache-Control` с директивами `private` и `no-store` для
+`/api/v1/admin` и вложенных путей. На каждом прокси или CDN исключите этот путь
+целиком из чтения и записи кеша, включая выдачу устаревших записей. Удалите
+уже сохранённые ответы Admin из общих кешей. Сохраняйте `Cache-Control` от
+Laravel и не дописывайте заголовки, разрешающие кеширование. Если перед API
+стоит несколько прокси, правило действует на каждом.
+
+В конфигурации Nginx подключите [правило Admin API](../infrastructure/nginx/admin-api-no-cache.conf)
+в обоих `location` внутри виртуального хоста. Здесь `agatceramic_api` обозначает
+действующий upstream Laravel. Сохраните настройки передачи запроса к нему,
+включая `Host` и `X-Forwarded-Proto`.
+[Документация Nginx о наследовании кеша](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_cache).
+
+```nginx
+location = /api/v1/admin {
+    include /etc/nginx/snippets/admin-api-no-cache.conf;
+    proxy_pass http://agatceramic_api;
+}
+
+location ^~ /api/v1/admin/ {
+    include /etc/nginx/snippets/admin-api-no-cache.conf;
+    proxy_pass http://agatceramic_api;
+}
+```
+
+На стенде через внешний адрес выполните `GET` полного и компактного списка
+заказов, списка обращений и карточек заказа и обращения с синтетическими
+данными. Проверьте код `200` и обе директивы `Cache-Control` при каждом запросе.
+Повторите запрос того же URL без сессии и проверьте `401` с теми же директивами.
+При повторе с разрешённой сессией ответ должен снова прийти из Laravel.
+По диагностике прокси или CDN проверьте обход кеша. Сохраните в отчёте только
+коды и заголовки кеширования.
+
+Сверьте до и после изменения внешние ответы публичного каталога, GET/POST
+корзины, создания или повтора заказа и HTML-предпросмотра `/preview/…`.
+Правило Nginx ограничено Admin API. Корзина, успешное оформление заказа и
+предпросмотр продолжают передавать собственные `private` и `no-store`.
+
 ### Retention operations
 
 Scheduler ежедневно выполняет PII-safe dry-run по orders, contacts и technical storage. Apply jobs

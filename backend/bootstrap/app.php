@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsureActiveAdmin;
+use App\Http\Middleware\PreventAdminResponseCaching;
 use App\Http\Middleware\ProtectContentPreviewResponse;
 use App\Http\Responses\ApiErrorResponse;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -22,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->prepend(PreventAdminResponseCaching::class);
         $middleware->statefulApi();
         // These anonymous, rate-limited forms never authorize actions using a session.
         $middleware->validateCsrfTokens(except: ['api/v1/callback-requests', 'api/v1/partner-requests']);
