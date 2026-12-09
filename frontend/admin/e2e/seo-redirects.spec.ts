@@ -214,31 +214,34 @@ test('a paginated rule with long paths remains usable across viewport widths', a
     { id: 26, source_path: source, target_path: target },
   ])
   await page.goto('/seo/redirects')
-  await page.getByRole('button', { name: 'Следующая страница' }).click()
-  await expect(page.getByText(source, { exact: true })).toBeVisible()
+  const next = page
+    .getByRole('navigation', { name: 'Пагинация: страница 1 из 2' })
+    .getByRole('button', { name: 'Следующая страница' })
+  await expect(next).toBeEnabled()
+  // Scrolling can collapse the header and move the button during a mouse click.
+  await next.press('Enter')
+  await expect(
+    page.getByRole('navigation', { name: 'Пагинация: страница 2 из 2' }),
+  ).toBeVisible()
+  const rule = page.getByRole('button', { name: `Редактировать ${source}` })
+  await expect(rule.getByText(source, { exact: true })).toBeVisible()
   for (const width of [320, 640, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 820 })
-    await expect(
-      page.getByRole('button', { name: `Редактировать ${source}` }),
-    ).toBeVisible()
+    await expect(rule).toBeVisible()
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width)
   }
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   await page.setViewportSize({ width: 320, height: 720 })
-  await page.getByRole('button', { name: `Редактировать ${source}` }).click()
+  await rule.click()
   await expect(page.getByRole('textbox', { name: 'Старый адрес' })).toHaveValue(
     source,
   )
-  await expect(
-    page.getByRole('button', { name: `Редактировать ${source}` }),
-  ).toBeHidden()
+  await expect(rule).toBeHidden()
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   await page.getByRole('button', { name: 'К списку' }).click()
-  await expect(
-    page.getByRole('button', { name: `Редактировать ${source}` }),
-  ).toBeFocused()
+  await expect(rule).toBeFocused()
 })
 
 test('switching from an inline redirect with unsaved changes protects the draft', async ({
