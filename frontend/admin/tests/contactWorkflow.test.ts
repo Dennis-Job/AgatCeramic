@@ -85,8 +85,12 @@ beforeEach(() => {
   })
   api.getContactAssignees.mockResolvedValue([{ id: 7, name: 'Менеджер 7' }])
   api.getContact.mockImplementation(async (id: number) => contact(id))
-  api.getContactHistory.mockResolvedValue([])
-  api.getContactComments.mockResolvedValue([])
+  const emptyActivity = {
+    data: [],
+    meta: { current_page: 1, last_page: 1, per_page: 25, total: 0 },
+  }
+  api.getContactHistory.mockResolvedValue(emptyActivity)
+  api.getContactComments.mockResolvedValue(emptyActivity)
 })
 async function ready() {
   const workspace = useContactsWorkspace()
@@ -272,8 +276,8 @@ test('clearSelection invalidates pending detail and clears only the inspector', 
   finish(contact(43))
   await pending
   expect(workspace.selected.value).toBeNull()
-  expect(workspace.history.value).toEqual([])
-  expect(workspace.comments.value).toEqual([])
+  expect(workspace.history.items).toEqual([])
+  expect(workspace.comments.items).toEqual([])
   expect(workspace.commentBody.value).toBe('')
   expect(workspace.detailLoading.value).toBe(false)
   expect(workspace.contacts.value).toHaveLength(1)
@@ -329,7 +333,10 @@ test('a comment finishing after selection changes cannot clear the new draft or 
   finish()
   await pending
   expect(workspace.commentBody.value).toBe('Другой черновик')
-  expect(api.getContactComments).toHaveBeenLastCalledWith(43)
+  expect(api.getContactComments).toHaveBeenLastCalledWith(43, {
+    page: 1,
+    perPage: 25,
+  })
 })
 
 test('assignee dropdown maps all, unassigned, and concrete employees to exclusive filters', async () => {

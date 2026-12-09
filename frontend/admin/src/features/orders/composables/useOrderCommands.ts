@@ -128,10 +128,10 @@ export function useOrderCommands(
     const { id } = order
     const body = commentBody.value
     await runCommand(async (isCurrent) => {
-      await addOrderComment(id, body)
+      const comment = await addOrderComment(id, body)
       if (!isCurrent()) return
       if (commentBody.value === body) commentBody.value = ''
-      await details.refreshComments(id, isCurrent)
+      await details.activity.showComment(id, comment)
     }, 'Не удалось добавить комментарий.')
   }
 

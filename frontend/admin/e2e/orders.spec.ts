@@ -48,6 +48,15 @@ const responsePage = {
     to: 1,
   },
 }
+const activityPage = <T>(data: T[]) => ({
+  data,
+  meta: {
+    ...responsePage.meta,
+    total: data.length,
+    from: data.length ? 1 : null,
+    to: data.length || null,
+  },
+})
 
 async function mockOrdersApi(
   page: Page,
@@ -206,7 +215,7 @@ async function mockOrdersApi(
         comments.push(entry)
         return route.fulfill({ json: { data: entry } })
       }
-      return route.fulfill({ json: { ...responsePage, data: comments } })
+      return route.fulfill({ json: activityPage(comments) })
     }
     return route.fulfill({
       status: 404,
@@ -454,7 +463,9 @@ test('late activity from the previous order leaves the next order and its draft 
   const oldComments = deferred.defer(oldCommentsPath)
   await page.route(`**${oldCommentsPath}?*`, async (route) => {
     await deferred.wait(oldCommentsPath)
-    await route.fulfill({ json: { data: [comment('Комментарий заказа А')] } })
+    await route.fulfill({
+      json: activityPage([comment('Комментарий заказа А')]),
+    })
   })
   await page.route(/\/api\/v1\/admin\/order-summaries\?/, (route) =>
     route.fulfill({
@@ -469,10 +480,10 @@ test('late activity from the previous order leaves the next order and its draft 
     route.fulfill({ json: { data: nextOrder } }),
   )
   await page.route('**/api/v1/admin/orders/2/status-history?*', (route) =>
-    route.fulfill({ json: { data: [] } }),
+    route.fulfill({ json: activityPage([]) }),
   )
   await page.route('**/api/v1/admin/orders/2/comments?*', (route) =>
-    route.fulfill({ json: { data: [comment('Комментарий заказа Б')] } }),
+    route.fulfill({ json: activityPage([comment('Комментарий заказа Б')]) }),
   )
 
   try {

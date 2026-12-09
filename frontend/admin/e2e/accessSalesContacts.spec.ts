@@ -194,9 +194,9 @@ async function mockApi(page: Page, options: MockOptions = {}): Promise<void> {
     if (path === '/admin/orders/1')
       return route.fulfill({ json: { data: order } })
     if (path === '/admin/orders/1/status-history')
-      return route.fulfill({ json: { data: [] } })
+      return route.fulfill({ json: pageOf([]) })
     if (path === '/admin/orders/1/comments')
-      return route.fulfill({ json: { data: [] } })
+      return route.fulfill({ json: pageOf([]) })
     if (path === '/admin/contact-workflow')
       return route.fulfill({
         json: { data: contactStatuses },

@@ -15,6 +15,7 @@ export type PaginatedCollection<T> = {
     loader: PageLoader<T, TResult>,
   ) => Promise<TResult | null>
   reload: () => Promise<PaginatedResponse<T> | null>
+  replacePage: (response?: PaginatedResponse<T>) => void
   reloadAfterDeletion: <TResult extends PaginatedResponse<T>>(
     loader: PageLoader<T, TResult>,
   ) => Promise<TResult | null>
@@ -68,6 +69,15 @@ export function usePaginatedCollection<T>(
     return reloadPage?.() ?? null
   }
 
+  function replacePage(response?: PaginatedResponse<T>): void {
+    latestRequest++
+    reloadPage = undefined
+    items.value = response?.data ?? []
+    pagination.value = response?.meta ?? null
+    error.value = ''
+    loading.value = false
+  }
+
   async function reloadAfterDeletion<TResult extends PaginatedResponse<T>>(
     loader: PageLoader<T, TResult>,
   ): Promise<TResult | null> {
@@ -92,6 +102,7 @@ export function usePaginatedCollection<T>(
     loading,
     load,
     reload,
+    replacePage,
     reloadAfterDeletion,
   }
 }

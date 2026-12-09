@@ -1,5 +1,6 @@
 import { apiData, apiFetch } from '../../../services/api'
 import {
+  fetchPage,
   withPage,
   type PageRequest,
   type PaginatedResponse,
@@ -54,15 +55,17 @@ export const getContactAssignees = () =>
     errorMessage: 'Не удалось загрузить ответственных.',
   })
 
-export const getContactHistory = (id: number) =>
-  apiData<ContactHistory[]>(
-    `/admin/contact-requests/${id}/status-history?per_page=100`,
-    { errorMessage: 'Не удалось загрузить историю.' },
+export const getContactHistory = (id: number, page: PageRequest) =>
+  fetchPage<ContactHistory>(
+    `/admin/contact-requests/${id}/status-history`,
+    page,
+    'Не удалось загрузить историю статусов.',
   )
-export const getContactComments = (id: number) =>
-  apiData<ContactComment[]>(
-    `/admin/contact-requests/${id}/comments?per_page=100`,
-    { errorMessage: 'Не удалось загрузить комментарии.' },
+export const getContactComments = (id: number, page: PageRequest) =>
+  fetchPage<ContactComment>(
+    `/admin/contact-requests/${id}/comments`,
+    page,
+    'Не удалось загрузить комментарии.',
   )
 
 async function patch(path: string, payload: unknown): Promise<void> {
@@ -82,8 +85,8 @@ export const updateContactStatus = (id: number, status: string) =>
 export async function addContactComment(
   id: number,
   body: string,
-): Promise<void> {
-  await apiFetch(`/admin/contact-requests/${id}/comments`, {
+): Promise<ContactComment> {
+  return apiData(`/admin/contact-requests/${id}/comments`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ body }),

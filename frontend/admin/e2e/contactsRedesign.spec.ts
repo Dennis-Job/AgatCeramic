@@ -153,18 +153,33 @@ async function mockContacts(page: Page, manage = true) {
       return route.fulfill({ json: { data: record } })
     }
     if (parts[1] === 'status-history')
-      return route.fulfill({ json: { data: [] } })
+      return route.fulfill({
+        json: {
+          data: [],
+          meta: { current_page: 1, last_page: 1, per_page: 25, total: 0 },
+        },
+      })
     if (parts[1] === 'comments') {
-      if (route.request().method() === 'POST')
-        state.comments.push({
-          id: 1,
+      if (route.request().method() === 'POST') {
+        const entry = {
+          id: state.comments.length + 1,
           body: route.request().postDataJSON().body,
           author: null,
           created_at: '2026-10-22T08:00:00Z',
-        })
+        }
+        state.comments.push(entry)
+        return route.fulfill({ status: 201, json: { data: entry } })
+      }
       return route.fulfill({
-        status: route.request().method() === 'POST' ? 201 : 200,
-        json: { data: state.comments },
+        json: {
+          data: state.comments,
+          meta: {
+            current_page: 1,
+            last_page: 1,
+            per_page: 25,
+            total: state.comments.length,
+          },
+        },
       })
     }
     return route.fulfill({ json: { data: record } })

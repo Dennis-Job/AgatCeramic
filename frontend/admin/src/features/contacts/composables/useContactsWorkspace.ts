@@ -1,5 +1,6 @@
 import { computed, getCurrentScope, onScopeDispose, ref, watch } from 'vue'
 import { usePaginatedCollection } from '../../../composables/usePaginatedCollection'
+import { useRecordActivity } from '../../../composables/useRecordActivity'
 import { useAuthStore } from '../../../stores/auth'
 import { notifyAdminNotificationsChanged } from '../../notifications/services/notificationChanges'
 import {
@@ -17,8 +18,6 @@ import {
 import type {
   Contact,
   ContactAssignee,
-  ContactComment,
-  ContactHistory,
   ContactStatus,
   ContactStatusCounts,
 } from '../types/contact.types'
@@ -35,14 +34,12 @@ export function useContactsWorkspace() {
   const list = usePaginatedCollection<Contact>(
     'Не удалось загрузить обращения.',
   )
-  const details = ref<{
-    contact: Contact
-    history: ContactHistory[]
-    comments: ContactComment[]
-  } | null>(null)
-  const selected = computed(() => details.value?.contact ?? null)
-  const history = computed(() => details.value?.history ?? [])
-  const comments = computed(() => details.value?.comments ?? [])
+  const selected = ref<Contact | null>(null)
+  const activity = useRecordActivity(
+    () => selected.value?.id,
+    getContactHistory,
+    getContactComments,
+  )
   const statuses = ref<ContactStatus[]>([])
   const statusCounts = ref<ContactStatusCounts | null>(null)
   const countsError = ref('')
@@ -174,12 +171,10 @@ export function useContactsWorkspace() {
     try {
       const contact = await getContact(id)
       if (request !== detailRequest) return
-      const [nextHistory, nextComments] = await Promise.all([
-        getContactHistory(id),
-        getContactComments(id),
-      ])
+      const snapshot = await activity.fetchSnapshot(id)
       if (request !== detailRequest) return
-      details.value = { contact, history: nextHistory, comments: nextComments }
+      activity.replaceSnapshot(snapshot)
+      selected.value = contact
     } catch (reason) {
       if (request !== detailRequest) return
       detailError.value =
@@ -201,7 +196,8 @@ export function useContactsWorkspace() {
   function clearSelection(): void {
     detailRequest++
     selectedId = null
-    details.value = null
+    selected.value = null
+    activity.replaceSnapshot()
     detailLoading.value = false
     detailError.value = ''
     actionError.value = ''
@@ -286,12 +282,10 @@ export function useContactsWorkspace() {
     saving.value = true
     actionError.value = ''
     try {
-      await addContactComment(id, body)
+      const comment = await addContactComment(id, body)
       if (request !== detailRequest) return
       if (commentBody.value === body) commentBody.value = ''
-      const nextComments = await getContactComments(id)
-      if (request === detailRequest && details.value)
-        details.value.comments = nextComments
+      await activity.showComment(id, comment)
     } catch (reason) {
       if (request === detailRequest)
         actionError.value =
@@ -346,8 +340,8 @@ export function useContactsWorkspace() {
     statusCounts,
     countsError,
     assignees,
-    history,
-    comments,
+    history: activity.history,
+    comments: activity.comments,
     search,
     type,
     status,

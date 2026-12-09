@@ -17,6 +17,11 @@ const api = vi.hoisted(() => ({
 vi.mock('../src/features/orders/services/orders', () => api)
 afterEach(() => vi.clearAllMocks())
 
+const emptyActivity = {
+  data: [],
+  meta: { current_page: 1, last_page: 1, per_page: 25, total: 0 },
+}
+
 function createManagerWorkspace(
   permissions = ['orders.manage', 'payments.manage'],
 ) {
@@ -34,8 +39,8 @@ function createManagerWorkspace(
     status: 'new',
     payment_status: 'not_paid',
   }))
-  api.getOrderHistory.mockReset().mockResolvedValue([])
-  api.getOrderComments.mockReset().mockResolvedValue([])
+  api.getOrderHistory.mockReset().mockResolvedValue(emptyActivity)
+  api.getOrderComments.mockReset().mockResolvedValue(emptyActivity)
   api.getOrders.mockReset().mockImplementation(async (_filters, { page }) => ({
     data: [],
     meta: { current_page: page, last_page: 3, per_page: 25, total: 60 },
@@ -66,7 +71,7 @@ test.each([
 
 test('publishes the order, history and comments together and can retry a failed bundle', async () => {
   const { state, scope } = createManagerWorkspace()
-  const history = Promise.withResolvers<[]>()
+  const history = Promise.withResolvers<never>()
   api.getOrderHistory.mockReturnValueOnce(history.promise)
   const pending = state.selectOrder({ id: 1 })
   await nextTick()
@@ -137,7 +142,10 @@ test('a stale comment response keeps the new order draft and does not replace it
   state.commentBody.value = 'Второй черновик'
   added.resolve()
   await submitted
-  expect(api.getOrderComments.mock.calls).toEqual([[1], [2]])
+  expect(api.getOrderComments.mock.calls).toEqual([
+    [1, { page: 1, perPage: 25 }],
+    [2, { page: 1, perPage: 25 }],
+  ])
   expect(state.commentBody.value).toBe('Второй черновик')
   expect(state.saving.value).toBe(false)
   scope.stop()
@@ -234,8 +242,8 @@ test('queue groups intermediate statuses while payment stays an independent filt
 
 test('changing the linked order cannot restore details from a slower previous request', async () => {
   setActivePinia(createPinia())
-  api.getOrderHistory.mockResolvedValue([])
-  api.getOrderComments.mockResolvedValue([])
+  api.getOrderHistory.mockResolvedValue(emptyActivity)
+  api.getOrderComments.mockResolvedValue(emptyActivity)
   let finish!: (order: Order) => void
   api.getOrder.mockReturnValueOnce(
     new Promise<Order>((resolve) => {
@@ -250,7 +258,7 @@ test('changing the linked order cannot restore details from a slower previous re
   finish({ id: 1, order_number: 'AG-1' } as Order)
   await stale
   expect(state.selected.value?.id).toBe(2)
-  expect(api.getOrderHistory).not.toHaveBeenCalledWith(1)
+  expect(api.getOrderHistory).not.toHaveBeenCalledWith(1, expect.anything())
   scope.stop()
 })
 
@@ -283,8 +291,8 @@ test('unsaved order status, payment and comment are tracked independently', asyn
     payment_method: null,
     payment_reference: null,
   })
-  api.getOrderHistory.mockResolvedValue([])
-  api.getOrderComments.mockResolvedValue([])
+  api.getOrderHistory.mockResolvedValue(emptyActivity)
+  api.getOrderComments.mockResolvedValue(emptyActivity)
   const scope = effectScope()
   const state = scope.run(useOrdersWorkspace)!
   await state.selectOrder({ id: 1 })
@@ -322,8 +330,8 @@ test('saving status and payment preserves drafts in the other form', async () =>
     payment_reference: null,
   }
   api.getOrder.mockImplementation(async () => ({ ...record }))
-  api.getOrderHistory.mockResolvedValue([])
-  api.getOrderComments.mockResolvedValue([])
+  api.getOrderHistory.mockResolvedValue(emptyActivity)
+  api.getOrderComments.mockResolvedValue(emptyActivity)
   api.getOrders.mockResolvedValue({
     data: [],
     meta: { current_page: 1, last_page: 1, per_page: 25, total: 0 },

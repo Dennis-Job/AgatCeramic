@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { MessageSquare } from '@lucide/vue'
 import { computed } from 'vue'
+import AdminPaginatedSection from '../../../components/shared/AdminPaginatedSection.vue'
+import type {
+  RecordActivityPage,
+  RecordCommentsPage,
+} from '../../../composables/useRecordActivity'
 import UiNotification from '../../../components/ui/UiNotification.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
 import UiBadge from '../../../components/ui/UiBadge.vue'
@@ -23,8 +28,8 @@ import type {
 defineProps<{
   selected: Order | null
   statuses: OrderStatus[]
-  histories: OrderHistory[]
-  comments: OrderComment[]
+  history: RecordActivityPage<OrderHistory>
+  comments: RecordCommentsPage<OrderComment>
   detailLoading: boolean
   detailError: string
   saving: boolean
@@ -263,10 +268,18 @@ defineEmits<{
           </div>
         </div>
       </section>
-      <section>
-        <h3 class="text-sm font-semibold text-gray-500">История статусов</h3>
+      <AdminPaginatedSection
+        title="История статусов"
+        pagination-label="Страницы истории статусов"
+        :meta="history.pagination"
+        :loading="history.loading"
+        :error="history.error"
+        :disabled="saving"
+        :change-page="history.goToPage"
+        :retry-page="history.reload"
+      >
         <ol class="mt-3 space-y-2 border-l border-gray-200 pl-4 text-sm">
-          <li v-for="entry in histories" :key="entry.id">
+          <li v-for="entry in history.items" :key="entry.id">
             <p class="break-words text-gray-500">
               {{ statusName(entry.from_status) }} →
               <b>{{ statusName(entry.to_status) }}</b>
@@ -276,18 +289,30 @@ defineEmits<{
               {{ date(entry.occurred_at) }}
             </p>
           </li>
-          <li v-if="!histories.length" class="text-gray-500">
+          <li v-if="!history.items.length" class="text-gray-500">
             Изменений статуса пока нет.
           </li>
         </ol>
-      </section>
-      <section>
-        <h3 class="text-sm font-semibold text-gray-500">
-          Внутренние комментарии
-        </h3>
+      </AdminPaginatedSection>
+      <AdminPaginatedSection
+        title="Внутренние комментарии"
+        pagination-label="Страницы внутренних комментариев"
+        :meta="comments.pagination"
+        :loading="comments.loading"
+        :error="comments.error"
+        :notice="
+          comments.savedComment && {
+            title: 'Комментарий сохранён',
+            text: comments.savedComment.body,
+          }
+        "
+        :disabled="saving"
+        :change-page="comments.goToPage"
+        :retry-page="comments.reload"
+      >
         <div class="mt-3 space-y-3">
           <article
-            v-for="comment in comments"
+            v-for="comment in comments.items"
             :key="comment.id"
             class="admin-panel--inset p-3 text-sm"
           >
@@ -299,32 +324,37 @@ defineEmits<{
               {{ date(comment.created_at) }}
             </p>
           </article>
-          <p v-if="!comments.length" class="text-sm text-gray-500">
+          <p
+            v-if="!comments.items.length && !comments.savedComment"
+            class="text-sm text-gray-500"
+          >
             Комментариев пока нет.
           </p>
         </div>
-        <form
-          v-if="canManage"
-          class="mt-3"
-          @submit.prevent="$emit('submitComment')"
-        >
-          <label class="sr-only" for="order-comment"
-            >Новый внутренний комментарий</label
-          ><UiTextarea
-            id="order-comment"
-            v-model="commentBody"
-            rows="3"
-            placeholder="Добавить внутренний комментарий"
-            :disabled="saving"
-          /><UiButton
-            class="mt-2"
-            type="submit"
-            variant="secondary"
-            :disabled="saving || !commentBody.trim()"
-            ><MessageSquare :size="16" aria-hidden="true" />Добавить</UiButton
+        <template #footer
+          ><form
+            v-if="canManage"
+            class="mt-3"
+            @submit.prevent="$emit('submitComment')"
           >
-        </form>
-      </section>
+            <label class="sr-only" for="order-comment"
+              >Новый внутренний комментарий</label
+            ><UiTextarea
+              id="order-comment"
+              v-model="commentBody"
+              rows="3"
+              placeholder="Добавить внутренний комментарий"
+              :disabled="saving"
+            /><UiButton
+              class="mt-2"
+              type="submit"
+              variant="secondary"
+              :disabled="saving || !commentBody.trim()"
+              ><MessageSquare :size="16" aria-hidden="true" />Добавить</UiButton
+            >
+          </form></template
+        >
+      </AdminPaginatedSection>
     </div>
   </div>
 </template>

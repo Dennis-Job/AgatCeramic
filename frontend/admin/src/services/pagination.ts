@@ -1,3 +1,5 @@
+import { apiFetch } from './api'
+
 export type PaginationMeta = {
   current_page: number
   last_page: number
@@ -17,6 +19,17 @@ export function withPage(
 ): void {
   if (request.page && request.page > 1) query.set('page', String(request.page))
   if (request.perPage) query.set('per_page', String(request.perPage))
+}
+
+export async function fetchPage<T>(
+  path: string,
+  request: PageRequest,
+  errorMessage: string,
+): Promise<PaginatedResponse<T>> {
+  const query = new URLSearchParams()
+  withPage(query, request)
+  const response = await apiFetch(`${path}?${query}`, { errorMessage })
+  return response.json() as Promise<PaginatedResponse<T>>
 }
 
 export async function loadAllPages<T>(

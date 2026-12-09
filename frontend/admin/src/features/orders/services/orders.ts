@@ -1,5 +1,6 @@
 import { apiData, apiFetch } from '../../../services/api'
 import {
+  fetchPage,
   withPage,
   type PageRequest,
   type PaginatedResponse,
@@ -65,14 +66,19 @@ export const getOrderStatuses = async (): Promise<OrderStatus[]> =>
   apiData('/admin/order-statuses', {
     errorMessage: 'Не удалось загрузить статусы.',
   })
-export const getOrderHistory = async (id: number): Promise<OrderHistory[]> =>
-  apiData(`/admin/orders/${id}/status-history?per_page=100`, {
-    errorMessage: 'Не удалось загрузить историю статусов.',
-  })
-export const getOrderComments = async (id: number): Promise<OrderComment[]> =>
-  apiData(`/admin/orders/${id}/comments?per_page=100`, {
-    errorMessage: 'Не удалось загрузить комментарии.',
-  })
+export const getOrderHistory = (id: number, page: PageRequest) =>
+  fetchPage<OrderHistory>(
+    `/admin/orders/${id}/status-history`,
+    page,
+    'Не удалось загрузить историю статусов.',
+  )
+
+export const getOrderComments = (id: number, page: PageRequest) =>
+  fetchPage<OrderComment>(
+    `/admin/orders/${id}/comments`,
+    page,
+    'Не удалось загрузить комментарии.',
+  )
 
 export async function updateOrderStatus(
   id: number,
