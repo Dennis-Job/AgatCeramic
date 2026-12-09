@@ -17,7 +17,9 @@ const api = vi.hoisted(() => ({
 vi.mock('../src/features/orders/services/orders', () => api)
 afterEach(() => vi.clearAllMocks())
 
-function createManagerWorkspace() {
+function createManagerWorkspace(
+  permissions = ['orders.manage', 'payments.manage'],
+) {
   setActivePinia(createPinia())
   useAuthStore().user = {
     id: 1,
@@ -25,7 +27,7 @@ function createManagerWorkspace() {
     email: 'manager@example.test',
     status: 'active',
     last_login_at: null,
-    permissions: ['orders.manage', 'payments.manage'],
+    permissions,
   }
   api.getOrder.mockReset().mockImplementation(async (id: number) => ({
     id,
@@ -43,6 +45,24 @@ function createManagerWorkspace() {
   state.statusReady.value = true
   return { state, scope }
 }
+
+test.each([
+  { permission: 'orders.manage', statusChanges: 1, payments: 0 },
+  { permission: 'payments.manage', statusChanges: 0, payments: 1 },
+])(
+  '$permission authorizes only its corresponding order command',
+  async ({ permission, statusChanges, payments }) => {
+    const { state, scope } = createManagerWorkspace(['orders.view', permission])
+    await state.selectOrder({ id: 1 })
+    state.statusDraft.value = 'processing'
+    await state.changeStatus()
+    await state.savePayment()
+
+    expect(api.updateOrderStatus).toHaveBeenCalledTimes(statusChanges)
+    expect(api.updateOrderPayment).toHaveBeenCalledTimes(payments)
+    scope.stop()
+  },
+)
 
 test('publishes the order, history and comments together and can retry a failed bundle', async () => {
   const { state, scope } = createManagerWorkspace()
