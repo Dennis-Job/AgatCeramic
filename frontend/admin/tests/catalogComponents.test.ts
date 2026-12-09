@@ -20,6 +20,17 @@ const readSource = (relativePath: string) =>
   readFileSync(new URL(relativePath, import.meta.url), 'utf8')
 
 describe('products feature boundaries', () => {
+  test.each(['ProductList', 'ProductListControls', 'ProductSortMenu'])(
+    '%s is independent of the product list composable',
+    (component) => {
+      const source = readSource(
+        `../src/features/products/components/${component}.vue`,
+      )
+
+      expect(source).not.toContain('useProductList')
+    },
+  )
+
   test('uses the approved information alert and Excel dropzone on price status import', () => {
     const source = readSource(
       '../src/features/products/components/ProductPriceStatusImportWorkspace.vue',

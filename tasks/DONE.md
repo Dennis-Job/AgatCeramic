@@ -20,6 +20,27 @@
 
 ## Декабрь 2026
 
+### TASK-A115 — Явный интерфейс компонента списка товаров
+
+- **Дата завершения.** 2026-12-09
+- **Результат.** Список, панель фильтров и меню сортировки получают типизированные свойства
+  и сообщают о действиях типизированными событиями. `ProductsWorkspace` связывает компоненты
+  с `useProductList`. Изменения фильтров обрабатываются в composable вместе с загрузкой,
+  сортировкой и удалением. API и маршруты остались прежними.
+- **Проверки.** Прошли ESLint, Prettier, проверка типов, сборка Admin и 368 модульных тестов.
+  В Chromium прошли 69 из 70 сценариев, включая фильтры, сортировку, пагинацию, права,
+  действия с товарами, axe и адаптивность. UI Design Guard дополнительно проверил 21 сценарий
+  на исходной и изменённой сборках, блокирующих замечаний нет.
+- **Визуальный эталон.** Расхождение Windows-снимка `/products` в области SKU относится
+  к [TASK-A116](TODO.md#task-a116--сверка-визуальных-эталонов-admin). Снимки исходной ревизии
+  `ca6a14f` и изменённой сборки совпали попиксельно. Оба отличаются от эталона на 244 пикселя.
+- **Файлы.** [Список](../frontend/admin/src/features/products/components/ProductList.vue),
+  [фильтры](../frontend/admin/src/features/products/components/ProductListControls.vue),
+  [сортировка](../frontend/admin/src/features/products/components/ProductSortMenu.vue),
+  [рабочая область](../frontend/admin/src/features/products/components/ProductsWorkspace.vue),
+  [состояние](../frontend/admin/src/features/products/composables/useProductList.ts),
+  [модульные проверки](../frontend/admin/tests/catalogComponents.test.ts).
+
 ### TASK-A114 — Переиспользование загрузки статистики заказов и обращений
 
 - **Дата завершения.** 2026-12-09

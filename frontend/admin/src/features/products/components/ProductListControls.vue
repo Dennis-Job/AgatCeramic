@@ -6,59 +6,58 @@ import UiInput from '../../../components/ui/UiInput.vue'
 import UiSelect from '../../../components/ui/UiSelect.vue'
 import UiSegmentedControl from '../../../components/ui/UiSegmentedControl.vue'
 import ProductSortMenu from './ProductSortMenu.vue'
-import type { useProductList } from '../composables/useProductList'
-import type { ProductListFilters } from '../types/product.types'
+import type {
+  ProductListFilters,
+  ProductSort,
+  SortDirection,
+} from '../types/product.types'
 
-const { state } = defineProps<{
-  state: Pick<
-    ReturnType<typeof useProductList>,
-    | 'filters'
-    | 'filterCategoryOptions'
-    | 'filterBrandOptions'
-    | 'activityOptions'
-    | 'saleOptions'
-    | 'filterCountsLoading'
-    | 'filterCountsError'
-    | 'productCountUnavailable'
-    | 'productCountLabel'
-    | 'hasActiveFilters'
-    | 'resetFilters'
-    | 'sort'
-    | 'direction'
-    | 'loading'
-    | 'setSort'
-  >
-}>()
+type FilterOption = { value: string; label: string; count?: number | null }
+
 const {
   filters,
   filterCategoryOptions,
   filterBrandOptions,
   activityOptions,
   saleOptions,
-  filterCountsLoading,
-  filterCountsError,
-  productCountUnavailable,
-  productCountLabel,
-  hasActiveFilters,
-  resetFilters,
-} = state
+} = defineProps<{
+  filters: Readonly<ProductListFilters>
+  filterCategoryOptions: FilterOption[]
+  filterBrandOptions: FilterOption[]
+  activityOptions: FilterOption[]
+  saleOptions: FilterOption[]
+  filterCountsLoading: boolean
+  filterCountsError: string
+  productCountUnavailable: boolean
+  productCountLabel: string
+  hasActiveFilters: boolean
+  sort: ProductSort
+  direction: SortDirection
+  loading: boolean
+}>()
+const emit = defineEmits<{
+  changeFilter: [key: keyof ProductListFilters, value: string]
+  resetFilters: []
+  setSort: [field: ProductSort, direction: SortDirection]
+}>()
+
 const expanded = ref(false)
 const id = useId()
 const root = ref<HTMLFormElement | null>(null)
 const chips = computed(() => {
   const values: Array<{ key: keyof ProductListFilters; label: string }> = []
-  if (filters.value.search.trim())
+  if (filters.search.trim())
     values.push({
       key: 'search',
-      label: `Поиск: ${filters.value.search.trim()}`,
+      label: `Поиск: ${filters.search.trim()}`,
     })
   for (const [key, options] of [
-    ['category_id', filterCategoryOptions.value],
-    ['brand_id', filterBrandOptions.value],
-    ['is_active', activityOptions.value],
-    ['is_on_sale', saleOptions.value],
+    ['category_id', filterCategoryOptions],
+    ['brand_id', filterBrandOptions],
+    ['is_active', activityOptions],
+    ['is_on_sale', saleOptions],
   ] as const) {
-    const value = filters.value[key]
+    const value = filters[key]
     if (value !== '')
       values.push({
         key,
@@ -72,7 +71,7 @@ async function clearFilter(key: keyof ProductListFilters) {
     root.value?.querySelectorAll<HTMLButtonElement>('[data-filter-chip]') ?? [],
   )
   const focused = buttons.indexOf(document.activeElement as HTMLButtonElement)
-  filters.value[key] = ''
+  emit('changeFilter', key, '')
   await nextTick()
   if (focused >= 0) {
     const remaining =
@@ -84,7 +83,7 @@ async function clearFilter(key: keyof ProductListFilters) {
   }
 }
 async function clearAll() {
-  resetFilters()
+  emit('resetFilters')
   await nextTick()
   root.value?.querySelector<HTMLInputElement>('input')?.focus()
 }
@@ -94,11 +93,12 @@ async function clearAll() {
   <form ref="root" class="admin-container" role="search" @submit.prevent>
     <div class="flex items-start gap-2 sm:gap-3">
       <UiInput
-        v-model="filters.search"
+        :model-value="filters.search"
         class="min-w-0 flex-1"
         aria-label="Поиск"
         searchable
         placeholder="Название, SKU, артикул"
+        @update:model-value="emit('changeFilter', 'search', $event)"
       />
       <UiButton
         type="button"
@@ -135,21 +135,23 @@ async function clearAll() {
         class="grid gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(8rem,1fr)_minmax(8rem,1fr)_minmax(0,max-content)_minmax(0,max-content)] lg:items-center"
       >
         <UiSelect
-          v-model="filters.category_id"
+          :model-value="filters.category_id"
           :options="filterCategoryOptions"
           accessible-name="Категория"
           search-placeholder="Начните вводить название категории"
           searchable
+          @update:model-value="emit('changeFilter', 'category_id', $event)"
         />
         <UiSelect
-          v-model="filters.brand_id"
+          :model-value="filters.brand_id"
           :options="filterBrandOptions"
           accessible-name="Бренд"
           search-placeholder="Начните вводить название бренда"
           searchable
+          @update:model-value="emit('changeFilter', 'brand_id', $event)"
         />
         <UiSegmentedControl
-          v-model="filters.is_on_sale"
+          :model-value="filters.is_on_sale"
           class="sm:col-span-2 lg:col-span-1 [&>div>label:first-child]:shrink-0 [&>div>label:first-child]:whitespace-nowrap"
           label="Распродажа"
           hide-label
@@ -157,9 +159,12 @@ async function clearAll() {
           name="product-sale-filter"
           :options="saleOptions"
           fit-content
+          @update:model-value="
+            emit('changeFilter', 'is_on_sale', String($event))
+          "
         />
         <UiSegmentedControl
-          v-model="filters.is_active"
+          :model-value="filters.is_active"
           class="sm:col-span-2 lg:col-span-1 [&>div>label:first-child]:shrink-0 [&>div>label:first-child]:whitespace-nowrap"
           label="Активность"
           hide-label
@@ -167,6 +172,9 @@ async function clearAll() {
           name="product-activity-filter"
           :options="activityOptions"
           fit-content
+          @update:model-value="
+            emit('changeFilter', 'is_active', String($event))
+          "
         />
       </div>
     </div>
@@ -201,7 +209,12 @@ async function clearAll() {
       >
         {{ productCountLabel }}
       </p>
-      <ProductSortMenu :state="state" />
+      <ProductSortMenu
+        :sort="sort"
+        :direction="direction"
+        :loading="loading"
+        @set-sort="(field, order) => emit('setSort', field, order)"
+      />
     </div>
     <p v-if="filterCountsError" class="mt-2 text-xs text-gray-500" role="alert">
       {{ filterCountsError }}

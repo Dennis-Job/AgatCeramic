@@ -8,16 +8,16 @@ import {
 } from '@lucide/vue'
 import UiButton from '../../../components/ui/UiButton.vue'
 import UiPopover from '../../../components/ui/UiPopover.vue'
-import type { useProductList } from '../composables/useProductList'
-import type { ProductSort } from '../types/product.types'
+import type { ProductSort, SortDirection } from '../types/product.types'
 
-const { state } = defineProps<{
-  state: Pick<
-    ReturnType<typeof useProductList>,
-    'sort' | 'direction' | 'loading' | 'setSort'
-  >
+const { sort, direction } = defineProps<{
+  sort: ProductSort
+  direction: SortDirection
+  loading: boolean
 }>()
-const { sort, direction, loading, setSort } = state
+const emit = defineEmits<{
+  setSort: [field: ProductSort, direction: SortDirection]
+}>()
 const open = ref(false)
 const id = useId()
 const fields: Array<{ value: ProductSort; label: string; short: string }> = [
@@ -27,28 +27,26 @@ const fields: Array<{ value: ProductSort; label: string; short: string }> = [
   { value: 'updated_at', label: 'Дате изменения', short: 'Изменён' },
 ]
 const orders = computed(() => {
-  if (sort.value === 'created_at' || sort.value === 'updated_at')
+  if (sort === 'created_at' || sort === 'updated_at')
     return { asc: 'Сначала старые', desc: 'Сначала новые' }
-  if (sort.value === 'name') return { asc: 'А–Я', desc: 'Я–А' }
+  if (sort === 'name') return { asc: 'А–Я', desc: 'Я–А' }
   return { asc: 'По возрастанию', desc: 'По убыванию' }
 })
 const label = computed(
   () =>
-    `${fields.find((field) => field.value === sort.value)!.short}: ${orders.value[direction.value].toLocaleLowerCase('ru')}`,
+    `${fields.find((field) => field.value === sort)!.short}: ${orders.value[direction].toLocaleLowerCase('ru')}`,
 )
 const displayLabel = computed(() =>
-  sort.value === 'name'
-    ? `Название: ${orders.value[direction.value]}`
-    : label.value,
+  sort === 'name' ? `Название: ${orders.value[direction]}` : label.value,
 )
 function chooseField(field: ProductSort) {
   const order =
-    field === sort.value
-      ? direction.value
+    field === sort
+      ? direction
       : field === 'created_at' || field === 'updated_at'
         ? 'desc'
         : 'asc'
-  void setSort(field, order)
+  emit('setSort', field, order)
 }
 </script>
 
@@ -122,7 +120,7 @@ function chooseField(field: ProductSort) {
           role="menuitemradio"
           :aria-checked="direction === order"
           :aria-disabled="loading"
-          @click="setSort(sort, order)"
+          @click="emit('setSort', sort, order)"
         >
           <component
             :is="direction === order ? CircleDot : Circle"

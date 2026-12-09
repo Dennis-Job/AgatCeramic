@@ -8,45 +8,50 @@ import UiEmptyState from '../../../components/ui/UiEmptyState.vue'
 import UiLoadingState from '../../../components/ui/UiLoadingState.vue'
 import UiPagination from '../../../components/ui/UiPagination.vue'
 import UiTable from '../../../components/ui/UiTable.vue'
-import type { useProductList } from '../composables/useProductList'
+import type { PaginationMeta } from '../../../services/pagination'
 import { productUnitLabel } from '../productPresentation'
-import type { Product } from '../types/product.types'
-import ProductListControls from './ProductListControls.vue'
+import type {
+  Product,
+  ProductSort,
+  SortDirection,
+} from '../types/product.types'
 import ProductPhotoAction from './ProductPhotoAction.vue'
 import ProductRowActions from './ProductRowActions.vue'
 
-const { state } = defineProps<{
-  state: ReturnType<typeof useProductList>
+const { sort, direction } = defineProps<{
+  products: readonly Product[]
+  pagination: PaginationMeta | null
+  loading: boolean
   canManage: boolean
+  filterResultStatus: string
+  sortStatus: string
+  sort: ProductSort
+  direction: SortDirection
+  deleteOpen: boolean
+  deleteBusy: boolean
+  deleteError: string
 }>()
 const emit = defineEmits<{
+  changeSort: [field: ProductSort]
+  changePage: [page: number]
   edit: [product: Product]
   photos: [product: Product]
   clone: [product: Product]
+  requestDelete: [product: Product]
+  closeDelete: []
+  confirmDelete: []
 }>()
 
-const {
-  products,
-  pagination,
-  loading,
-  filterResultStatus,
-  sortStatus,
-  ariaSort,
-  sort,
-  direction,
-  changeSort,
-  load,
-  deleting,
-  deletingProduct,
-  confirmError,
-  requestProductDeletion,
-  closeProductDeletion,
-  removeProduct,
-} = state
+function ariaSort(field: ProductSort): 'none' | 'ascending' | 'descending' {
+  return sort === field
+    ? direction === 'asc'
+      ? 'ascending'
+      : 'descending'
+    : 'none'
+}
 </script>
 
 <template>
-  <ProductListControls :state="state" />
   <p class="sr-only" role="status" aria-live="polite">
     {{ filterResultStatus }}
   </p>
@@ -98,7 +103,7 @@ const {
               size="sm"
               class="text-left"
               :disabled="loading"
-              @click="changeSort('name')"
+              @click="emit('changeSort', 'name')"
               >Наименование<ArrowUp
                 v-if="sort === 'name' && direction === 'asc'"
                 :size="15" /><ArrowDown
@@ -115,7 +120,7 @@ const {
               variant="surface"
               size="sm"
               :disabled="loading"
-              @click="changeSort('sku')"
+              @click="emit('changeSort', 'sku')"
               >SKU / артикул<ArrowUp
                 v-if="sort === 'sku' && direction === 'asc'"
                 :size="15" /><ArrowDown
@@ -202,7 +207,7 @@ const {
               :name="product.name"
               @edit="emit('edit', product)"
               @clone="emit('clone', product)"
-              @delete="requestProductDeletion(product)"
+              @delete="emit('requestDelete', product)"
             />
           </td>
         </tr>
@@ -215,16 +220,16 @@ const {
     :meta="pagination"
     :loading="loading"
     :announce="false"
-    @change="load"
+    @change="emit('changePage', $event)"
   />
   <ConfirmDialog
-    :open="Boolean(deleting)"
+    :open="deleteOpen"
     title="Удалить товар?"
     description="Будет удалена только эта продаваемая позиция."
-    :busy="deletingProduct"
-    :error="confirmError"
-    @close="closeProductDeletion"
-    @confirm="removeProduct"
+    :busy="deleteBusy"
+    :error="deleteError"
+    @close="emit('closeDelete')"
+    @confirm="emit('confirmDelete')"
   />
 </template>
 

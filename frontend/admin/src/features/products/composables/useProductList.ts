@@ -169,12 +169,8 @@ export function useProductList(
     return setSort(field, order)
   }
 
-  function ariaSort(field: ProductSort): 'none' | 'ascending' | 'descending' {
-    return sort.value === field
-      ? direction.value === 'asc'
-        ? 'ascending'
-        : 'descending'
-      : 'none'
+  function updateFilter(key: keyof ProductListFilters, value: string) {
+    filters.value[key] = value
   }
 
   function resetFilters() {
@@ -262,8 +258,8 @@ export function useProductList(
     filterBrandOptions,
     hasActiveFilters,
     productCountLabel,
-    ariaSort,
     load,
+    updateFilter,
     resetFilters,
     changeSort,
     setSort,
