@@ -74,9 +74,34 @@ test('failures stay unknown, retry recovers and successful changes trigger immed
   await stats.refresh()
   expect(stats.error.value).toBe('')
   expect(stats.statistics.value?.metrics.total.count).toBe(1)
-  api.getOrderStatistics.mockResolvedValueOnce(result('2026-10', 2))
-  notifyAdminNotificationsChanged()
+  stats.selectedMonth.value = '2025-01'
   await nextTick()
+  api.getOrderStatistics.mockResolvedValueOnce(result('2025-01', 2))
+  notifyAdminNotificationsChanged()
+  expect(api.getOrderStatistics).toHaveBeenLastCalledWith('2025-01')
+  expect(stats.loading.value).toBe(true)
+  expect(stats.statistics.value).toBeNull()
+  await nextTick()
+  expect(stats.statistics.value?.metrics.total.count).toBe(2)
+})
+
+test('a late failure from the same month cannot interrupt the notification refresh', async () => {
+  const stale = Promise.withResolvers<OrderStatistics>()
+  const current = Promise.withResolvers<OrderStatistics>()
+  api.getOrderStatistics
+    .mockReturnValueOnce(stale.promise)
+    .mockReturnValueOnce(current.promise)
+  const stats = create()
+
+  notifyAdminNotificationsChanged()
+  stale.reject(new Error('Устаревшая ошибка'))
+  await nextTick()
+  expect(stats.error.value).toBe('')
+  expect(stats.loading.value).toBe(true)
+
+  current.resolve(result('2026-10', 2))
+  await nextTick()
+  expect(stats.loading.value).toBe(false)
   expect(stats.statistics.value?.metrics.total.count).toBe(2)
 })
 

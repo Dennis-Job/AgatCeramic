@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
   getContact: vi.fn(),
   getContactStatuses: vi.fn(),
   getContactStatusCounts: vi.fn(),
+  getContactStatistics: vi.fn(),
   getContactAssignees: vi.fn(),
   getContactHistory: vi.fn(),
   getContactComments: vi.fn(),
@@ -54,6 +55,18 @@ beforeEach(() => {
     processing: 0,
     awaiting_client: 0,
   })
+  const metric = { count: 0, previous_count: 0, change_percent: 0 }
+  api.getContactStatistics.mockImplementation(async (month: string) => ({
+    month,
+    previous_month: '2026-09',
+    timezone: 'Europe/Moscow',
+    metrics: {
+      partner: metric,
+      callback: metric,
+      completed: metric,
+      rejected: metric,
+    },
+  }))
   api.getContact.mockImplementation(async (id: number) => contact(id))
   api.getContactHistory.mockResolvedValue([])
   api.getContactComments.mockResolvedValue([])

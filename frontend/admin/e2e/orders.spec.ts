@@ -610,6 +610,60 @@ test('retry after a saved status keeps the last complete order and the comment d
   await expect(drawer.getByRole('alert')).toHaveCount(0)
 })
 
+test('order statistics keep the latest month when the previous response arrives late', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date('2026-10-22T09:00:00Z'))
+  await mockOrdersApi(page)
+  const deferred = createDeferredApiRequests()
+  const january = '2025-01'
+  const february = '2025-02'
+  const delayed = deferred.defer(january)
+  await page.route('**/api/v1/admin/order-statistics?*', async (route) => {
+    const month = new URL(route.request().url()).searchParams.get('month')!
+    const data = orderStatistics(month)
+    if (month === january) data.metrics.total.count = 99
+    if (month === february) data.metrics.total.count = 27
+    await deferred.wait(month)
+    await route.fulfill({ json: { data } })
+  })
+
+  await page.goto('/orders')
+  const statistics = page.getByRole('region', { name: 'Статистика заказов' })
+  const monthButton = statistics.getByRole('button', {
+    name: 'Месяц статистики',
+    exact: true,
+  })
+  const picker = page.getByRole('region', {
+    name: 'Месяц статистики: выбор месяца',
+  })
+  const total = statistics.locator('[data-statistic-metric=total]')
+  await expect(total).toContainText('12')
+
+  try {
+    await monthButton.click()
+    await picker.getByLabel('Год', { exact: true }).fill('2025')
+    await picker.getByRole('button', { name: 'Январь', exact: true }).click()
+    await delayed.requested
+    await expect(statistics).toHaveAttribute('aria-busy', 'true')
+
+    await monthButton.click()
+    await picker.getByRole('button', { name: 'Февраль', exact: true }).click()
+    await expect(monthButton).toContainText(/февраль.*2025/i)
+    await expect(total).toContainText('27')
+
+    const lateResponse = page.waitForResponse((response) =>
+      response.url().includes(`order-statistics?month=${january}`),
+    )
+    delayed.release()
+    await (await lateResponse).finished()
+    await expect(total).toContainText('27')
+    await expect(statistics).toHaveAttribute('aria-busy', 'false')
+  } finally {
+    delayed.release()
+  }
+})
+
 test('order filters use tabs and a compact select while month statistics stay independent', async ({
   page,
 }, testInfo) => {
