@@ -14,6 +14,8 @@ describe('employee roles', () => {
             email: 'ivan@example.test',
             status: 'active',
             last_login_at: null,
+            can_update: false,
+            can_delete: false,
             roles: [
               { id: 7, name: 'Руководитель доступа', slug: 'administrator' },
             ],
@@ -21,7 +23,7 @@ describe('employee roles', () => {
         ],
         loading: false,
         canManage: false,
-        canEdit: false,
+        canEdit: () => false,
       },
     })
 

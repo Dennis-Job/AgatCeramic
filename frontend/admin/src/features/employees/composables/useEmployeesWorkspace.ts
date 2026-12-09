@@ -9,11 +9,11 @@ import {
 } from '../services/employees'
 import type {
   Employee,
-  EmployeePayload,
+  EmployeeForm,
   EmployeeRole,
 } from '../types/employee.types'
 
-const emptyForm = (): EmployeePayload => ({
+const emptyForm = (): EmployeeForm => ({
   name: '',
   email: '',
   password: '',
@@ -41,21 +41,43 @@ export function useEmployeesWorkspace() {
   const deleting = ref<Employee | null>(null)
   const saving = ref(false)
   const isDeleting = ref(false)
-  const form = ref<EmployeePayload>(emptyForm())
+  const form = ref<EmployeeForm>(emptyForm())
   const title = computed(() =>
     editing.value ? 'Редактировать сотрудника' : 'Новый сотрудник',
   )
   const canManage = computed(() => auth.hasPermission('admin-users.manage'))
-  const canEdit = computed(
+  const assignableRoleIds = computed(
+    () => new Set(roles.value.map((role) => role.id)),
+  )
+  const canCreate = computed(
+    () => canManage.value && rolesReady.value && roles.value.length > 0,
+  )
+  const roleCatalogueEmpty = computed(
+    () => rolesReady.value && roles.value.length === 0,
+  )
+  const hasEmployeesWithUnavailableRoles = computed(
     () =>
-      canManage.value &&
       rolesReady.value &&
-      !rolesLoading.value &&
-      !rolesError.value,
+      employees.value.some(
+        (employee) => employee.can_update && !hasAssignableRoles(employee),
+      ),
   )
 
+  function hasAssignableRoles(employee: Employee): boolean {
+    return employee.roles.every((role) => assignableRoleIds.value.has(role.id))
+  }
+
+  function canEdit(employee: Employee): boolean {
+    return (
+      canManage.value &&
+      employee.can_update &&
+      rolesReady.value &&
+      hasAssignableRoles(employee)
+    )
+  }
+
   function openForm(employee: Employee | null = null): void {
-    if (!canEdit.value) return
+    if (employee ? !canEdit(employee) : !canCreate.value) return
     editing.value = employee
     formError.value = ''
     form.value = employee
@@ -88,35 +110,57 @@ export function useEmployeesWorkspace() {
     }
   }
 
-  async function initialize(): Promise<void> {
-    loading.value = true
-    rolesError.value = ''
+  async function loadRoles(): Promise<void> {
+    if (!canManage.value || rolesLoading.value) return
+    rolesLoading.value = true
     rolesReady.value = false
-    if (canManage.value) {
-      rolesLoading.value = true
-      try {
-        roles.value = await getEmployeeRoles()
-        rolesReady.value = true
-      } catch (reason) {
-        rolesError.value =
-          reason instanceof Error
-            ? reason.message
-            : 'Не удалось загрузить роли.'
-      } finally {
-        rolesLoading.value = false
-      }
+    try {
+      roles.value = await getEmployeeRoles()
+      rolesError.value = ''
+      rolesReady.value = true
+    } catch (reason) {
+      rolesError.value =
+        reason instanceof Error ? reason.message : 'Не удалось загрузить роли.'
+    } finally {
+      rolesLoading.value = false
     }
-    await load()
+  }
+
+  async function initialize(): Promise<void> {
+    await Promise.all([load(), loadRoles()])
   }
 
   async function submit(): Promise<void> {
-    if (!canEdit.value) return
+    const employee = editing.value
+    if (saving.value || (employee ? !canEdit(employee) : !canCreate.value))
+      return
     formError.value = ''
+
+    const { role_ids: roleIds, ...attributes } = form.value
+    const rolesChanged =
+      !employee ||
+      employee.roles.length !== roleIds.length ||
+      employee.roles.some((role) => !roleIds.includes(role.id))
+    if (rolesChanged && roleIds.length === 0) {
+      formError.value = 'Выберите хотя бы одну роль.'
+      return
+    }
+    if (
+      rolesChanged &&
+      roleIds.some((id) => !assignableRoleIds.value.has(id))
+    ) {
+      formError.value = 'Выберите роли, доступные для назначения.'
+      return
+    }
+
     saving.value = true
     const changedOwnPassword =
-      Boolean(form.value.password) && editing.value?.id === auth.user?.id
+      Boolean(attributes.password) && employee?.id === auth.user?.id
     try {
-      await saveEmployee(editing.value?.id ?? null, form.value)
+      await saveEmployee(
+        employee?.id ?? null,
+        rolesChanged ? { ...attributes, role_ids: roleIds } : attributes,
+      )
       if (changedOwnPassword) {
         await auth.logout()
         await router.replace({
@@ -137,12 +181,19 @@ export function useEmployeesWorkspace() {
     }
   }
 
+  function openDelete(employee: Employee): void {
+    if (!canManage.value || !employee.can_delete) return
+    deleteError.value = ''
+    deleting.value = employee
+  }
+
   async function remove(): Promise<void> {
-    if (!deleting.value) return
+    const employee = deleting.value
+    if (!canManage.value || !employee?.can_delete || isDeleting.value) return
     isDeleting.value = true
     deleteError.value = ''
     try {
-      await deleteEmployee(deleting.value.id)
+      await deleteEmployee(employee.id)
       deleting.value = null
       await load()
     } catch (reason) {
@@ -168,7 +219,7 @@ export function useEmployeesWorkspace() {
     status,
     loading,
     rolesLoading,
-    rolesReady,
+    roleCatalogueEmpty,
     error,
     rolesError,
     formError,
@@ -181,12 +232,16 @@ export function useEmployeesWorkspace() {
     form,
     title,
     canManage,
+    canCreate,
     canEdit,
+    hasEmployeesWithUnavailableRoles,
     openForm,
     closeForm,
     load,
+    loadRoles,
     initialize,
     submit,
+    openDelete,
     remove,
     cancelDelete,
   }

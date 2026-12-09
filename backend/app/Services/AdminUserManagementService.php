@@ -5,6 +5,9 @@ namespace App\Services;
 use App\Enums\AdminUserStatus;
 use App\Models\Role;
 use App\Models\User;
+use App\Policies\EmployeeDelegation;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -17,6 +20,8 @@ class AdminUserManagementService
     {
         return DB::transaction(function () use ($actor, $attributes): User {
             $roleIds = $this->roleIds($attributes['role_ids'] ?? []);
+            $users = $this->lockUsers($actor);
+            $this->authorizeMutation($users->find($actor->id), null, $roleIds);
             unset($attributes['role_ids']);
             $user = User::query()->create($attributes);
             $user->roles()->sync($roleIds);
@@ -33,12 +38,14 @@ class AdminUserManagementService
     public function update(User $actor, User $user, array $attributes): User
     {
         return DB::transaction(function () use ($actor, $user, $attributes): User {
-            $user = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $users = $this->lockUsers($actor, $user);
+            $user = $users->findOrFail($user->id);
+            $roleIds = array_key_exists('role_ids', $attributes) ? $this->roleIds($attributes['role_ids']) : null;
+            $this->authorizeMutation($users->find($actor->id), $user, $roleIds);
             $this->ensureNotBlockingSelf($actor, $user, $attributes);
             $this->ensureActiveSuperAdminRemains($user, $attributes);
             $before = $this->auditLogService->capture($user);
             $passwordChanged = array_key_exists('password', $attributes);
-            $roleIds = array_key_exists('role_ids', $attributes) ? $this->roleIds($attributes['role_ids']) : null;
             unset($attributes['role_ids']);
             $user->fill($attributes);
             $fields = array_values(array_intersect(['name', 'email', 'password'], array_keys($user->getDirty())));
@@ -64,12 +71,13 @@ class AdminUserManagementService
 
     public function delete(User $actor, User $user): void
     {
-        if ($actor->is($user)) {
-            throw ValidationException::withMessages(['user' => ['Нельзя удалить собственную учётную запись.']]);
-        }
-
         DB::transaction(function () use ($actor, $user): void {
-            $user = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $users = $this->lockUsers($actor, $user);
+            $user = $users->findOrFail($user->id);
+            $this->authorizeMutation($users->find($actor->id), $user, null);
+            if ($actor->is($user)) {
+                throw ValidationException::withMessages(['user' => ['Нельзя удалить собственную учётную запись.']]);
+            }
             $this->ensureActiveSuperAdminRemains($user, ['status' => AdminUserStatus::Blocked->value, 'role_ids' => []]);
             $this->auditLogService->record($actor, 'admin-user.deleted', $user, [
                 'status' => $user->getRawOriginal('status'),
@@ -77,6 +85,43 @@ class AdminUserManagementService
             ]);
             $user->delete();
         });
+    }
+
+    /** @return Collection<int, User> */
+    private function lockUsers(User $actor, ?User $subject = null): Collection
+    {
+        return User::query()->whereKey([$actor->id, $subject->id ?? $actor->id])->orderBy('id')
+            ->lockForUpdate()->with('roles:id')->get();
+    }
+
+    /** @param list<int>|null $roleIds */
+    private function authorizeMutation(?User $actor, ?User $subject, ?array $roleIds): void
+    {
+        if ($actor === null || $actor->getRawOriginal('status') !== AdminUserStatus::Active->value) {
+            throw new AuthorizationException;
+        }
+
+        $actorRoleIds = $actor->roles->modelKeys();
+        $subjectRoleIds = $subject?->roles->modelKeys() ?? [];
+        // Role writes lock the same rows before changing permissions or deleting a role.
+        $roles = Role::query()->whereKey([...$actorRoleIds, ...$subjectRoleIds, ...($roleIds ?? [])])
+            ->orderBy('id')->lockForUpdate()->with('permissions:id,code')->get();
+        $delegation = new EmployeeDelegation($roles->only($actorRoleIds));
+
+        if (! $delegation->canManage()
+            || ($subject !== null && ! $delegation->canUpdate($roles->only($subjectRoleIds), $actor->is($subject)))) {
+            throw new AuthorizationException;
+        }
+
+        if ($roleIds !== null) {
+            $assignedRoles = $roles->only($roleIds);
+            if ($assignedRoles->count() !== count(array_unique($roleIds))) {
+                throw ValidationException::withMessages(['role_ids' => ['Одна или несколько ролей больше недоступны.']]);
+            }
+            if (! $assignedRoles->every($delegation->canAssign(...))) {
+                throw new AuthorizationException;
+            }
+        }
     }
 
     /** @param array<string, mixed> $attributes */

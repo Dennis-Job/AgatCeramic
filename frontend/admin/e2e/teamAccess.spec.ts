@@ -60,6 +60,8 @@ const employeeFixtures: Employee[] = [
     status: 'active',
     last_login_at: '2026-10-01T10:00:00Z',
     roles: [roleFixtures[0]!],
+    can_update: true,
+    can_delete: true,
   },
   {
     id: 3,
@@ -68,6 +70,8 @@ const employeeFixtures: Employee[] = [
     status: 'blocked',
     last_login_at: null,
     roles: [],
+    can_update: true,
+    can_delete: true,
   },
 ]
 
@@ -182,6 +186,8 @@ async function mockTeamAccess(
         roles: roles.filter((role) =>
           (body!.role_ids as number[]).includes(role.id),
         ),
+        can_update: true,
+        can_delete: true,
       }
       employees.push(employee)
       return route.fulfill({ status: 201, json: { data: employee } })
@@ -200,9 +206,11 @@ async function mockTeamAccess(
           name: String(body!.name),
           email: String(body!.email),
           status: body!.status as Employee['status'],
-          roles: roles.filter((role) =>
-            (body!.role_ids as number[]).includes(role.id),
-          ),
+          roles: Array.isArray(body!.role_ids)
+            ? roles.filter((role) =>
+                (body!.role_ids as number[]).includes(role.id),
+              )
+            : employees[index]!.roles,
         }
         return route.fulfill({ json: { data: employees[index] } })
       }
@@ -398,6 +406,77 @@ test('employee cards preserve search, multiple roles and CRUD payloads', async (
     method: 'DELETE',
     path: '/admin/users/4',
   })
+})
+
+test('employee controls reflect the server delegation scope', async ({
+  page,
+}) => {
+  const api = await mockTeamAccess(page)
+  api.employees[0]!.can_update = false
+  api.employees[0]!.can_delete = false
+  await page.route('**/api/v1/admin/users/roles', (route) =>
+    route.fulfill({ json: { data: [roleFixtures[0]] } }),
+  )
+
+  await page.goto('/employees')
+  await expect(
+    page.getByRole('heading', { name: 'Марина Тестовая', exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: /сотрудника Марина Тестовая/ }),
+  ).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: 'Удалить сотрудника Иван Тестовый' }),
+  ).toBeEnabled()
+  await page
+    .getByRole('button', { name: 'Редактировать сотрудника Иван Тестовый' })
+    .click()
+  const editor = page.getByRole('dialog', { name: 'Редактировать сотрудника' })
+  await expect(editor.getByRole('checkbox')).toHaveCount(1)
+  await expect(
+    editor.getByRole('checkbox', { name: 'Менеджер магазина', exact: true }),
+  ).toBeVisible()
+  await editor.getByLabel('Имя', { exact: false }).fill('Иван Обновлённый')
+  await editor.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  await expect(editor).toBeHidden()
+  expect(api.mutations[0]).toMatchObject({
+    method: 'PATCH',
+    path: '/admin/users/3',
+    body: { name: 'Иван Обновлённый' },
+  })
+  expect(api.mutations[0]!.body).not.toHaveProperty('role_ids')
+})
+
+test('an empty role catalogue disables creation while allowing an edit without role changes', async ({
+  page,
+}) => {
+  const api = await mockTeamAccess(page)
+  await page.route('**/api/v1/admin/users/roles', (route) =>
+    route.fulfill({ json: { data: [] } }),
+  )
+
+  await page.goto('/employees')
+  await expect(
+    page
+      .getByRole('status')
+      .filter({ hasText: 'Нет ролей, доступных для назначения.' }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Добавить сотрудника' }),
+  ).toBeDisabled()
+  await expect(
+    page.getByRole('button', {
+      name: 'Редактировать сотрудника Марина Тестовая',
+    }),
+  ).toBeDisabled()
+  await page
+    .getByRole('button', { name: 'Редактировать сотрудника Иван Тестовый' })
+    .click()
+  const editor = page.getByRole('dialog', { name: 'Редактировать сотрудника' })
+  await editor.getByLabel('Имя', { exact: false }).fill('Иван Обновлённый')
+  await editor.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  await expect(editor).toBeHidden()
+  expect(api.mutations[0]!.body).not.toHaveProperty('role_ids')
 })
 
 test('role browser preserves selection, search and system role identity', async ({

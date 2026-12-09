@@ -8,7 +8,6 @@ use App\Http\Requests\Api\V1\Admin\StoreAdminUserRequest;
 use App\Http\Requests\Api\V1\Admin\UpdateAdminUserRequest;
 use App\Http\Resources\AdminRoleResource;
 use App\Http\Resources\AdminUserResource;
-use App\Models\Role;
 use App\Models\User;
 use App\Queries\AdminUserQuery;
 use App\Services\AdminUserManagementService;
@@ -31,7 +30,7 @@ class AdminUserController extends Controller
         Gate::authorize('viewAny', User::class);
 
         return AdminUserResource::collection(
-            $this->users->paginate($request->validated(), $request->integer('per_page', 20)),
+            $this->users->paginate($this->authenticatedAdmin($request), $request->validated(), $request->integer('per_page', 20)),
         );
     }
 
@@ -39,16 +38,19 @@ class AdminUserController extends Controller
     {
         Gate::authorize('create', User::class);
 
-        return (new AdminUserResource($this->managementService->create($this->authenticatedAdmin($request), $request->validated())))
+        $admin = $this->authenticatedAdmin($request);
+        $employee = $this->managementService->create($admin, $request->validated());
+
+        return (new AdminUserResource($this->users->prepare($admin, $employee)))
             ->response()
             ->setStatusCode(Response::HTTP_CREATED);
     }
 
-    public function show(User $user): AdminUserResource
+    public function show(Request $request, User $user): AdminUserResource
     {
         Gate::authorize('view', $user);
 
-        return new AdminUserResource($this->users->prepare($user));
+        return new AdminUserResource($this->users->prepare($this->authenticatedAdmin($request), $user));
     }
 
     public function update(UpdateAdminUserRequest $request, User $user): AdminUserResource
@@ -67,7 +69,7 @@ class AdminUserController extends Controller
             }
         }
 
-        return new AdminUserResource($updatedUser);
+        return new AdminUserResource($this->users->prepare($admin, $updatedUser));
     }
 
     public function destroy(Request $request, User $user): Response
@@ -78,10 +80,10 @@ class AdminUserController extends Controller
         return response()->noContent();
     }
 
-    public function roles(): AnonymousResourceCollection
+    public function roles(Request $request): AnonymousResourceCollection
     {
         Gate::authorize('viewAny', User::class);
 
-        return AdminRoleResource::collection(Role::query()->orderBy('name')->get());
+        return AdminRoleResource::collection($this->users->assignableRoles($this->authenticatedAdmin($request)));
     }
 }

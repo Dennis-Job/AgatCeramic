@@ -11,7 +11,7 @@ defineProps<{
   employees: Employee[]
   loading: boolean
   canManage: boolean
-  canEdit: boolean
+  canEdit: (employee: Employee) => boolean
 }>()
 defineEmits<{ edit: [employee: Employee]; remove: [employee: Employee] }>()
 const lastLogin = (value: string): string =>
@@ -106,17 +106,22 @@ const initials = (name: string): string =>
                   <span v-else>Не входил</span>
                 </div>
               </div>
-              <div v-if="canManage" class="flex flex-wrap items-center gap-1">
+              <div
+                v-if="canManage && (employee.can_update || employee.can_delete)"
+                class="flex flex-wrap items-center gap-1"
+              >
                 <UiButton
+                  v-if="employee.can_update"
                   variant="primary-ghost"
                   size="sm"
-                  :disabled="!canEdit"
+                  :disabled="!canEdit(employee)"
                   :aria-label="`Редактировать сотрудника ${employee.name}`"
                   @click="$emit('edit', employee)"
                 >
                   <Pencil :size="16" aria-hidden="true" />Редактировать
                 </UiButton>
                 <UiButton
+                  v-if="employee.can_delete"
                   variant="danger-ghost"
                   size="sm"
                   tooltip="Удалить сотрудника"

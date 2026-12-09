@@ -10,7 +10,7 @@ import UiInput from '../../../components/ui/UiInput.vue'
 import UiSelect from '../../../components/ui/UiSelect.vue'
 import type {
   Employee,
-  EmployeePayload,
+  EmployeeForm,
   EmployeeRole,
 } from '../types/employee.types'
 
@@ -22,7 +22,7 @@ defineProps<{
   busy: boolean
   error: string
 }>()
-const form = defineModel<EmployeePayload>('form', { required: true })
+const form = defineModel<EmployeeForm>('form', { required: true })
 const emit = defineEmits<{ close: []; submit: [] }>()
 const statusOptions = [
   { label: 'Активен', value: 'active' },
@@ -110,7 +110,7 @@ const statusOptions = [
             :options="statusOptions"
             :disabled="busy"
         /></UiField>
-        <fieldset :disabled="busy">
+        <fieldset v-if="roles.length" :disabled="busy">
           <legend class="text-sm font-medium text-gray-500">Роли</legend>
           <div class="mt-2 grid gap-2 sm:grid-cols-2">
             <UiCheckbox
@@ -125,9 +125,13 @@ const statusOptions = [
       </div>
       <UiDialogFooter>
         <template #note
-          ><span id="employee-dialog-description"
-            >Укажите учётные данные, статус и роли.</span
-          ></template
+          ><span id="employee-dialog-description">
+            {{
+              roles.length
+                ? 'Укажите учётные данные, статус и роли.'
+                : 'Укажите учётные данные и статус.'
+            }}
+          </span></template
         >
         <UiButton
           type="button"

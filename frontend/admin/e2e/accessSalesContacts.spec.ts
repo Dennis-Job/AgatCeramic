@@ -152,8 +152,14 @@ async function mockApi(page: Page, options: MockOptions = {}): Promise<void> {
       return route.fulfill({
         json: { data: { ...employee, permissions: grantedPermissions } },
       })
-    if (path === '/admin/users')
-      return route.fulfill({ json: pageOf([employee]) })
+    if (path === '/admin/users') {
+      const canManage = grantedPermissions.includes('admin-users.manage')
+      return route.fulfill({
+        json: pageOf([
+          { ...employee, can_update: canManage, can_delete: canManage },
+        ]),
+      })
+    }
     if (path === '/admin/users/roles')
       return route.fulfill({ json: { data: employee.roles } })
     if (path === '/admin/roles')
@@ -364,23 +370,54 @@ test('employee mutations require the manage permission', async ({ page }) => {
   ).toHaveCount(0)
 })
 
-test('dependent mutations are blocked when reference data is unavailable', async ({
+test('employee controls recover after retrying the role catalogue', async ({
   page,
   browserIssueGuard,
 }) => {
   browserIssueGuard.allowApiError(500, '/api/v1/admin/users/roles')
+  await mockApi(page)
+  const deferredRequests = createDeferredApiRequests()
+  const retryRequest = deferredRequests.defer('/admin/users/roles')
+  let firstRequest = true
+  await page.route('**/api/v1/admin/users/roles', async (route) => {
+    if (firstRequest) {
+      firstRequest = false
+      return route.fulfill({ status: 500, json: {} })
+    }
+    await deferredRequests.wait('/admin/users/roles')
+    return route.fulfill({ json: { data: employee.roles } })
+  })
+
+  await page.goto('/employees')
+  const roleError = page
+    .getByRole('status')
+    .filter({ hasText: 'Редактирование сотрудников временно недоступно' })
+  const addEmployee = page.getByRole('button', { name: 'Добавить сотрудника' })
+  const retry = page.getByRole('button', { name: 'Повторить загрузку ролей' })
+  await expect(roleError).toBeVisible()
+  await expect(addEmployee).toBeDisabled()
+  try {
+    await retry.focus()
+    await retry.press('Enter')
+    await retryRequest.requested
+    await expect(retry).toBeDisabled()
+    await expect(addEmployee).toBeDisabled()
+  } finally {
+    retryRequest.release()
+  }
+  await expect(addEmployee).toBeEnabled()
+  await expect(roleError).toHaveCount(0)
+  await expect(page.getByLabel('Поиск сотрудников')).toBeFocused()
+})
+
+test('contact status changes are blocked when reference data is unavailable', async ({
+  page,
+  browserIssueGuard,
+}) => {
   browserIssueGuard.allowApiError(500, '/api/v1/admin/contact-workflow')
   await mockApi(page, {
-    failingPaths: ['/admin/users/roles', '/admin/contact-workflow'],
+    failingPaths: ['/admin/contact-workflow'],
   })
-  await page.goto('/employees')
-  await expect(page.getByRole('alert')).toContainText(
-    'Редактирование сотрудников временно недоступно',
-  )
-  await expect(
-    page.getByRole('button', { name: 'Добавить сотрудника' }),
-  ).toBeDisabled()
-
   await page.goto('/contacts')
   await expect(page.getByRole('alert')).toContainText(
     'Смена статуса обращения временно недоступна',
@@ -406,8 +443,16 @@ test('dependent controls wait for their reference data', async ({ page }) => {
   const employeeButton = page.getByRole('button', {
     name: 'Добавить сотрудника',
   })
-  await expect(employeeButton).toBeDisabled()
-  employeeRoles.release()
+  try {
+    await expect(employeeButton).toBeDisabled()
+    await expect(
+      page.getByRole('button', {
+        name: 'Удалить сотрудника Тестовый администратор',
+      }),
+    ).toBeEnabled()
+  } finally {
+    employeeRoles.release()
+  }
   await expect(employeeButton).toBeEnabled()
 
   const rolePermissions = deferredRequests.defer('/admin/roles/permissions')

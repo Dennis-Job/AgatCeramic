@@ -29,7 +29,7 @@ class AccessReferenceAuditTest extends TestCase
 
     public function test_employee_changes_preserve_status_and_role_labels_without_personal_values(): void
     {
-        $actor = User::factory()->create();
+        $actor = $this->employeeManager();
         $employee = User::factory()->create(['name' => 'Private old employee', 'email' => 'private-old@example.test']);
         $role = Role::factory()->create(['name' => 'Catalog reviewers', 'slug' => 'catalog-reviewers']);
 
@@ -53,7 +53,7 @@ class AccessReferenceAuditTest extends TestCase
 
     public function test_employee_no_op_is_silent_and_password_change_records_only_the_field(): void
     {
-        $actor = User::factory()->create();
+        $actor = $this->employeeManager();
         $employee = User::factory()->create();
         $service = $this->app->make(AdminUserManagementService::class);
         $service->update($actor, $employee, ['name' => $employee->name, 'email' => $employee->email, 'status' => 'active', 'role_ids' => []]);
@@ -88,7 +88,7 @@ class AccessReferenceAuditTest extends TestCase
 
     public function test_personal_field_only_changes_are_audited_without_values(): void
     {
-        $actor = User::factory()->create();
+        $actor = $this->employeeManager();
         $employee = User::factory()->create(['name' => 'Previous private employee']);
         $this->app->make(AdminUserManagementService::class)->update($actor, $employee, ['name' => 'Replacement private employee']);
 
@@ -187,5 +187,13 @@ class AccessReferenceAuditTest extends TestCase
 
         $this->assertDatabaseCount('audit_logs', 0);
         $this->assertSame('Original properties', $group->fresh()->name);
+    }
+
+    private function employeeManager(): User
+    {
+        $permission = Permission::factory()->create(['code' => 'admin-users.manage']);
+        $role = Role::factory()->hasAttached($permission)->create();
+
+        return User::factory()->hasAttached($role)->create();
     }
 }

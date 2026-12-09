@@ -2,7 +2,7 @@
     "openapi": "3.1.1",
     "info": {
         "title": "AgatCeramic API",
-        "version": "v31.1",
+        "version": "v32.0",
         "description": "Р С™Р С•Р Р…РЎвЂљРЎР‚Р В°Р С”РЎвЂљ Р С—РЎС“Р В±Р В»Р С‘РЎвЂЎР Р…Р С•Р С–Р С• Р С‘ Р В°Р Т‘Р СР С‘Р Р…Р С‘РЎРѓРЎвЂљРЎР‚Р В°РЎвЂљР С‘Р Р†Р Р…Р С•Р С–Р С• API AgatCeramic. Р вЂ™ РЎРѓР С—Р ВµРЎвЂ Р С‘РЎвЂћР С‘Р С”Р В°РЎвЂ Р С‘РЎР‹ Р Р†Р С”Р В»РЎР‹РЎвЂЎР В°РЎР‹РЎвЂљРЎРѓРЎРЏ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎР‚Р ВµР В°Р В»Р С‘Р В·Р С•Р Р†Р В°Р Р…Р Р…РЎвЂ№Р Вµ Р СР В°РЎР‚РЎв‚¬РЎР‚РЎС“РЎвЂљРЎвЂ№. All Admin API responses under /admin include the private and no-store Cache-Control directives, including errors."
     },
     "servers": [
@@ -2075,6 +2075,7 @@
             "get": {
                 "operationId": "listAdminUsers",
                 "summary": "List administrative users",
+                "description": "Requires admin-users.view. Each row includes can_update and can_delete for the current actor.",
                 "security": [
                     {
                         "sanctumSession": []
@@ -2131,6 +2132,7 @@
             "post": {
                 "operationId": "createAdminUser",
                 "summary": "Create an administrative user",
+                "description": "Requires admin-users.manage. All requested roles must be assignable by the current actor.",
                 "security": [
                     {
                         "sanctumSession": []
@@ -2152,7 +2154,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/AdminUserResponse"
+                                    "$ref": "#/components/schemas/AdminEmployeeResponse"
                                 }
                             }
                         }
@@ -2173,6 +2175,7 @@
             "get": {
                 "operationId": "listAssignableRoles",
                 "summary": "List roles available for employee assignment",
+                "description": "Requires admin-users.view. Returns an empty list without admin-users.manage. A delegated manager can assign roles whose permissions are included in the manager's effective permissions, excluding administrator, super-admin and roles with admin-users.manage.",
                 "security": [
                     {
                         "sanctumSession": []
@@ -2212,6 +2215,7 @@
             "get": {
                 "operationId": "getAdminUser",
                 "summary": "Get an administrative user",
+                "description": "Requires admin-users.view. Includes can_update and can_delete for the current actor.",
                 "security": [
                     {
                         "sanctumSession": []
@@ -2223,7 +2227,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/AdminUserResponse"
+                                    "$ref": "#/components/schemas/AdminEmployeeResponse"
                                 }
                             }
                         }
@@ -2242,6 +2246,7 @@
             "patch": {
                 "operationId": "updateAdminUser",
                 "summary": "Update an administrative user",
+                "description": "Requires admin-users.manage, permission to manage the target's current roles, and permission to assign all submitted roles. A delegated actor cannot manage their own record.",
                 "security": [
                     {
                         "sanctumSession": []
@@ -2263,7 +2268,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/AdminUserResponse"
+                                    "$ref": "#/components/schemas/AdminEmployeeResponse"
                                 }
                             }
                         }
@@ -2282,10 +2287,11 @@
             "put": {
                 "operationId": "replaceAdminUser",
                 "summary": "Replace an administrative user",
+                "description": "Applies the same delegation rules as PATCH.",
                 "security": [{"sanctumSession": []}],
                 "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/UpdateAdminUserRequest"}}}},
                 "responses": {
-                    "200": {"description": "Replaced user", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminUserResponse"}}}},
+                    "200": {"description": "Replaced user", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AdminEmployeeResponse"}}}},
                     "401": {"$ref": "#/components/responses/Unauthenticated"},
                     "403": {"$ref": "#/components/responses/Forbidden"},
                     "422": {"$ref": "#/components/responses/ValidationFailed"}
@@ -2294,6 +2300,7 @@
             "delete": {
                 "operationId": "deleteAdminUser",
                 "summary": "Delete an administrative user",
+                "description": "Requires admin-users.manage and permission to manage the target's current roles.",
                 "security": [
                     {
                         "sanctumSession": []
@@ -9988,6 +9995,40 @@
                 },
                 "additionalProperties": false
             },
+            "AdminEmployee": {
+                "type": "object",
+                "required": ["id", "name", "email", "status", "last_login_at", "roles", "can_update", "can_delete"],
+                "properties": {
+                    "id": {"$ref": "#/components/schemas/AdminUser/properties/id"},
+                    "name": {"$ref": "#/components/schemas/AdminUser/properties/name"},
+                    "email": {"$ref": "#/components/schemas/AdminUser/properties/email"},
+                    "status": {"$ref": "#/components/schemas/AdminUser/properties/status"},
+                    "last_login_at": {"$ref": "#/components/schemas/AdminUser/properties/last_login_at"},
+                    "roles": {"$ref": "#/components/schemas/AdminUser/properties/roles"},
+                    "permissions": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Included only when the employee is the current actor."
+                    },
+                    "can_update": {
+                        "type": "boolean",
+                        "description": "Whether the current actor may edit this employee, subject to validation of the requested changes."
+                    },
+                    "can_delete": {
+                        "type": "boolean",
+                        "description": "Whether the current actor may delete this employee."
+                    }
+                },
+                "additionalProperties": false
+            },
+            "AdminEmployeeResponse": {
+                "type": "object",
+                "required": ["data"],
+                "properties": {
+                    "data": {"$ref": "#/components/schemas/AdminEmployee"}
+                },
+                "additionalProperties": false
+            },
             "UpdateCurrentAdminProfileRequest": {
                 "type": "object",
                 "properties": {
@@ -10032,7 +10073,7 @@
                     "data": {
                         "type": "array",
                         "items": {
-                            "$ref": "#/components/schemas/AdminUser"
+                            "$ref": "#/components/schemas/AdminEmployee"
                         }
                     },
                     "links": {

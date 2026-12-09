@@ -82,6 +82,8 @@ const fixtures = {
       status: 'blocked',
       last_login_at: timestamp,
       roles: [role, { ...role, id: 2 }],
+      can_update: false,
+      can_delete: false,
     }),
   ),
   '/admin/roles': { data: repeated(role) },

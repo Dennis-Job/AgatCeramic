@@ -24,6 +24,8 @@ class AdminUserResource extends ApiResource
             'status' => $this->enumValue($this->status),
             'last_login_at' => $this->dateValue($this->last_login_at),
             'roles' => AdminRoleResource::collection($this->whenLoaded('roles')),
+            'can_update' => $this->whenHas('can_update'),
+            'can_delete' => $this->whenHas('can_delete'),
             'permissions' => $this->when(
                 $currentUser instanceof User && $this->resource instanceof User && $currentUser->is($this->resource) && $this->relationLoaded('roles'),
                 fn (): array => $this->roles

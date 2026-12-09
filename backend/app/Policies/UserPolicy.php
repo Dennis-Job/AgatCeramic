@@ -18,16 +18,17 @@ class UserPolicy extends AuthorizesPermissions
 
     public function create(User $user): bool
     {
-        return $this->allows($user, 'admin-users.manage');
+        return $this->allows($user, EmployeeDelegation::MANAGE);
     }
 
     public function update(User $user, User $subject): bool
     {
-        return $this->allows($user, 'admin-users.manage');
+        // The management service checks the target and proposed roles under a lock.
+        return $this->create($user);
     }
 
     public function delete(User $user, User $subject): bool
     {
-        return $this->allows($user, 'admin-users.manage');
+        return $this->create($user);
     }
 }

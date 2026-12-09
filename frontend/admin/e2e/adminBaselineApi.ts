@@ -169,6 +169,8 @@ export async function mockAdminBaseline(
       status: 'active',
       last_login_at: timestamp,
       roles: [{ id: 1, name: 'Администратор', slug: 'administrator' }],
+      can_update: true,
+      can_delete: true,
     }
     const order = {
       id: 1,
@@ -291,7 +293,7 @@ export async function mockAdminBaseline(
     if (path === '/admin/users')
       return route.fulfill({ json: collection([employee]) })
     if (path === '/admin/users/roles')
-      return route.fulfill({ json: data(employee.roles) })
+      return route.fulfill({ json: { data: employee.roles } })
     if (path === '/admin/roles') return route.fulfill({ json: data([role]) })
     if (path === '/admin/roles/permissions' || path === '/admin/permissions')
       return route.fulfill({ json: data(role.permissions) })
