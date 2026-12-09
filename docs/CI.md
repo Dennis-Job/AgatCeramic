@@ -290,6 +290,39 @@ axe блокируют serious/critical нарушения на маршрута
 Он выполняет чистый `npm ci`, устанавливает Chromium в отдельный volume и запускает production E2E;
 dev-сервис `admin` и его `node_modules` не используются и не изменяются.
 
+### Сверка эталонов на рабочей Windows
+
+Эталоны `*-chromium-win32.png` проверяются на GitHub-hosted Windows в
+[Admin Windows approved UI](../.github/workflows/admin-windows-ui.yml). Linux использует свой
+набор снимков в `admin-e2e`. Для сравнения на рабочей Windows запустите следующие команды
+из `frontend/admin` с Node.js 24.19.0. Playwright установит свою версию Chromium.
+
+```powershell
+npm.cmd ci
+npm.cmd run build
+npm.cmd exec playwright install chromium
+npm.cmd exec playwright test -- adminBaseline.spec.ts --workers=2 --grep 'Admin baseline: /(products|roles|permissions|settings)$'
+```
+
+При расхождении Playwright сохраняет `*-expected.png`, `*-actual.png` и `*-diff.png` в
+`frontend/admin/test-results/`. В проверке 2026-12-09 на рабочей Windows с региональным
+форматом `ru-RU` различия ограничились следующими фрагментами:
+
+| Маршрут | Фрагмент | Отличающихся пикселей по Playwright |
+| --- | --- | ---: |
+| `/products` | Моноширинный SKU `MONTE-1` | 244 |
+| `/roles` | Моноширинный код `catalog.manage` в назначенных правах | 313 |
+| `/permissions` | Моноширинный код `catalog.manage` в справочнике | 313 |
+| `/settings` | Подсказка нативного поля «Дата решения», `dd.mm.yyyy` локально и `mm/dd/yyyy` в CI | 211 |
+
+Вне указанных фрагментов PNG совпали попиксельно. Системный моноширинный шрифт даёт
+те же глифы, что на трёх прежних эталонах рабочей Windows. В `/settings` различие
+соответствует региональному формату даты Windows.
+При пороге 30 пикселей все четыре проверки на этой рабочей Windows завершаются ошибкой
+сравнения. Сверьте область расхождения и результат для той же ревизии в GitHub Actions,
+прежде чем обновлять PNG. Происхождение Windows-эталонов и их независимое ревью описаны
+в [отчёте PR #5](CI_PR5_REPAIR_2026-10-19.md#hosted-windows-follow-up).
+
 ### Сквозная проверка с Laravel
 
 Отдельный blocking job `Admin full-stack smoke` не дублирует visual suite. Compose profile
