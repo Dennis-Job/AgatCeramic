@@ -23,6 +23,12 @@ Roles and permissions are introduced in TASK-022 and TASK-023. Administrative HT
 endpoints require a valid active administrator session; individual authorization policies
 are enforced by Laravel policies added in TASK-024.
 
+TASK-A122 добавляет внутреннее поле `admin_session_version` с начальным значением `0`.
+Вход сохраняет версию в сессии, а каждый переход статуса увеличивает её в транзакции.
+Старая сессия без версии считается сессией версии `0`. При блокировке из штатной
+таблицы `sessions` удаляются записи сотрудника по `user_id`. Проверка версии действует
+и при хранении сессий вне этой таблицы.
+
 ### roles
 
 Роль имеет уникальные `name` и `slug`, необязательное `description` и даты создания и изменения.

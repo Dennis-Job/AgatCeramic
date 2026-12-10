@@ -12,11 +12,13 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 #[Fillable(['name', 'email', 'password', 'status'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'admin_session_version'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    public const ADMIN_SESSION_VERSION_KEY = 'admin_session_version';
 
     /**
      * Get the attributes that should be cast.
@@ -31,6 +33,7 @@ class User extends Authenticatable
             'last_login_at' => 'datetime',
             'password' => 'hashed',
             'status' => AdminUserStatus::class,
+            'admin_session_version' => 'integer',
         ];
     }
 

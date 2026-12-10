@@ -50,9 +50,14 @@ class AdminUserManagementService
             unset($attributes['role_ids']);
             $user->fill($attributes);
             $fields = array_values(array_intersect(['name', 'email', 'password'], array_keys($user->getDirty())));
+            $statusChanged = $user->isDirty('status');
+            if ($statusChanged) {
+                // Unblocking must also revoke legacy sessions issued before version tracking.
+                $user->admin_session_version++;
+            }
             $user->save();
 
-            if ($passwordChanged) {
+            if ($passwordChanged || ($statusChanged && ! $willBeActive)) {
                 DB::table('sessions')->where('user_id', $user->getKey())->delete();
             }
 

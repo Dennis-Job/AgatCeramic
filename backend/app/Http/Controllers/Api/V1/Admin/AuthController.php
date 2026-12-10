@@ -8,6 +8,7 @@ use App\Http\Requests\Api\V1\Admin\LoginRequest;
 use App\Http\Requests\Api\V1\Admin\ResetPasswordRequest;
 use App\Http\Requests\Api\V1\Admin\UpdateCurrentAdminProfileRequest;
 use App\Http\Resources\AdminUserResource;
+use App\Models\User;
 use App\Services\AdminAuthenticationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,6 +28,7 @@ class AuthController extends Controller
 
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
+        $request->session()->put(User::ADMIN_SESSION_VERSION_KEY, $user->admin_session_version);
 
         return response()->noContent();
     }

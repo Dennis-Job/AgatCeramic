@@ -9,6 +9,8 @@ use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\Cookie;
 use Tests\TestCase;
 
 class AdminUserManagementTest extends TestCase
@@ -153,6 +155,61 @@ class AdminUserManagementTest extends TestCase
         $this->assertDatabaseMissing('sessions', ['id' => 'employee-session']);
     }
 
+    public function test_blocking_an_employee_revokes_all_of_their_sessions_even_after_unblocking(): void
+    {
+        $this->useDatabaseSessionCookies();
+        $actor = $this->superAdmin();
+        $employee = User::factory()->create();
+        $actorCookie = $this->loginInNewSession($actor);
+        $employeeCookie = $this->loginInNewSession($employee);
+        $otherEmployeeCookie = $this->loginInNewSession($employee);
+        $sessions = DB::table('sessions')->where('user_id', $employee->id)->get();
+        self::assertCount(2, $sessions);
+        $path = "/api/v1/admin/users/{$employee->id}";
+
+        $this->useSessionCookie($employeeCookie)->getJson('/api/v1/admin/auth/me')
+            ->assertOk()->assertJsonPath('data.id', $employee->id);
+        $this->useSessionCookie($actorCookie)->patchJson($path, ['status' => 'blocked'])->assertOk();
+
+        $this->assertDatabaseMissing('sessions', ['user_id' => $employee->id]);
+        $this->useSessionCookie($otherEmployeeCookie)->getJson('/api/v1/admin/auth/me')->assertUnauthorized();
+
+        // Simulate session data surviving revocation in a different store or a late login write.
+        foreach ($sessions as $session) {
+            DB::table('sessions')->updateOrInsert(['id' => $session->id], (array) $session);
+        }
+        $this->useSessionCookie($employeeCookie)->getJson('/api/v1/admin/auth/me')->assertForbidden();
+        $this->useSessionCookie($actorCookie)->patchJson($path, ['status' => 'active'])->assertOk();
+
+        $this->useSessionCookie($employeeCookie)->getJson('/api/v1/admin/auth/me')->assertUnauthorized();
+        $this->useSessionCookie($otherEmployeeCookie)->getJson('/api/v1/admin/auth/me')->assertUnauthorized();
+
+        $newCookie = $this->loginInNewSession($employee);
+        $this->useSessionCookie($actorCookie)->patchJson($path, ['status' => 'active'])->assertOk();
+        $this->useSessionCookie($newCookie)->getJson('/api/v1/admin/auth/me')
+            ->assertOk()->assertJsonPath('data.id', $employee->id);
+    }
+
+    public function test_unblocking_an_employee_blocked_before_session_revocation_does_not_restore_their_session(): void
+    {
+        $this->useDatabaseSessionCookies();
+        $actor = $this->superAdmin();
+        $employee = User::factory()->create();
+        $actorCookie = $this->loginInNewSession($actor);
+        $employeeCookie = $this->loginInNewSession($employee);
+        // A pre-upgrade session has an authenticated user but no session version.
+        $session = $this->app['session.store'];
+        $session->forget('admin_session_version');
+        $session->save();
+        $this->useSessionCookie($employeeCookie)->getJson('/api/v1/admin/auth/me')->assertOk();
+
+        $employee->update(['status' => AdminUserStatus::Blocked]);
+        $this->useSessionCookie($actorCookie)
+            ->patchJson("/api/v1/admin/users/{$employee->id}", ['status' => 'active'])->assertOk();
+
+        $this->useSessionCookie($employeeCookie)->getJson('/api/v1/admin/auth/me')->assertUnauthorized();
+    }
+
     public function test_administrator_is_logged_out_after_changing_their_own_password(): void
     {
         $actor = $this->superAdmin();
@@ -171,6 +228,35 @@ class AdminUserManagementTest extends TestCase
     private function superAdmin(): User
     {
         return $this->userWithRole('super-admin');
+    }
+
+    private function useDatabaseSessionCookies(): void
+    {
+        config(['session.driver' => 'database', 'session.lottery' => [0, 100], 'sanctum.stateful' => ['localhost:5173']]);
+        $this->withHeader('Origin', 'http://localhost:5173')->withCredentials()
+            ->withoutMiddleware(ValidateCsrfToken::class);
+    }
+
+    private function loginInNewSession(User $user): Cookie
+    {
+        $cookie = $this->useSessionCookie()->postJson('/api/v1/admin/auth/login', [
+            'email' => $user->email,
+            'password' => 'password',
+        ])->assertNoContent()->getCookie(config('session.cookie'), false);
+
+        self::assertNotNull($cookie);
+
+        return $cookie;
+    }
+
+    private function useSessionCookie(?Cookie $cookie = null): static
+    {
+        $this->app['auth']->forgetGuards();
+        $this->app->forgetInstance('auth.driver');
+        $this->app['session']->forgetDrivers();
+        $this->app->forgetInstance('session.store');
+
+        return $this->withUnencryptedCookie(config('session.cookie'), $cookie?->getValue() ?? '');
     }
 
     private function userWithRole(string $slug): User

@@ -2,7 +2,7 @@
     "openapi": "3.1.1",
     "info": {
         "title": "AgatCeramic API",
-        "version": "v32.0",
+        "version": "v32.1",
         "description": "Р С™Р С•Р Р…РЎвЂљРЎР‚Р В°Р С”РЎвЂљ Р С—РЎС“Р В±Р В»Р С‘РЎвЂЎР Р…Р С•Р С–Р С• Р С‘ Р В°Р Т‘Р СР С‘Р Р…Р С‘РЎРѓРЎвЂљРЎР‚Р В°РЎвЂљР С‘Р Р†Р Р…Р С•Р С–Р С• API AgatCeramic. Р вЂ™ РЎРѓР С—Р ВµРЎвЂ Р С‘РЎвЂћР С‘Р С”Р В°РЎвЂ Р С‘РЎР‹ Р Р†Р С”Р В»РЎР‹РЎвЂЎР В°РЎР‹РЎвЂљРЎРѓРЎРЏ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎР‚Р ВµР В°Р В»Р С‘Р В·Р С•Р Р†Р В°Р Р…Р Р…РЎвЂ№Р Вµ Р СР В°РЎР‚РЎв‚¬РЎР‚РЎС“РЎвЂљРЎвЂ№. All Admin API responses under /admin include the private and no-store Cache-Control directives, including errors."
     },
     "servers": [
@@ -2246,7 +2246,7 @@
             "patch": {
                 "operationId": "updateAdminUser",
                 "summary": "Update an administrative user",
-                "description": "Requires admin-users.manage, permission to manage the target's current roles, and permission to assign all submitted roles. A delegated actor cannot manage their own record. Blocking one's own account returns a 422 validation error for status. Removing the super-admin role from the last active super-admin returns a 422 validation error for role_ids.",
+                "description": "Requires admin-users.manage, permission to manage the target's current roles, and permission to assign all submitted roles. Blocking the employee revokes all their existing sessions. Unblocking requires the employee to sign in again. A delegated actor cannot manage their own record. Blocking one's own account returns a 422 validation error for status. Removing the super-admin role from the last active super-admin returns a 422 validation error for role_ids.",
                 "security": [
                     {
                         "sanctumSession": []
