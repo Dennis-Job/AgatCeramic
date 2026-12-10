@@ -33,6 +33,9 @@
     "vue-tsc": "^3.3.9"
   },
   "overrides": {
+    "@vercel/nft": {
+      "@mapbox/node-pre-gyp": "https://codeload.github.com/mapbox/node-pre-gyp/tar.gz/02818a425caa5360d88b1ede9fee6cc0c32d72ca"
+    },
     "archiver@8.0.0": {
       "readdir-glob": "4.0.0"
     }

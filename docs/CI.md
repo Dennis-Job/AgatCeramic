@@ -78,6 +78,13 @@ npm run build
 проверки и условия снятия приведены в
 [отчёте о зависимостях Client](CLIENT_DEPENDENCIES_2026-11-24.md).
 
+Для `@vercel/nft` действует временный override `@mapbox/node-pre-gyp` на архив
+[коммита Mapbox с поддержкой `tar` 8](https://github.com/mapbox/node-pre-gyp/commit/02818a425caa5360d88b1ede9fee6cc0c32d72ca).
+Чистый install загружает архив с `codeload.github.com` и сверяет SHA-512 из lock-файла.
+Снимите override, когда диапазон зависимости `@vercel/nft` позволит установить опубликованный
+в npm `@mapbox/node-pre-gyp` с поддержкой `tar` 8. При снятии повторите проверки Client и
+проверьте распаковку обычного `.tar.gz` через `node-pre-gyp`.
+
 Состояние audit для конкретной ревизии фиксируется в её CI run или датированном
 отчёте. [Запуск TASK-A056](https://github.com/Dennis-Job/AgatCeramic/actions/runs/36686153839),
 [запуск TASK-C004](https://github.com/Dennis-Job/AgatCeramic/actions/runs/36827398873),
