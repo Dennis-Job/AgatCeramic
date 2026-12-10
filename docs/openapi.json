@@ -2,7 +2,7 @@
     "openapi": "3.1.1",
     "info": {
         "title": "AgatCeramic API",
-        "version": "v32.2",
+        "version": "v32.3",
         "description": "Р С™Р С•Р Р…РЎвЂљРЎР‚Р В°Р С”РЎвЂљ Р С—РЎС“Р В±Р В»Р С‘РЎвЂЎР Р…Р С•Р С–Р С• Р С‘ Р В°Р Т‘Р СР С‘Р Р…Р С‘РЎРѓРЎвЂљРЎР‚Р В°РЎвЂљР С‘Р Р†Р Р…Р С•Р С–Р С• API AgatCeramic. Р вЂ™ РЎРѓР С—Р ВµРЎвЂ Р С‘РЎвЂћР С‘Р С”Р В°РЎвЂ Р С‘РЎР‹ Р Р†Р С”Р В»РЎР‹РЎвЂЎР В°РЎР‹РЎвЂљРЎРѓРЎРЏ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎР‚Р ВµР В°Р В»Р С‘Р В·Р С•Р Р†Р В°Р Р…Р Р…РЎвЂ№Р Вµ Р СР В°РЎР‚РЎв‚¬РЎР‚РЎС“РЎвЂљРЎвЂ№. All Admin API responses under /admin include the private and no-store Cache-Control directives, including errors."
     },
     "servers": [
@@ -6629,6 +6629,51 @@
                     "422": {
                         "$ref": "#/components/responses/ValidationFailed"
                     }
+                }
+            }
+        },
+        "/catalog/filter-options": {
+            "get": {
+                "operationId": "getPublicCatalogFilterOptions",
+                "summary": "Read filter choices and category navigation for a catalog scope",
+                "description": "Returns the same filters and category_navigation as GET /catalog with include_filters=1 and the same scope. The response omits product cards, listing pagination, and SEO metadata. Uses the public API rate limit.",
+                "parameters": [
+                    {
+                        "name": "category",
+                        "in": "query",
+                        "description": "Category slug for filter choices. Category navigation covers the full brand or collection scope.",
+                        "schema": {"type": "string", "maxLength": 255, "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"}
+                    },
+                    {
+                        "name": "brand",
+                        "in": "query",
+                        "description": "Brand slug. Required when collection_slug is supplied.",
+                        "schema": {"type": "string", "maxLength": 255, "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"}
+                    },
+                    {
+                        "name": "collection_slug",
+                        "in": "query",
+                        "description": "Published collection slug within the specified brand.",
+                        "schema": {"type": "string", "maxLength": 255, "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"}
+                    },
+                    {
+                        "name": "category_descendants",
+                        "in": "query",
+                        "description": "Set to 1 to include descendants in the filter scope.",
+                        "schema": {"type": "integer", "enum": [0, 1], "default": 0}
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Catalog filter choices and category navigation",
+                        "content": {
+                            "application/json": {
+                                "schema": {"$ref": "#/components/schemas/PublicCatalogFilterOptions"}
+                            }
+                        }
+                    },
+                    "422": {"$ref": "#/components/responses/ValidationFailed"},
+                    "429": {"$ref": "#/components/responses/TooManyRequests"}
                 }
             }
         },
@@ -16754,6 +16799,15 @@
                     }
                 },
                 "required": ["brand", "total", "categories"],
+                "additionalProperties": false
+            },
+            "PublicCatalogFilterOptions": {
+                "type": "object",
+                "properties": {
+                    "filters": {"$ref": "#/components/schemas/PublicCatalogFilters"},
+                    "category_navigation": {"$ref": "#/components/schemas/PublicCatalogNavigation"}
+                },
+                "required": ["filters", "category_navigation"],
                 "additionalProperties": false
             },
             "PublicCatalogCollection": {

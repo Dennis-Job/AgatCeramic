@@ -119,16 +119,43 @@ test('mobile Apply filters the catalog by brand and reopening keeps the selectio
   const drawer = page.getByRole('dialog', { name: 'Фильтры каталога' })
   const brand = drawer.getByRole('combobox', { name: 'Бренд', exact: true })
   await expect(page.locator('.product-card')).toHaveCount(5)
+  const listingRequests: string[] = []
+  page.on('request', (request) => {
+    const url = new URL(request.url())
+    if (url.pathname === '/api/v1/catalog') listingRequests.push(url.search)
+  })
   await opener.click()
   await drawer.getByRole('button', { name: 'Материалы', exact: true }).click()
-  await drawer.getByRole('button', { name: 'Плитка', exact: true }).click()
-  await selectChoice(brand, 'Atlas')
+  const [categoryOptions] = await Promise.all([
+    page.waitForResponse('**/api/v1/catalog/filter-options?category=tile&**', {
+      timeout: 5_000,
+    }),
+    drawer.getByRole('button', { name: 'Плитка', exact: true }).click(),
+  ])
+  expect(categoryOptions.ok()).toBe(true)
+  const [brandOptions] = await Promise.all([
+    page.waitForResponse((response) => {
+      const url = new URL(response.url())
+      return (
+        url.pathname === '/api/v1/catalog/filter-options' &&
+        url.searchParams.get('category') === 'tile' &&
+        url.searchParams.get('brand') === 'atlas'
+      )
+    }),
+    selectChoice(brand, 'Atlas'),
+  ])
+  expect(Object.keys(await brandOptions.json()).sort()).toEqual([
+    'category_navigation',
+    'filters',
+  ])
   await expect(page).toHaveURL(/\/catalog$/)
   await expect(page.locator('.product-card')).toHaveCount(5)
+  expect(listingRequests).toEqual([])
   await drawer.getByRole('button', { name: 'Применить', exact: true }).click()
   await expect(drawer).toHaveCount(0)
   await expect(page).toHaveURL(/\/catalog\?category=tile&brand=atlas/)
   await expect(page.locator('.product-card')).toHaveCount(2)
+  expect(listingRequests).toHaveLength(1)
   await opener.click()
   await expect(brand).toHaveText('Atlas')
   await expect(

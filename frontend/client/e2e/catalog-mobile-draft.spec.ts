@@ -122,7 +122,7 @@ test('draft metadata errors are retryable without changing the applied page', as
 }) => {
   await page.goto('/catalog')
   let fail = true
-  await page.route('**/catalog?**', (route) => {
+  await page.route('**/api/v1/catalog/filter-options?**', (route) => {
     if (
       new URL(route.request().url()).searchParams.get('category') === 'bath' &&
       fail
@@ -150,4 +150,56 @@ test('draft metadata errors are retryable without changing the applied page', as
   await expect(
     drawer.getByRole('button', { name: 'Применить', exact: true }),
   ).toBeEnabled()
+})
+
+test('switching category cancels a held draft request and keeps the latest options', async ({
+  page,
+}) => {
+  await page.goto('/catalog')
+  const original = page.url()
+  const bathOptions = '**/api/v1/catalog/filter-options?category=bath&**'
+  let release: () => void = () => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(bathOptions, async (route) => {
+    await held
+    await route.continue()
+  })
+
+  await page.getByRole('button', { name: 'Фильтры', exact: true }).click()
+  const drawer = page.getByRole('dialog', { name: 'Фильтры каталога' })
+  const apply = drawer.getByRole('button', { name: 'Применить', exact: true })
+  try {
+    await drawer
+      .getByRole('button', { name: 'Сантехника', exact: true })
+      .click()
+    await Promise.all([
+      page.waitForRequest(bathOptions),
+      drawer.getByRole('button', { name: 'Ванны', exact: true }).click(),
+    ])
+    await expect(apply).toBeDisabled()
+    await expect(drawer.getByRole('status')).toContainText('Загружаем фильтры')
+
+    await drawer.getByRole('button', { name: 'Материалы', exact: true }).click()
+    const [cancelled] = await Promise.all([
+      page.waitForEvent('requestfailed', {
+        predicate: (request) =>
+          new URL(request.url()).searchParams.get('category') === 'bath',
+      }),
+      drawer.getByRole('button', { name: 'Плитка', exact: true }).click(),
+    ])
+    expect(cancelled.failure()?.errorText).toBe('net::ERR_ABORTED')
+    await expect(
+      drawer.getByLabel('Серый', { exact: true }).first(),
+    ).toBeVisible()
+    await expect(apply).toBeEnabled()
+  } finally {
+    release()
+  }
+  await page.unrouteAll({ behavior: 'wait' })
+  await expect(drawer.getByLabel('Акрил', { exact: true })).toHaveCount(0)
+  await expect(drawer.getByRole('alert')).toHaveCount(0)
+  await expect(page).toHaveURL(original)
+  await expect(page.locator('.product-card')).toHaveCount(24)
 })

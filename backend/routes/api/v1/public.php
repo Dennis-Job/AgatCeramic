@@ -47,6 +47,7 @@ Route::get('site-settings', [SiteSettingController::class, 'show'])->name('site-
 Route::get('home-page', [HomePageController::class, 'show'])->name('home-page.show');
 Route::get('site-appearance', [SiteAppearanceController::class, 'show'])->name('site-appearance.show');
 Route::get('catalog', [CatalogController::class, 'index'])->name('catalog.index');
+Route::get('catalog/filter-options', [CatalogController::class, 'filterOptions'])->name('catalog.filter-options');
 Route::get('categories', [CategoryController::class, 'index'])->name('categories.index');
 Route::get('categories/{slug}', [CategoryController::class, 'show'])->where('slug', '[a-z0-9]+(?:-[a-z0-9]+)*')->name('categories.show');
 Route::get('brands', [BrandController::class, 'index'])->name('brands.index');

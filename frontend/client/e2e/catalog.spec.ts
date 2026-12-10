@@ -499,58 +499,54 @@ test('a cancelled mobile collection lookup cannot replace metadata after categor
   await page.getByRole('button', { name: 'Фильтры', exact: true }).click()
   let release: () => void = () => {}
   const gate = new Promise<void>((resolve) => (release = resolve))
-  let started: () => void = () => {}
-  const seen = new Promise<void>((resolve) => (started = resolve))
-  await page.route('**/catalog?**', async (route) => {
-    const url = new URL(route.request().url())
-    if (
-      url.searchParams.get('brand') === 'empty' &&
-      url.searchParams.get('category') === 'tile'
-    ) {
-      started()
-      await gate
-      try {
-        await route.fulfill({
-          json: {
-            data: [],
-            categories: [],
-            meta: { current_page: 1, last_page: 1, total: 0 },
-            filters: {
-              brands: [],
-              attributes: [],
-              collections: [
-                { id: 99, name: 'Устаревшая коллекция', brand_slug: 'empty' },
-              ],
-            },
-          },
-        })
-      } catch {}
-    } else await route.continue()
+  const staleLookup = (url: URL) =>
+    url.pathname === '/api/v1/catalog/filter-options' &&
+    url.searchParams.get('brand') === 'empty' &&
+    url.searchParams.get('category') === 'tile'
+  await page.route(staleLookup, async (route) => {
+    await gate
+    await route.fulfill({
+      json: {
+        category_navigation: { brand: null, total: 0, categories: [] },
+        filters: {
+          brands: [],
+          attributes: [],
+          collections: [
+            { id: 99, name: 'Устаревшая коллекция', brand_slug: 'empty' },
+          ],
+        },
+      },
+    })
   })
-  await selectChoice(
-    page
-      .getByRole('dialog')
-      .getByRole('combobox', { name: 'Бренд', exact: true }),
-    'Другой бренд',
-  )
-  await seen
-  await page.keyboard.press('Escape')
-  await expect(page.getByRole('dialog')).toHaveCount(0)
-  await page.setViewportSize({ width: 1280, height: 900 })
   const form = page.getByRole('complementary')
-  await page
-    .getByRole('navigation', { name: 'Категории каталога' })
-    .getByRole('link', { name: 'Мозаика', exact: true })
-    .click()
-  await expect(page).toHaveURL(/\/catalog\?category=mosaic/)
-  await expect(
-    form.getByRole('combobox', { name: 'Бренд', exact: true }),
-  ).toHaveText('Все бренды')
-  await expect(
-    form.getByRole('combobox', { name: 'Коллекция', exact: true }),
-  ).toBeDisabled()
-  release()
-  await page.waitForTimeout(150)
+  try {
+    await Promise.all([
+      page.waitForRequest((request) => staleLookup(new URL(request.url()))),
+      selectChoice(
+        page
+          .getByRole('dialog')
+          .getByRole('combobox', { name: 'Бренд', exact: true }),
+        'Другой бренд',
+      ),
+    ])
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page
+      .getByRole('navigation', { name: 'Категории каталога' })
+      .getByRole('link', { name: 'Мозаика', exact: true })
+      .click()
+    await expect(page).toHaveURL(/\/catalog\?category=mosaic/)
+    await expect(
+      form.getByRole('combobox', { name: 'Бренд', exact: true }),
+    ).toHaveText('Все бренды')
+    await expect(
+      form.getByRole('combobox', { name: 'Коллекция', exact: true }),
+    ).toBeDisabled()
+  } finally {
+    release()
+  }
+  await page.unrouteAll({ behavior: 'wait' })
   await expect(
     form
       .getByRole('listbox', {

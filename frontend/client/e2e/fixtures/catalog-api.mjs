@@ -24,7 +24,8 @@ export function handleCatalog(request, response, url, scenario) {
       },
     })
   }
-  if (url.pathname !== '/api/v1/catalog') return false
+  const isFilterOptions = url.pathname === '/api/v1/catalog/filter-options'
+  if (url.pathname !== '/api/v1/catalog' && !isFilterOptions) return false
   if (scenario === 'standalone-error') return send({}, 503)
   const categoryScenario = scenario.startsWith('standalone-category-pages')
   if (
@@ -34,6 +35,7 @@ export function handleCatalog(request, response, url, scenario) {
     return send({}, 503)
   if (
     scenario === 'standalone-managed-seo' &&
+    !isFilterOptions &&
     !url.searchParams.has('include_filters')
   )
     return send({
@@ -47,6 +49,7 @@ export function handleCatalog(request, response, url, scenario) {
     })
   if (
     scenario === 'standalone-managed-robots' &&
+    !isFilterOptions &&
     !url.searchParams.has('include_filters')
   )
     return send({
@@ -298,6 +301,37 @@ export function handleCatalog(request, response, url, scenario) {
         max: Math.max(...scopePrices).toFixed(2),
       }
     : null
+  const filters = {
+    price_range: priceRange,
+    brands: [
+      { id: 1, slug: 'atlas', name: 'Atlas' },
+      { id: 2, slug: 'empty', name: 'Другой бренд' },
+    ],
+    collections:
+      brandSlug === 'atlas'
+        ? [{ id: 1, name: 'Stone', brand_slug: 'atlas' }]
+        : [],
+    attributes:
+      category === 'tile'
+        ? definitions
+        : category === 'bath'
+          ? [
+              {
+                id: 9,
+                type: 'select',
+                name: 'Материал сантехники',
+                slug: 'plumbing-material',
+                unit: null,
+                options: [
+                  { value: 'acrylic', label: 'Акрил' },
+                  { value: 'steel', label: 'Сталь' },
+                ],
+              },
+            ]
+          : [],
+  }
+  if (isFilterOptions)
+    return send({ filters, category_navigation: categoryNavigation })
   if (url.searchParams.get('in_stock'))
     products = products.filter((p) => p.in_stock)
   if (url.searchParams.get('is_on_sale') === '1')
@@ -423,34 +457,6 @@ export function handleCatalog(request, response, url, scenario) {
           }
         : {}),
     },
-    filters: {
-      price_range: priceRange,
-      brands: [
-        { id: 1, slug: 'atlas', name: 'Atlas' },
-        { id: 2, slug: 'empty', name: 'Другой бренд' },
-      ],
-      collections:
-        url.searchParams.get('brand') === 'atlas'
-          ? [{ id: 1, name: 'Stone', brand_slug: 'atlas' }]
-          : [],
-      attributes:
-        category === 'tile'
-          ? definitions
-          : category === 'bath'
-            ? [
-                {
-                  id: 9,
-                  type: 'select',
-                  name: 'Материал сантехники',
-                  slug: 'plumbing-material',
-                  unit: null,
-                  options: [
-                    { value: 'acrylic', label: 'Акрил' },
-                    { value: 'steel', label: 'Сталь' },
-                  ],
-                },
-              ]
-            : [],
-    },
+    filters,
   })
 }

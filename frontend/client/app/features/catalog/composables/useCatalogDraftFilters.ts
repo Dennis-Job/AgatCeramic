@@ -1,5 +1,5 @@
 import type { ComputedRef, Ref } from 'vue'
-import { fetchStandaloneCatalog } from '../services/catalog'
+import { fetchCatalogFilterOptions } from '../services/catalog'
 import type {
   CatalogDraft,
   CatalogFilters,
@@ -16,7 +16,7 @@ export function useCatalogDraftFilters(
   syncing: () => boolean,
   isEditingDraft: () => boolean,
 ) {
-  const { requestBase, publicBase } = usePublicApiConfig()
+  const { requestBase } = usePublicApiConfig()
   const pending = ref(false)
   const error = ref('')
   const choices = shallowRef<{
@@ -64,9 +64,8 @@ export function useCatalogDraftFilters(
     controller = lookup
     pending.value = true
     try {
-      const response = await fetchStandaloneCatalog(
+      const response = await fetchCatalogFilterOptions(
         requestBase,
-        publicBase,
         {
           ...(draft.value.category ? { category: draft.value.category } : {}),
           ...(draft.value.brand ? { brand: draft.value.brand } : {}),
@@ -74,7 +73,7 @@ export function useCatalogDraftFilters(
             ? { collection_slug: query.value.collection_slug }
             : {}),
         },
-        { signal: lookup.signal },
+        lookup.signal,
       )
       if (!lookup.signal.aborted && requestScope === scope())
         choices.value = {

@@ -1,6 +1,10 @@
 import { imageUrl } from '~/utils/siteUrls'
 import { mapManagedSeo, type ManagedSeoDto } from '~/services/managedSeo'
-import type { CatalogQuery, StandaloneCatalog } from '../types/catalog'
+import type {
+  CatalogFilterOptions,
+  CatalogQuery,
+  StandaloneCatalog,
+} from '../types/catalog'
 
 export async function fetchStandaloneCatalog(
   requestBase: string,
@@ -47,4 +51,18 @@ export async function fetchStandaloneCatalog(
       image_url: imageUrl(product.image_url, publicBase) || null,
     })),
   }
+}
+
+export function fetchCatalogFilterOptions(
+  requestBase: string,
+  scope: { category?: string; brand?: string; collection_slug?: string },
+  signal: AbortSignal,
+): Promise<CatalogFilterOptions> {
+  return $fetch<CatalogFilterOptions>(
+    new URL(
+      'catalog/filter-options',
+      requestBase.replace(/\/?$/, '/'),
+    ).toString(),
+    { query: { ...scope, category_descendants: 1 }, signal, retry: 0 },
+  )
 }

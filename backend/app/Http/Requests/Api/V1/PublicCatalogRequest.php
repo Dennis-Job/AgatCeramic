@@ -7,12 +7,11 @@ use App\Queries\PublicCatalogQuery;
 use App\Support\CatalogAttributeOptionValue;
 use Brick\Math\BigDecimal;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator as ValidationValidator;
 
-class PublicCatalogRequest extends FormRequest
+class PublicCatalogRequest extends PublicCatalogScopeRequest
 {
     /** @var Collection<int, Attribute>|null */
     private ?Collection $attributeDefinitions = null;
@@ -23,22 +22,20 @@ class PublicCatalogRequest extends FormRequest
         return $this->attributeDefinitions;
     }
 
-    public function authorize(): bool
-    {
-        return true;
-    }
-
     /** @return array<string, mixed> */
+    #[\Override]
     public function rules(): array
     {
+        $scope = parent::rules();
+
         return [
-            'category' => ['sometimes', 'nullable', 'string', 'max:255', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/'],
-            'brand' => ['required_with:collection,collection_slug', 'nullable', 'string', 'max:255', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/'],
+            'category' => $scope['category'],
+            'brand' => ['required_with:collection,collection_slug', 'nullable', ...self::SLUG_RULES],
             'collection' => ['sometimes', 'nullable', 'string', 'max:255'],
-            'collection_slug' => ['sometimes', 'nullable', 'prohibits:collection', 'string', 'max:255', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/'],
+            'collection_slug' => ['sometimes', 'nullable', 'prohibits:collection', ...self::SLUG_RULES],
             'page' => ['sometimes', 'integer', 'min:1'],
             'include_filters' => ['sometimes', 'boolean'],
-            'category_descendants' => ['sometimes', 'boolean'],
+            'category_descendants' => $scope['category_descendants'],
             'in_stock' => ['sometimes', 'boolean'],
             'is_on_sale' => ['sometimes', 'boolean'],
             'price_from' => ['sometimes', 'string', 'max:20', 'regex:/^\d+(?:\.\d{1,2})?$/'],

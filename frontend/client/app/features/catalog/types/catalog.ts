@@ -28,6 +28,10 @@ export interface CatalogFilters {
   collections: { id: number; name: string; brand_slug: string }[]
   attributes: CatalogAttribute[]
 }
+export interface CatalogFilterOptions {
+  filters: CatalogFilters
+  category_navigation: CatalogNavigation
+}
 export interface StandaloneCatalog<
   Seo = ManagedSeo | undefined,
 > extends CatalogResult {
