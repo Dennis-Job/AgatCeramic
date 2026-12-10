@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { fetchCatalog } from '~/services/contentPages'
 import PageState from '~/components/shared/PageState.vue'
 import SectionHeading from '~/components/shared/SectionHeading.vue'
 import UiLoadingStatus from '~/components/ui/UiLoadingStatus.vue'
+import { fetchCatalogListing } from '~/features/catalog/services/catalog'
 import ProductCardList from '~/features/product/components/ProductCardList.vue'
 
 defineProps<{ title: string; description: string; silentLoading?: boolean }>()
@@ -89,7 +89,7 @@ const page = computed(() => {
 const { requestBase, publicBase } = usePublicApiConfig()
 const result = useAsyncData(
   () => `catalog:${page.value}:${JSON.stringify(filters.value)}`,
-  () => fetchCatalog(requestBase, publicBase, page.value, filters.value),
+  () => fetchCatalogListing(requestBase, publicBase, page.value, filters.value),
 )
 const { data: catalog, status, error, refresh } = result
 await useCatalogOpening().waitFor(result, status.value === 'pending')

@@ -1,10 +1,10 @@
-import type { CatalogProduct } from '~/types/contentPage'
+import type { ProductUnit } from '~/features/product/types/product'
 
 export interface CartProduct {
   name: string
   slug: string
   sku: string
-  unit: CatalogProduct['unit']
+  unit: ProductUnit
   primary_image_url: string | null
 }
 

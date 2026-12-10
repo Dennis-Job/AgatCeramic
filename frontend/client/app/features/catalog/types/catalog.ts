@@ -1,5 +1,20 @@
-import type { CatalogCategory, CatalogResult } from '~/types/contentPage'
+import type { ProductCard } from '~/features/product/types/product'
 import type { ManagedSeo } from '~/services/managedSeo'
+
+export type CatalogCategory = ProductCard['category'] & {
+  description: string | null
+  image_url: string | null
+}
+
+export interface CatalogProduct extends ProductCard {
+  description: string | null
+}
+
+export interface CatalogResult {
+  data: CatalogProduct[]
+  categories: CatalogCategory[]
+  meta: { current_page: number; last_page: number; total: number }
+}
 
 export interface CatalogAttribute {
   id: number
@@ -24,7 +39,7 @@ export interface AttributeFilter {
 }
 export interface CatalogFilters {
   price_range?: { min: string; max: string } | null
-  brands: { id: number; name: string; slug: string }[]
+  brands: CatalogBrand[]
   collections: { id: number; name: string; brand_slug: string }[]
   attributes: CatalogAttribute[]
 }
@@ -52,11 +67,7 @@ export interface CatalogNavigation {
   total: number
   categories: CatalogNavigationCategory[]
 }
-export interface CatalogBrand {
-  id: number
-  name: string
-  slug: string
-}
+export type CatalogBrand = NonNullable<ProductCard['brand']>
 export interface CatalogDraft {
   category: string
   brand: string

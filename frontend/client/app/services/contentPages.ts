@@ -1,5 +1,4 @@
 import type {
-  CatalogResult,
   ContentBlockDto,
   ContentPage,
   ContentSeoDto,
@@ -73,26 +72,4 @@ export async function fetchSellerContacts(
     apiUrl('site-settings', base),
   )
   return response.data
-}
-
-export async function fetchCatalog(
-  base: string,
-  publicBase: string,
-  page: number,
-  filters: { category?: string; brand?: string; collection?: string } = {},
-): Promise<CatalogResult> {
-  const response = await $fetch<CatalogResult>(apiUrl('catalog', base), {
-    query: { page, ...filters },
-  })
-  return {
-    ...response,
-    data: response.data.map((product) => ({
-      ...product,
-      image_url: imageUrl(product.image_url, publicBase),
-    })),
-    categories: response.categories.map((category) => ({
-      ...category,
-      image_url: imageUrl(category.image_url, publicBase),
-    })),
-  }
 }

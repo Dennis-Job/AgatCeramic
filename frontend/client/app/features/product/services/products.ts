@@ -6,10 +6,14 @@ type ProductDetailDto = Omit<ProductDetail, 'seo'> & {
   seo?: ManagedSeoDto | null
 }
 
-function mapCard<T extends ProductCard>(product: T, publicBase: string): T {
+export function mapProductCard<T extends ProductCard>(
+  product: T,
+  publicBase: string,
+  fallbackImage: '' | null = null,
+): Omit<T, 'image_url'> & Pick<ProductCard, 'image_url'> {
   return {
     ...product,
-    image_url: imageUrl(product.image_url, publicBase) || null,
+    image_url: imageUrl(product.image_url, publicBase) || fallbackImage,
   }
 }
 export async function fetchProduct(
@@ -28,7 +32,7 @@ export async function fetchProduct(
     },
   )
   return {
-    ...mapCard(data, publicBase),
+    ...mapProductCard(data, publicBase),
     seo: mapManagedSeo(data.seo, publicBase),
     brand: data.brand
       ? {
@@ -49,13 +53,13 @@ export async function fetchProduct(
       ? {
           ...data.group,
           products: data.group.products.map((product) =>
-            mapCard(product, publicBase),
+            mapProductCard(product, publicBase),
           ),
         }
       : null,
-    related: data.related.map((product) => mapCard(product, publicBase)),
+    related: data.related.map((product) => mapProductCard(product, publicBase)),
     recommended: data.recommended.map((product) =>
-      mapCard(product, publicBase),
+      mapProductCard(product, publicBase),
     ),
   }
 }

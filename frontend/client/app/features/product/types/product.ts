@@ -1,6 +1,31 @@
-import type { CatalogProduct } from '~/types/contentPage'
 import type { ProductCollection } from '~/features/collections/types/collection'
 import type { ManagedSeo } from '~/services/managedSeo'
+
+export type ProductUnit =
+  | 'piece'
+  | 'square_meter'
+  | 'linear_meter'
+  | 'package'
+  | 'kilogram'
+  | 'liter'
+  | 'set'
+
+export interface ProductCard {
+  id: number
+  name: string
+  slug: string
+  price: string | null
+  old_price: string | null
+  unit: ProductUnit
+  is_on_sale: boolean
+  in_stock: boolean
+  size?: string | null
+  category: { id: number; name: string; slug: string }
+  brand: { id: number; name: string; slug: string } | null
+  image_url: string | null
+  image_alt: string
+}
+
 export interface ProductImage {
   id: number
   url: string
@@ -18,7 +43,6 @@ export interface ProductAttribute {
   display_value: string
   group?: { id: number; name: string; sort_order: number } | null
 }
-export type ProductCard = Omit<CatalogProduct, 'description'>
 export interface GroupProduct extends ProductCard {
   sku?: string
   axis_values: Pick<ProductAttribute, 'slug' | 'value' | 'display_value'>[]
@@ -29,7 +53,7 @@ export interface ProductDetail extends ProductCard {
   article_number: string | null
   description: string | null
   brand:
-    | (NonNullable<CatalogProduct['brand']> & {
+    | (NonNullable<ProductCard['brand']> & {
         logo_url: string | null
         logo_alt: string | null
         page_available?: boolean

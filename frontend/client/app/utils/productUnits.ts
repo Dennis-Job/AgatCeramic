@@ -1,5 +1,6 @@
-import type { CatalogProduct } from '~/types/contentPage'
-const labels: Record<CatalogProduct['unit'], string> = {
+import type { ProductUnit } from '~/features/product/types/product'
+
+const labels: Record<ProductUnit, string> = {
   piece: 'шт.',
   square_meter: 'м²',
   linear_meter: 'пог. м',
@@ -8,7 +9,7 @@ const labels: Record<CatalogProduct['unit'], string> = {
   liter: 'л',
   set: 'компл.',
 }
-export function productUnitLabel(unit: CatalogProduct['unit']): string {
+export function productUnitLabel(unit: ProductUnit): string {
   return labels[unit]
 }
 /** Display estimate only. Cart and order totals always come from the server. */

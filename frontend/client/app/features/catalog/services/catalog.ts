@@ -1,10 +1,34 @@
+import { mapProductCard } from '~/features/product/services/products'
 import { imageUrl } from '~/utils/siteUrls'
 import { mapManagedSeo, type ManagedSeoDto } from '~/services/managedSeo'
 import type {
   CatalogFilterOptions,
   CatalogQuery,
+  CatalogResult,
   StandaloneCatalog,
 } from '../types/catalog'
+
+export async function fetchCatalogListing(
+  requestBase: string,
+  publicBase: string,
+  page: number,
+  filters: { category?: string; brand?: string; collection?: string } = {},
+): Promise<CatalogResult> {
+  const response = await $fetch<CatalogResult>(
+    new URL('catalog', requestBase.replace(/\/?$/, '/')).toString(),
+    { query: { page, ...filters } },
+  )
+  return {
+    ...response,
+    data: response.data.map((product) =>
+      mapProductCard(product, publicBase, ''),
+    ),
+    categories: response.categories.map((category) => ({
+      ...category,
+      image_url: imageUrl(category.image_url, publicBase),
+    })),
+  }
+}
 
 export async function fetchStandaloneCatalog(
   requestBase: string,
@@ -46,10 +70,7 @@ export async function fetchStandaloneCatalog(
       collections: [],
       attributes: [],
     },
-    data: response.data.map((product) => ({
-      ...product,
-      image_url: imageUrl(product.image_url, publicBase) || null,
-    })),
+    data: response.data.map((product) => mapProductCard(product, publicBase)),
   }
 }
 
