@@ -209,7 +209,7 @@ for (const [scenario, indexable] of [
   })
 }
 
-test('sitemap paginates published content and products, excludes noindex and uses canonical URLs', async ({
+test('sitemap includes published content and products, excludes noindex and uses canonical URLs', async ({
   request,
 }) => {
   const response = await request.get('/sitemap.xml')
@@ -269,14 +269,13 @@ test('sitemap returns 503 without partial XML on any upstream failure and permit
 }) => {
   for (const scenario of [
     'sitemap-error',
-    'sitemap-page-error',
+    'sitemap-rate-limited',
     'sitemap-malformed',
-    'sitemap-catalog-error',
-    'sitemap-catalog-page-error',
-    'sitemap-catalog-malformed',
-    'sitemap-catalog-loop',
-    'sitemap-catalog-moving-pages',
-    'sitemap-catalog-summary-malformed',
+    'sitemap-paginated',
+    'sitemap-bad-robots',
+    'sitemap-bad-date',
+    'sitemap-bad-row',
+    'sitemap-unknown-kind',
   ]) {
     await request.get(`${api}/__scenario?name=${scenario}`)
     const response = await request.get('/sitemap.xml')
@@ -292,7 +291,7 @@ test('sitemap returns 503 without partial XML on any upstream failure and permit
   ])
 })
 
-test('sitemap validates and deduplicates canonical product slugs across every catalog page', async ({
+test('sitemap validates and deduplicates canonical product slugs', async ({
   request,
 }) => {
   await request.get(`${api}/__scenario?name=sitemap-products`)

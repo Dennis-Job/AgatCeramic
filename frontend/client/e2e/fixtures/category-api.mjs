@@ -1,4 +1,4 @@
-// Public category profiles and sitemap summaries, independent of the development DB.
+// Public category profiles, independent of the development DB.
 const categories = [
   {
     id: 1,
@@ -14,13 +14,6 @@ const categories = [
   { id: 6, name: 'Душевые кабины', slug: 'showers' },
   { id: 7, name: 'Керамогранит', slug: 'porcelain' },
 ].map((item) => ({ description: null, image_url: null, ...item }))
-
-const canonicalPaths = {
-  tile: '/category/tile',
-  mosaic: '/category/tile',
-  plumbing: '/category/unlisted',
-  bath: '//external.example',
-}
 
 const robotsOverrides = { tile: 'noindex,nofollow', bath: 'index,follow' }
 
@@ -69,29 +62,8 @@ export function handleCategories(response, url, scenario) {
         })),
       meta: { current_page: page, last_page: 2 },
     })
-  if (scenario === 'sitemap-categories-page-error' && page === 2)
-    return send({}, 503)
-  if (scenario === 'sitemap-categories-malformed' && page === 2)
-    return send({
-      data: [{ slug: null }],
-      meta: { current_page: 2, last_page: 2 },
-    })
-  const included = scenario.startsWith('sitemap-categories')
-  const items = !included
-    ? []
-    : page === 1
-      ? [categories[0], categories[1], categories[2], categories[3]]
-      : [
-          categories[1],
-          categories[4],
-          categories[5],
-          { slug: 'Invalid-Category' },
-        ]
   return send({
-    data: items.map((item) => ({
-      ...item,
-      canonical_path: canonicalPaths[item.slug] || null,
-    })),
-    meta: { current_page: page, last_page: included ? 2 : 1 },
+    data: [],
+    meta: { current_page: page, last_page: 1 },
   })
 }

@@ -14,14 +14,13 @@ class PublishedPageQuery
     /** @return array<string, mixed> */
     public function get(string $slug): array
     {
-        return $this->project(Page::query()->where('published_slug', $slug)->where('is_published', true)
-            ->whereNotNull('published_snapshot')->firstOrFail());
+        return $this->project(Page::query()->published()->where('published_slug', $slug)->firstOrFail());
     }
 
     /** @return LengthAwarePaginator<int, array<string, mixed>> */
     public function listing(): LengthAwarePaginator
     {
-        $pages = Page::query()->where('is_published', true)->whereNotNull('published_snapshot')->orderBy('id')->paginate(25);
+        $pages = Page::query()->published()->orderBy('id')->paginate(25);
 
         return new LengthAwarePaginator($pages->getCollection()->map(fn (Page $page): array => $this->project($page)),
             $pages->total(), $pages->perPage(), $pages->currentPage(), ['path' => $pages->path()]);

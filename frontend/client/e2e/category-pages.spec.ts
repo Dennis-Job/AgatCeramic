@@ -114,7 +114,7 @@ test('empty categories are indexable while absent categories and upstream failur
   }
 })
 
-test('category sitemap paginates, deduplicates, and omits alternate sources and filter URLs', async ({
+test('category sitemap deduplicates and omits alternate sources and filter URLs', async ({
   request,
 }) => {
   await request.get(`${api}/__scenario?name=sitemap-categories`)
@@ -134,17 +134,6 @@ test('category sitemap paginates, deduplicates, and omits alternate sources and 
     '?category=',
   ])
     expect(xml).not.toContain(ignored)
-
-  for (const scenario of [
-    'sitemap-categories-page-error',
-    'sitemap-categories-malformed',
-  ]) {
-    await request.get(`${api}/__scenario?name=${scenario}`)
-    const failed = await request.get('/sitemap.xml')
-    expect(failed.status()).toBe(503)
-    expect(failed.headers()['cache-control']).toContain('no-store')
-    expect(await failed.text()).not.toContain('<urlset')
-  }
 })
 
 test('product breadcrumb links to an indexable category rather than a catalog filter', async ({

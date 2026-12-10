@@ -68,18 +68,18 @@ test('SSR starts stores while seller contacts are pending and fetches seller con
   ).toHaveLength(2)
 })
 
-test('parallel sitemap requests share one scan and later requests read current data', async ({
+test('parallel sitemap requests share one API call and later requests read current data', async ({
   request,
 }) => {
-  await apiRequests(request, { hold: 'pages' })
+  await apiRequests(request, { hold: 'seo/sitemap' })
   const responses = Promise.all([
     request.get('/sitemap.xml'),
     request.get('/sitemap.xml'),
   ])
   try {
-    await expect.poll(() => apiRequests(request)).toContain('pages')
+    await expect.poll(() => apiRequests(request)).toContain('seo/sitemap')
   } finally {
-    await apiRequests(request, { release: 'pages' })
+    await apiRequests(request, { release: 'seo/sitemap' })
   }
   const [first, second] = await responses
   expect(first.status()).toBe(200)
@@ -87,8 +87,44 @@ test('parallel sitemap requests share one scan and later requests read current d
   expect(second.headers()['cache-control']).toContain('no-store')
   expect(await second.text()).toBe(await first.text())
   const scan = await apiRequests(request)
-  expect(scan.filter((path) => path === 'pages')).toHaveLength(2)
+  expect(scan).toEqual(['seo/sitemap'])
 
   expect((await request.get('/sitemap.xml')).status()).toBe(200)
   expect(await apiRequests(request)).toEqual([...scan, ...scan])
+
+  const publishedUrl = '<loc>https://agatceramic.example/just-published</loc>'
+  await request.get(`${mockOrigin}/__scenario?name=sitemap-new-publication`)
+  expect(await (await request.get('/sitemap.xml')).text()).toContain(
+    publishedUrl,
+  )
+  await request.get(`${mockOrigin}/__scenario?name=default`)
+  expect(await (await request.get('/sitemap.xml')).text()).not.toContain(
+    publishedUrl,
+  )
+})
+
+test('parallel sitemap requests receive 503 together and a fresh request can recover', async ({
+  request,
+}) => {
+  await request.get(`${mockOrigin}/__scenario?name=sitemap-error`)
+  await apiRequests(request, { hold: 'seo/sitemap' })
+  const responses = Promise.all([
+    request.get('/sitemap.xml'),
+    request.get('/sitemap.xml'),
+  ])
+  try {
+    await expect.poll(() => apiRequests(request)).toContain('seo/sitemap')
+  } finally {
+    await apiRequests(request, { release: 'seo/sitemap' })
+  }
+  for (const response of await responses) {
+    expect(response.status()).toBe(503)
+    expect(await response.text()).not.toContain('<urlset')
+  }
+  expect(await apiRequests(request)).toEqual(['seo/sitemap'])
+
+  await request.get(`${mockOrigin}/__scenario?name=default`)
+  await apiRequests(request, { reset: '1' })
+  expect((await request.get('/sitemap.xml')).status()).toBe(200)
+  expect(await apiRequests(request)).toEqual(['seo/sitemap'])
 })

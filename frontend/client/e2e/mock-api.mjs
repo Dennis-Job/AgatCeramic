@@ -5,6 +5,7 @@ import { handleCatalog } from './fixtures/catalog-api.mjs'
 import { handleBrands } from './fixtures/brand-api.mjs'
 import { handleCollections } from './fixtures/collection-api.mjs'
 import { handleCategories } from './fixtures/category-api.mjs'
+import { handleSitemap } from './fixtures/sitemap-api.mjs'
 
 // Synthetic data, confined to the test server. No development database is used.
 const intro = {
@@ -371,11 +372,11 @@ createServer(async (request, response) => {
   const url = new URL(request.url, 'http://127.0.0.1:8015')
   if (url.pathname === '/__ssr-performance') {
     const hold = url.searchParams.get('hold')
-    if (hold !== null) {
+    if (hold !== null || url.searchParams.has('reset')) {
       for (const gate of heldSsrRequests.values()) gate.resolve()
       heldSsrRequests.clear()
       ssrRequests = []
-      for (const endpoint of hold.split(','))
+      for (const endpoint of hold?.split(',') ?? [])
         heldSsrRequests.set(endpoint, Promise.withResolvers())
     }
     const release = url.searchParams.get('release')
@@ -391,6 +392,7 @@ createServer(async (request, response) => {
     ssrRequests.push(endpoint)
     await heldSsrRequests.get(endpoint)?.promise
   }
+  if (handleSitemap(response, url, scenario)) return
   if (await handleCart(request, response, url)) return
   if (handleBrands(request, response, url, scenario)) return
   if (handleCollections(response, url, scenario)) return
@@ -732,58 +734,6 @@ createServer(async (request, response) => {
       })
     return send({ data: home })
   }
-  if (url.pathname === '/api/v1/pages') {
-    const page = Number(url.searchParams.get('page') || 1)
-    if (
-      scenario === 'sitemap-error' ||
-      (scenario === 'sitemap-page-error' && page === 2)
-    )
-      return fail(503)
-    if (scenario === 'sitemap-malformed')
-      return send({ data: [], meta: { current_page: 1 } })
-    return send({
-      data:
-        scenario === 'sitemap-empty'
-          ? []
-          : page === 1
-            ? [
-                {
-                  slug: 'home',
-                  is_indexable: true,
-                  published_at: '2026-10-19T10:00:00Z',
-                },
-                {
-                  slug: 'delivery',
-                  is_indexable: true,
-                  published_at: '2026-10-18T10:00:00Z',
-                },
-                { slug: 'hidden-page', is_indexable: false },
-              ]
-            : [
-                { slug: 'legacy-page' },
-                { slug: 'published-address', is_indexable: true },
-                ...(['indexable', 'noindex'].includes(scenario)
-                  ? [
-                      {
-                        slug: 'catalog',
-                        is_indexable: scenario === 'indexable',
-                      },
-                    ]
-                  : []),
-                { slug: 'preview', is_indexable: true },
-                { slug: '//evil.example', is_indexable: true },
-                ...(scenario === 'sitemap-cms-route-collisions'
-                  ? ['cart', 'checkout', 'personal-data', 'privacy-policy'].map(
-                      (slug) => ({ slug, is_indexable: true }),
-                    )
-                  : []),
-              ],
-      meta: {
-        current_page: page,
-        last_page: scenario === 'sitemap-empty' ? 1 : 2,
-      },
-    })
-  }
   if (url.pathname.startsWith('/api/v1/pages/')) {
     if (scenario === 'missing') return fail(404)
     if (scenario === 'error') return fail(503)
@@ -973,34 +923,7 @@ createServer(async (request, response) => {
   if (url.pathname === '/api/v1/catalog') {
     if (scenario === 'catalog-error') return fail(503)
     const page = Number(url.searchParams.get('page') || 1)
-    if (
-      scenario === 'sitemap-catalog-error' ||
-      (scenario === 'sitemap-catalog-page-error' && page === 2)
-    )
-      return fail(503)
-    if (scenario === 'sitemap-catalog-malformed')
-      return send({ data: [], meta: { current_page: 1 } })
-    if (scenario === 'sitemap-catalog-loop')
-      return send({ data: [], meta: { current_page: page, last_page: 10001 } })
-    if (scenario === 'sitemap-catalog-moving-pages')
-      return send({
-        data: [],
-        meta: { current_page: page, last_page: page + 1 },
-      })
-    if (scenario === 'sitemap-catalog-summary-malformed')
-      return send({
-        data: [{ slug: 42 }],
-        meta: { current_page: 1, last_page: 1 },
-      })
-    if (scenario === 'sitemap-products')
-      return send({
-        data: (page === 1
-          ? ['tile-one', 'tile-one', '../unsafe', '//evil.example', 'UPPER']
-          : ['tile-two']
-        ).map((slug) => ({ slug })),
-        meta: { current_page: page, last_page: 2 },
-      })
-    const catalogEmpty = scenario === 'empty' || scenario === 'sitemap-empty'
+    const catalogEmpty = scenario === 'empty'
     return send({
       data: catalogEmpty
         ? []

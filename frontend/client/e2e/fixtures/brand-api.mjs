@@ -84,26 +84,7 @@ export function handleBrands(request, response, url, scenario) {
     return brand ? send({ data: brand }) : send({}, 404)
   }
   const page = Number(url.searchParams.get('page') || 1)
-  if (
-    scenario === 'sitemap-brands-error' ||
-    (scenario === 'sitemap-brands-page-error' && page === 2)
-  )
-    return send({}, 503)
-  if (scenario === 'sitemap-brands-malformed')
-    return send({ data: {}, meta: {} })
-  if (scenario === 'sitemap-brands-loop')
-    return send({ data: [], meta: { current_page: page, last_page: 10001 } })
-  if (scenario === 'sitemap-brands-moving-pages')
-    return send({
-      data: [],
-      meta: { current_page: page, last_page: page === 1 ? 2 : 3 },
-    })
-  if (scenario === 'sitemap-brands-summary-malformed')
-    return send({
-      data: [{ slug: null }],
-      meta: { current_page: 1, last_page: 1 },
-    })
-  const empty = scenario === 'sitemap-empty' || scenario === 'empty'
+  const empty = scenario === 'empty'
   const items = page === 1 ? brands.slice(0, 2) : brands.slice(2)
   return send({
     data: empty

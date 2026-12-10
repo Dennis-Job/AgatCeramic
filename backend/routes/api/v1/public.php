@@ -17,6 +17,7 @@ use App\Http\Controllers\Api\V1\PartnerRequestController;
 use App\Http\Controllers\Api\V1\ProductController;
 use App\Http\Controllers\Api\V1\SeoRedirectController;
 use App\Http\Controllers\Api\V1\SiteAppearanceController;
+use App\Http\Controllers\Api\V1\SitemapController;
 use App\Http\Controllers\Api\V1\SiteSettingController;
 use App\Http\Controllers\Api\V1\SliderController;
 use App\Http\Controllers\Api\V1\StoreController;
@@ -55,6 +56,7 @@ Route::get('brands/{brand}/collections/{slug}', [CollectionController::class, 's
     ->where(['brand' => '[a-z0-9]+(?:-[a-z0-9]+)*', 'slug' => '[a-z0-9]+(?:-[a-z0-9]+)*'])->name('collections.show');
 Route::get('products/{slug}', [ProductController::class, 'show'])->name('products.show');
 Route::get('seo/redirect', [SeoRedirectController::class, 'show'])->name('seo.redirect.show');
+Route::get('seo/sitemap', [SitemapController::class, 'show'])->name('seo.sitemap.show');
 Route::get('pages', [PageController::class, 'index'])->name('pages.index');
 Route::get('banners', [BannerController::class, 'index'])->name('banners.index');
 Route::get('sliders/{slug}', [SliderController::class, 'show'])->name('sliders.show');

@@ -2,7 +2,7 @@
     "openapi": "3.1.1",
     "info": {
         "title": "AgatCeramic API",
-        "version": "v32.1",
+        "version": "v32.2",
         "description": "Р С™Р С•Р Р…РЎвЂљРЎР‚Р В°Р С”РЎвЂљ Р С—РЎС“Р В±Р В»Р С‘РЎвЂЎР Р…Р С•Р С–Р С• Р С‘ Р В°Р Т‘Р СР С‘Р Р…Р С‘РЎРѓРЎвЂљРЎР‚Р В°РЎвЂљР С‘Р Р†Р Р…Р С•Р С–Р С• API AgatCeramic. Р вЂ™ РЎРѓР С—Р ВµРЎвЂ Р С‘РЎвЂћР С‘Р С”Р В°РЎвЂ Р С‘РЎР‹ Р Р†Р С”Р В»РЎР‹РЎвЂЎР В°РЎР‹РЎвЂљРЎРѓРЎРЏ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎР‚Р ВµР В°Р В»Р С‘Р В·Р С•Р Р†Р В°Р Р…Р Р…РЎвЂ№Р Вµ Р СР В°РЎР‚РЎв‚¬РЎР‚РЎС“РЎвЂљРЎвЂ№. All Admin API responses under /admin include the private and no-store Cache-Control directives, including errors."
     },
     "servers": [
@@ -6173,6 +6173,38 @@
                         "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SeoRedirectDestinationResponse"}}}
                     },
                     "404": {"$ref": "#/components/responses/NotFound"}
+                }
+            }
+        },
+        "/seo/sitemap": {
+            "get": {
+                "operationId": "getPublicSitemapEntries",
+                "summary": "Read the current storefront sitemap entries",
+                "description": "Returns the compact URL projection of all published CMS pages and public products, categories, brands and collection profiles. The storefront applies indexing and canonical rules when rendering XML.",
+                "responses": {
+                    "200": {
+                        "description": "Complete, unpaginated sitemap projection",
+                        "headers": {
+                            "Cache-Control": {"description": "Includes the no-store directive.", "schema": {"type": "string", "pattern": "\\bno-store\\b"}}
+                        },
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": ["data"],
+                                    "additionalProperties": false,
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {"$ref": "#/components/schemas/SitemapEntry"}
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "429": {"$ref": "#/components/responses/TooManyRequests"},
+                    "500": {"$ref": "#/components/responses/InternalServerError"}
                 }
             }
         },
@@ -15713,6 +15745,42 @@
                     }
                 },
                 "required": ["title", "description", "og_title", "og_description", "og_image_media_id"]
+            },
+            "SitemapEntry": {
+                "oneOf": [
+                    {
+                        "type": "object",
+                        "required": ["kind", "slug", "published_at", "is_indexable"],
+                        "additionalProperties": false,
+                        "properties": {
+                            "kind": {"type": "string", "const": "pages"},
+                            "slug": {"type": "string"},
+                            "published_at": {"type": ["string", "null"], "format": "date-time"},
+                            "is_indexable": {"type": "boolean"}
+                        }
+                    },
+                    {
+                        "type": "object",
+                        "required": ["kind", "slug", "brand_slug"],
+                        "additionalProperties": false,
+                        "properties": {
+                            "kind": {"type": "string", "const": "collections"},
+                            "slug": {"type": "string"},
+                            "brand_slug": {"type": "string"}
+                        }
+                    },
+                    {
+                        "type": "object",
+                        "required": ["kind", "slug", "canonical_path", "robots"],
+                        "additionalProperties": false,
+                        "properties": {
+                            "kind": {"type": "string", "enum": ["catalog", "categories", "brands"]},
+                            "slug": {"type": "string"},
+                            "canonical_path": {"type": ["string", "null"]},
+                            "robots": {"type": ["string", "null"], "enum": ["index,follow", "index,nofollow", "noindex,follow", "noindex,nofollow", null]}
+                        }
+                    }
+                ]
             },
             "SeoRedirectPath": {
                 "type": "string",

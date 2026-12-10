@@ -73,16 +73,13 @@ export function handleCollections(response, url, scenario) {
     return collection ? send({ data: collection }) : send({}, 404)
   }
   const page = Number(url.searchParams.get('page') || 1)
-  if (scenario === 'sitemap-collections-error' && page === 2)
-    return send({}, 503)
-  const included = scenario.startsWith('sitemap-collections')
   return send({
-    data: included ? collections.slice(page - 1, page) : [],
+    data: [],
     links: { first: null, last: null, prev: null, next: null },
     meta: {
       current_page: page,
-      last_page: included ? collections.length : 1,
-      total: included ? collections.length : 0,
+      last_page: 1,
+      total: 0,
     },
   })
 }

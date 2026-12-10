@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 
@@ -18,6 +19,12 @@ use Illuminate\Support\Carbon;
 #[Fillable(['title', 'slug', 'body', 'is_published', 'is_indexable', 'blocks', 'seo', 'intro', 'published_snapshot', 'published_at', 'published_slug', 'site_layout'])]
 class Page extends Model
 {
+    /** @param Builder<Page> $query */
+    public function scopePublished(Builder $query): void
+    {
+        $query->where('is_published', true)->whereNotNull('published_snapshot');
+    }
+
     /** @return array<string, string> */
     #[\Override]
     protected function casts(): array

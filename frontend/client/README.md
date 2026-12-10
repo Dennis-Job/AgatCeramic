@@ -61,19 +61,19 @@ Catalog product, category and brand pages use their managed `seo.robots` overrid
 in SSR, with `index,follow` as the automatic mode. Errors, filters and pagination
 retain `noindex,follow`.
 
-`/sitemap.xml` reads every page of the public `pages`, `catalog`, `categories`, `brands`
-and `collections` API lists. It includes indexable published content, with `home` mapped to `/`,
+`/sitemap.xml` reads the current URL projection from Laravel in one `GET /seo/sitemap`
+request. It includes indexable published content, with `home` mapped to `/`,
 and dedicated product, category, brand and collection URLs. CMS entries use published slugs
 and optional `published_at` dates. Service and legal routes are excluded from the CMS source.
 When a product, category or brand has a different canonical path, the sitemap omits the original
 address. The target appears if it independently qualifies. Catalog entries with
 `noindex` are omitted. The standalone `/catalog` is listed even when its CMS
-settings are unpublished. Published `is_indexable: false` excludes it. Any upstream
-or pagination failure returns 503 without a partial sitemap. The response
+settings are unpublished. Published `is_indexable: false` excludes it. Unavailable
+or malformed upstream data returns 503 without a partial sitemap. The response
 uses `Cache-Control: no-store`. `/robots.txt` advertises this sitemap and blocks
 `/preview` and its descendants. Crawlers can read the robots meta tag on public pages.
-Within one Nitro process, overlapping sitemap requests share the same in-progress API scan.
-The next request after that scan starts a fresh one.
+Within one Nitro process, overlapping sitemap requests share the same in-progress API request.
+The next request reads current data. Deploy the new Laravel endpoint before deploying this client.
 
 ## Runtime configuration
 

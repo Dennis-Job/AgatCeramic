@@ -248,9 +248,7 @@ test('the collection banner and products fit common viewport widths', async ({
   expect(issues).toEqual([])
 })
 
-test('sitemap includes all collection profiles and fails closed on collection pagination errors', async ({
-  request,
-}) => {
+test('sitemap includes all collection profiles', async ({ request }) => {
   await request.get(api + '/__scenario?name=sitemap-collections')
   const response = await request.get('/sitemap.xml')
   expect(response.status()).toBe(200)
@@ -261,9 +259,4 @@ test('sitemap includes all collection profiles and fails closed on collection pa
     '/collection/test-brand/test-collection',
   ])
     expect(xml).toContain(`<loc>https://agatceramic.example${path}</loc>`)
-  await request.get(api + '/__scenario?name=sitemap-collections-error')
-  const error = await request.get('/sitemap.xml')
-  expect(error.status()).toBe(503)
-  expect(error.headers()['cache-control']).toContain('no-store')
-  expect(await error.text()).not.toContain('<urlset')
 })

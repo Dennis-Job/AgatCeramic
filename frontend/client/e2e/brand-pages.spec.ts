@@ -93,9 +93,7 @@ test('brand menu opens a clean brand page with its own intro and scoped categori
   await expect(page.locator('.product-card')).toHaveCount(3)
 })
 
-test('sitemap includes active brand pages and refuses partial output on brand upstream errors', async ({
-  request,
-}) => {
+test('sitemap includes active brand pages', async ({ request }) => {
   const response = await request.get('/sitemap.xml')
   expect(response.status()).toBe(200)
   const xml = await response.text()
@@ -104,20 +102,6 @@ test('sitemap includes active brand pages and refuses partial output on brand up
       '<loc>https://agatceramic.example/brand/' + slug + '</loc>',
     )
   expect(xml).not.toContain('/brand/disabled')
-  for (const scenario of [
-    'sitemap-brands-error',
-    'sitemap-brands-page-error',
-    'sitemap-brands-malformed',
-    'sitemap-brands-loop',
-    'sitemap-brands-moving-pages',
-    'sitemap-brands-summary-malformed',
-  ]) {
-    await request.get('http://127.0.0.1:8015/__scenario?name=' + scenario)
-    const failed = await request.get('/sitemap.xml')
-    expect(failed.status()).toBe(503)
-    expect(failed.headers()['cache-control']).toContain('no-store')
-    expect(await failed.text()).not.toContain('<urlset')
-  }
 })
 
 test('brand profiles are SSR content with clean canonical and filters remain noindex', async ({
