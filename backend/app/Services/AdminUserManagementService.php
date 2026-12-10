@@ -21,7 +21,7 @@ class AdminUserManagementService
         return DB::transaction(function () use ($actor, $attributes): User {
             $roleIds = $this->roleIds($attributes['role_ids'] ?? []);
             $users = $this->lockUsers($actor);
-            $this->authorizeMutation($users->find($actor->id), null, $roleIds);
+            $this->lockRolesAndAuthorizeMutation($users->find($actor->id), null, $roleIds);
             unset($attributes['role_ids']);
             $user = User::query()->create($attributes);
             $user->roles()->sync($roleIds);
@@ -41,9 +41,10 @@ class AdminUserManagementService
             $users = $this->lockUsers($actor, $user);
             $user = $users->findOrFail($user->id);
             $roleIds = array_key_exists('role_ids', $attributes) ? $this->roleIds($attributes['role_ids']) : null;
-            $this->authorizeMutation($users->find($actor->id), $user, $roleIds);
+            $lockedSubjectRoles = $this->lockRolesAndAuthorizeMutation($users->find($actor->id), $user, $roleIds);
             $this->ensureNotBlockingSelf($actor, $user, $attributes);
-            $this->ensureActiveSuperAdminRemains($user, $attributes);
+            $willBeActive = ($attributes['status'] ?? $user->getRawOriginal('status')) === AdminUserStatus::Active->value;
+            $this->ensureActiveSuperAdminRemains($user, $lockedSubjectRoles, $willBeActive, $roleIds);
             $before = $this->auditLogService->capture($user);
             $passwordChanged = array_key_exists('password', $attributes);
             unset($attributes['role_ids']);
@@ -74,11 +75,11 @@ class AdminUserManagementService
         DB::transaction(function () use ($actor, $user): void {
             $users = $this->lockUsers($actor, $user);
             $user = $users->findOrFail($user->id);
-            $this->authorizeMutation($users->find($actor->id), $user, null);
+            $lockedSubjectRoles = $this->lockRolesAndAuthorizeMutation($users->find($actor->id), $user, null);
             if ($actor->is($user)) {
                 throw ValidationException::withMessages(['user' => ['Нельзя удалить собственную учётную запись.']]);
             }
-            $this->ensureActiveSuperAdminRemains($user, ['status' => AdminUserStatus::Blocked->value, 'role_ids' => []]);
+            $this->ensureActiveSuperAdminRemains($user, $lockedSubjectRoles, false, null);
             $this->auditLogService->record($actor, 'admin-user.deleted', $user, [
                 'status' => $user->getRawOriginal('status'),
                 'role_ids' => $user->roles()->pluck('roles.id')->all(),
@@ -94,8 +95,11 @@ class AdminUserManagementService
             ->lockForUpdate()->with('roles:id')->get();
     }
 
-    /** @param list<int>|null $roleIds */
-    private function authorizeMutation(?User $actor, ?User $subject, ?array $roleIds): void
+    /**
+     * @param  list<int>|null  $roleIds
+     * @return Collection<int, Role>
+     */
+    private function lockRolesAndAuthorizeMutation(?User $actor, ?User $subject, ?array $roleIds): Collection
     {
         if ($actor === null || $actor->getRawOriginal('status') !== AdminUserStatus::Active->value) {
             throw new AuthorizationException;
@@ -106,10 +110,11 @@ class AdminUserManagementService
         // Role writes lock the same rows before changing permissions or deleting a role.
         $roles = Role::query()->whereKey([...$actorRoleIds, ...$subjectRoleIds, ...($roleIds ?? [])])
             ->orderBy('id')->lockForUpdate()->with('permissions:id,code')->get();
+        $lockedSubjectRoles = $roles->only($subjectRoleIds);
         $delegation = new EmployeeDelegation($roles->only($actorRoleIds));
 
         if (! $delegation->canManage()
-            || ($subject !== null && ! $delegation->canUpdate($roles->only($subjectRoleIds), $actor->is($subject)))) {
+            || ($subject !== null && ! $delegation->canUpdate($lockedSubjectRoles, $actor->is($subject)))) {
             throw new AuthorizationException;
         }
 
@@ -122,6 +127,8 @@ class AdminUserManagementService
                 throw new AuthorizationException;
             }
         }
+
+        return $lockedSubjectRoles;
     }
 
     /** @param array<string, mixed> $attributes */
@@ -132,27 +139,25 @@ class AdminUserManagementService
         }
     }
 
-    /** @param array<string, mixed> $attributes */
-    private function ensureActiveSuperAdminRemains(User $user, array $attributes): void
+    /**
+     * @param  Collection<int, Role>  $lockedSubjectRoles
+     * @param  list<int>|null  $roleIds
+     */
+    private function ensureActiveSuperAdminRemains(User $user, Collection $lockedSubjectRoles, bool $willBeActive, ?array $roleIds): void
     {
-        $superAdminRole = Role::query()->where('slug', 'super-admin')->first();
-        if ($superAdminRole === null || $user->getRawOriginal('status') !== AdminUserStatus::Active->value || ! $user->roles()->whereKey($superAdminRole->id)->exists()) {
+        // Every reduction locks this role before checking the other active members at READ COMMITTED.
+        $superAdminRole = $lockedSubjectRoles->firstWhere('slug', 'super-admin');
+        if ($superAdminRole === null || $user->getRawOriginal('status') !== AdminUserStatus::Active->value
+            || ($willBeActive && ($roleIds === null || in_array($superAdminRole->id, $roleIds, true)))) {
             return;
         }
 
-        $willRemainActiveSuperAdmin = ($attributes['status'] ?? $user->getRawOriginal('status')) === AdminUserStatus::Active->value
-            && (! array_key_exists('role_ids', $attributes) || in_array($superAdminRole->id, $this->roleIds($attributes['role_ids']), true));
+        $anotherActiveSuperAdmin = $superAdminRole->users()
+            ->where('users.status', AdminUserStatus::Active->value)
+            ->where('users.id', '<>', $user->id)
+            ->exists();
 
-        if ($willRemainActiveSuperAdmin) {
-            return;
-        }
-
-        $activeSuperAdmins = User::query()
-            ->where('status', AdminUserStatus::Active->value)
-            ->whereHas('roles', static fn ($query) => $query->where('roles.id', $superAdminRole->id))
-            ->count();
-
-        if ($activeSuperAdmins <= 1) {
+        if (! $anotherActiveSuperAdmin) {
             throw ValidationException::withMessages(['role_ids' => ['В системе должен остаться хотя бы один активный Супер Администратор.']]);
         }
     }

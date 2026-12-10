@@ -174,7 +174,7 @@ jobs:
           DB_SSLMODE: prefer
         run: vendor/bin/phpunit --configuration=phpunit.postgres.xml tests/Integration/PostgresAuditLogImmutabilityTest.php
 
-      - name: Test PostgreSQL Catalog concurrency invariants
+      - name: Test PostgreSQL catalog and employee concurrency invariants
         env:
           CI: "true"
           DB_CONNECTION: pgsql
@@ -184,7 +184,9 @@ jobs:
           DB_USERNAME: agatceramic
           DB_PASSWORD: ci-only-password
           DB_SSLMODE: prefer
-        run: vendor/bin/phpunit --configuration=phpunit.postgres.xml tests/Integration/PostgresCatalogConcurrencyTest.php
+        run: |
+          vendor/bin/phpunit --configuration=phpunit.postgres.xml tests/Integration/PostgresCatalogConcurrencyTest.php
+          vendor/bin/phpunit --configuration=phpunit.postgres.xml tests/Integration/PostgresAdminUserConcurrencyTest.php
 
       - name: Test PostgreSQL retention controls
         env:

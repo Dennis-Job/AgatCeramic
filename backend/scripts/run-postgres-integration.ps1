@@ -38,6 +38,7 @@ php scripts/assert-safe-postgres-test-environment.php agatceramic_test
 php artisan migrate:fresh --force
 vendor\bin\phpunit --configuration=phpunit.postgres.xml tests\Integration\PostgresAuditLogImmutabilityTest.php
 vendor\bin\phpunit --configuration=phpunit.postgres.xml tests\Integration\PostgresCatalogConcurrencyTest.php
+vendor\bin\phpunit --configuration=phpunit.postgres.xml tests\Integration\PostgresAdminUserConcurrencyTest.php
 vendor\bin\phpunit --configuration=phpunit.postgres.xml tests\Integration\PostgresRetentionControlsTest.php
 vendor\bin\phpunit --configuration=phpunit.postgres.xml tests\Integration\PostgresGuestCartLifecycleTest.php
 

@@ -91,11 +91,42 @@ class AdminUserManagementTest extends TestCase
 
         $this->actingAs($actor)
             ->patchJson("/api/v1/admin/users/{$actor->id}", ['status' => AdminUserStatus::Blocked->value])
-            ->assertUnprocessable();
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['status'], 'error.details');
         $this->actingAs($actor)
             ->deleteJson("/api/v1/admin/users/{$actor->id}")
             ->assertUnprocessable()
             ->assertJsonPath('error.details.user.0', 'Нельзя удалить собственную учётную запись.');
+    }
+
+    public function test_last_active_super_admin_cannot_remove_their_role(): void
+    {
+        $actor = $this->superAdmin();
+        $superAdmin = Role::query()->where('slug', 'super-admin')->sole();
+        $analyst = Role::query()->where('slug', 'analyst')->sole();
+        $blocked = User::factory()->blocked()->create();
+        $blocked->roles()->attach($superAdmin);
+
+        $this->actingAs($actor)->patchJson("/api/v1/admin/users/{$actor->id}", ['role_ids' => [$analyst->id]])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['role_ids'], 'error.details');
+
+        $this->assertSame([$superAdmin->id], $actor->roles()->pluck('roles.id')->all());
+    }
+
+    public function test_super_admin_can_block_and_delete_another_super_admin(): void
+    {
+        $actor = $this->superAdmin();
+        $employee = User::factory()->create();
+        $employee->roles()->attach(Role::query()->where('slug', 'super-admin')->sole());
+        $path = "/api/v1/admin/users/{$employee->id}";
+
+        $this->actingAs($actor)->patchJson($path, ['status' => AdminUserStatus::Blocked->value])
+            ->assertOk()->assertJsonPath('data.status', AdminUserStatus::Blocked->value);
+        $this->patchJson($path, ['status' => AdminUserStatus::Active->value])->assertOk();
+        $this->deleteJson($path)->assertNoContent();
+
+        $this->assertDatabaseMissing('users', ['id' => $employee->id]);
     }
 
     public function test_changing_an_employee_password_revokes_their_sessions(): void

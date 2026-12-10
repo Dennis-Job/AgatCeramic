@@ -2246,7 +2246,7 @@
             "patch": {
                 "operationId": "updateAdminUser",
                 "summary": "Update an administrative user",
-                "description": "Requires admin-users.manage, permission to manage the target's current roles, and permission to assign all submitted roles. A delegated actor cannot manage their own record.",
+                "description": "Requires admin-users.manage, permission to manage the target's current roles, and permission to assign all submitted roles. A delegated actor cannot manage their own record. Blocking one's own account returns a 422 validation error for status. Removing the super-admin role from the last active super-admin returns a 422 validation error for role_ids.",
                 "security": [
                     {
                         "sanctumSession": []
@@ -2287,7 +2287,7 @@
             "put": {
                 "operationId": "replaceAdminUser",
                 "summary": "Replace an administrative user",
-                "description": "Applies the same delegation rules as PATCH.",
+                "description": "Applies the same delegation and last active super-admin rules as PATCH.",
                 "security": [{"sanctumSession": []}],
                 "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/UpdateAdminUserRequest"}}}},
                 "responses": {
@@ -2300,7 +2300,7 @@
             "delete": {
                 "operationId": "deleteAdminUser",
                 "summary": "Delete an administrative user",
-                "description": "Requires admin-users.manage and permission to manage the target's current roles.",
+                "description": "Requires admin-users.manage and permission to manage the target's current roles. Deleting one's own account returns a 422 validation error for user. At least one active super-admin must remain.",
                 "security": [
                     {
                         "sanctumSession": []
