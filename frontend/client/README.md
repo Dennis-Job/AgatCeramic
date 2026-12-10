@@ -53,7 +53,9 @@ Managed pages also render at `/<slug>` using the same content view. `/home` perm
 redirects to `/`; `/preview` remains reserved. Published `is_indexable: false` produces
 `noindex,follow`; an absent legacy flag defaults to `index,follow`. Errors, preview and
 catalog pagination retain their stricter robots rules. Missing public pages return 404;
-upstream failures return 503 with noindex.
+upstream failures return 503 with noindex. Catalog listing SSR returns 422 when the
+storefront rejects a malformed filter URL or the catalog API rejects a filter with 422.
+Both catalog error states use `noindex,follow` and omit the canonical link.
 The home, CMS content, and legal pages publish canonical and Open Graph URLs only
 when their public content loads successfully.
 

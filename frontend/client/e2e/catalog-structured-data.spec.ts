@@ -195,7 +195,7 @@ test('catalog JSON-LD follows SSR indexing, canonical and response status', asyn
 }) => {
   for (const [mode, path, status] of [
     ['standalone-base', '/catalog?page=2', 200],
-    ['standalone-base', '/catalog?page=1&page=2', 503],
+    ['standalone-base', '/catalog?page=1&page=2', 422],
     ['standalone-base', '/brand/atlas?category=tile', 200],
     ['standalone-base', '/collection/atlas/stone?sort=price_asc', 200],
     ['standalone-base', '/preview/catalog', 200],

@@ -89,6 +89,44 @@ test('standalone SSR catalog survives missing and failed CMS, and absent catalog
   }
 })
 
+const ssrListingErrors = [
+  {
+    cause: 'a repeated filter rejected by the storefront',
+    path: '/catalog?brand=atlas&brand=empty',
+    scenario: 'standalone-error',
+    status: 422,
+    message: 'Проверьте фильтры',
+  },
+  {
+    cause: 'an attribute rejected by the catalog API',
+    path: `/catalog?category=tile&attributes=${encodeURIComponent(JSON.stringify({ 999: { values: ['gray'] } }))}`,
+    scenario: 'standalone-default',
+    status: 422,
+    message: 'Проверьте фильтры',
+  },
+  {
+    cause: 'an unavailable catalog API',
+    path: '/catalog',
+    scenario: 'standalone-error',
+    status: 503,
+    message: 'Не удалось загрузить каталог',
+  },
+] as const
+
+for (const { cause, path, scenario, status, message } of ssrListingErrors) {
+  test(`SSR returns ${status} for ${cause}`, async ({ request }) => {
+    await request.get(`http://127.0.0.1:8015/__scenario?name=${scenario}`)
+    const response = await request.get(path)
+    const html = await response.text()
+    const [head, body] = html.split('</head>')
+
+    expect(response.status()).toBe(status)
+    expect(body).toContain(message)
+    expect(head).toContain('<meta name="robots" content="noindex,follow">')
+    expect(head).not.toContain('rel="canonical"')
+  })
+}
+
 test('automatic filters commit to URL, scoped characteristics reset and history restores', async ({
   page,
 }) => {

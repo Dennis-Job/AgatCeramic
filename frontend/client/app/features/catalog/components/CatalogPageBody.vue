@@ -83,12 +83,10 @@ const catalog = computed(() => responseCatalog.value || previousCatalog.value)
 const listingPending = computed(
   () => status.value === 'idle' || status.value === 'pending',
 )
+const invalidFilters = computed(() => error.value?.statusCode === 422)
 const showPageError = computed(
   () =>
-    !props.preview &&
-    !catalog.value &&
-    error.value &&
-    error.value.statusCode !== 422,
+    !props.preview && !catalog.value && error.value && !invalidFilters.value,
 )
 const more = useCatalogLoadMore(catalog, query, listingPending)
 const {
@@ -141,7 +139,8 @@ function loadNext(event: MouseEvent) {
   void more.loadMore()
 }
 const event = useRequestEvent()
-if (event && error.value && !props.preview) setResponseStatus(event, 503)
+if (event && error.value && !props.preview)
+  setResponseStatus(event, invalidFilters.value ? 422 : 503)
 const usesScopedCategories = computed(
   () => !!(props.brand || props.collection || props.preview),
 )
@@ -371,7 +370,7 @@ if (!props.preview) {
             v-if="error"
             title="Не удалось загрузить каталог"
             :message="
-              error.statusCode === 422
+              invalidFilters
                 ? 'Проверьте фильтры: ссылка содержит недоступные или неверные значения. Сбросьте фильтры и попробуйте снова.'
                 : 'Попробуйте ещё раз позже.'
             "
