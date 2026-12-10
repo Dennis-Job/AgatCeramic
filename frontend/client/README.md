@@ -134,8 +134,13 @@ and the script replacement during client-side navigation.
   `ItemList` contains the product links in their initial SSR order. Empty listings omit
   `ItemList`. Brand pages describe the brand in `CollectionPage.about`.
 
-`e2e/catalog-structured-data.spec.ts` parses the SSR JSON-LD and checks client-side
-sorting and pagination controls against the same rules.
+`useCatalogSeo` registers the reactive SEO metadata, canonical and JSON-LD for these
+four catalog routes. It takes the page context, catalog query and current listing
+response with its request state. The product list in JSON-LD comes from that response,
+so loading more cards leaves the JSON-LD stable. Draft previews skip this registration.
+
+`e2e/catalog-structured-data.spec.ts` compares the SSR JSON-LD with the rendered product
+links and checks the metadata through client-side sorting and pagination controls.
 
 ## Product pages and cart
 

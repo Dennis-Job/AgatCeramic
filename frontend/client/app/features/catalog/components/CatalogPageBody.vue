@@ -16,24 +16,13 @@ import CatalogBrandNavigation from './CatalogBrandNavigation.vue'
 import CatalogFilterForm from './CatalogFilterForm.vue'
 import { useCatalog } from '../composables/useCatalog'
 import { useCatalogLoadMore } from '../composables/useCatalogLoadMore'
+import { useCatalogSeo } from '../composables/useCatalogSeo'
 import { useStickyCatalogNavigation } from '../composables/useStickyCatalogNavigation'
 import type { PublicCategory } from '../types/catalog'
 import type { ContentPage } from '~/types/contentPage'
 import type { SiteAppearance } from '~/types/siteAppearance'
-import {
-  categoryPath,
-  collectionPath,
-  siteOrigin,
-} from '#shared/utils/pageUrls'
 import { useCatalogAppliedFilters } from '../composables/useCatalogAppliedFilters'
 import type { PublicBrand } from '~/features/brands/types/brand'
-import { brandPath } from '~/features/brands/services/brands'
-import { productPath } from '~/features/product/services/products'
-import {
-  canPublishStructuredData,
-  jsonLdScript,
-  schemaContext,
-} from '~/utils/structuredData'
 
 const props = defineProps<{
   content?: ContentPage | null
@@ -250,167 +239,13 @@ async function clearFilters() {
   await resetFilters()
 }
 if (!props.preview) {
-  const origin = siteOrigin(
-    useRuntimeConfig().public.siteUrl || useRequestURL().origin,
-  )
-  const pageUrl = computed(() =>
-    new URL(
-      props.collection
-        ? collectionPath(props.collection.brand_slug, props.collection.slug)
-        : props.brand
-          ? brandPath(props.brand.slug)
-          : props.category
-            ? categoryPath(props.category.slug)
-            : '/catalog',
-      origin,
-    ).toString(),
-  )
-  const seo = computed(() => props.content?.seo)
-  const activeCategory = computed(() => {
-    const category = responseCatalog.value?.meta.active_category
-    return status.value === 'success' && category?.slug === query.value.category
-      ? category
-      : undefined
+  useCatalogSeo(props, {
+    response: responseCatalog,
+    status,
+    query,
+    hasError: () => Boolean(error.value),
+    hasCategoryQuery: () => route.query.category !== undefined,
   })
-  const managedSeo = computed(() => {
-    if (props.collection) return undefined
-    if (props.brand) return props.brand.seo
-    if (props.category) return props.category.seo
-    return activeCategory.value?.seo
-  })
-  const canonical = computed(() => {
-    if (error.value || !responseCatalog.value) return undefined
-    const path = managedSeo.value?.canonicalPath
-    if (path) return new URL(path, origin).toString()
-    if (
-      !props.brand &&
-      !props.collection &&
-      !props.category &&
-      activeCategory.value
-    )
-      return new URL(categoryPath(activeCategory.value.slug), origin).toString()
-    return pageUrl.value
-  })
-  const pageTitle = computed(() =>
-    props.collection
-      ? `${props.collection.headline?.trim() || props.collection.name} — ${props.collection.brand_name} — AgatCeramic`
-      : props.brand
-        ? `${props.brand.name} — AgatCeramic`
-        : props.category
-          ? `${props.category.name} — AgatCeramic`
-          : seo.value?.title || 'Каталог — AgatCeramic',
-  )
-  const description = computed(() =>
-    props.collection
-      ? props.collection.description?.trim().slice(0, 300) ||
-        `Товары коллекции «${props.collection.name}» в каталоге AgatCeramic.`
-      : props.brand
-        ? props.brand.description?.slice(0, 300) ||
-          `Товары ${props.brand.name} в каталоге AgatCeramic.`
-        : props.category
-          ? Array.from(props.category.description || '')
-              .slice(0, 300)
-              .join('')
-              .trim() ||
-            `Товары категории «${props.category.name}» в каталоге AgatCeramic.`
-          : seo.value?.description ||
-            'Каталог плитки, керамогранита, мозаики и материалов для ремонта.',
-  )
-  const robots = computed(() =>
-    error.value ||
-    props.content?.isIndexable === false ||
-    (props.category && route.query.category !== undefined) ||
-    Object.entries(query.value).some(([key, value]) =>
-      (key === 'brand' && (props.brand || props.collection)) ||
-      (key === 'category' && props.category) ||
-      key === 'collection_slug'
-        ? false
-        : key === 'page'
-          ? value !== '1'
-          : key === 'sort'
-            ? value !== 'name_asc'
-            : !!value,
-    )
-      ? 'noindex,follow'
-      : (managedSeo.value?.robots ?? 'index,follow'),
-  )
-  useSeoMeta({
-    title: () => managedSeo.value?.title || pageTitle.value,
-    description: () => managedSeo.value?.description || description.value,
-    ogTitle: () =>
-      managedSeo.value?.ogTitle ||
-      managedSeo.value?.title ||
-      (props.brand || props.collection || props.category
-        ? pageTitle.value
-        : seo.value?.ogTitle || pageTitle.value),
-    ogDescription: () =>
-      managedSeo.value?.ogDescription ||
-      managedSeo.value?.description ||
-      (props.brand || props.collection || props.category
-        ? description.value
-        : seo.value?.ogDescription || description.value),
-    ogImage: () => {
-      const image =
-        managedSeo.value?.ogImage ||
-        props.collection?.image_url ||
-        props.brand?.logoUrl ||
-        props.category?.imageUrl ||
-        seo.value?.ogImage
-      return image ? new URL(image, pageUrl.value).toString() : undefined
-    },
-    ogUrl: pageUrl,
-    ogType: 'website',
-    robots,
-  })
-  const structuredData = computed(() => {
-    if (
-      status.value !== 'success' ||
-      !responseCatalog.value ||
-      !canPublishStructuredData(pageUrl.value, canonical.value, robots.value)
-    )
-      return []
-
-    const items = responseCatalog.value.data.map((product, index) => ({
-      '@type': 'ListItem',
-      position: index + 1,
-      name: product.name,
-      url: new URL(productPath(product.slug), origin).toString(),
-    }))
-    const brand = props.brand
-    return [
-      jsonLdScript({
-        '@context': schemaContext,
-        '@type': 'CollectionPage',
-        name:
-          props.collection?.name ||
-          brand?.name ||
-          props.category?.name ||
-          props.content?.title ||
-          'Каталог',
-        url: pageUrl.value,
-        inLanguage: 'ru-RU',
-        description: description.value,
-        mainEntity: items.length
-          ? { '@type': 'ItemList', itemListElement: items }
-          : undefined,
-        about: brand
-          ? {
-              '@type': 'Brand',
-              name: brand.name,
-              url: pageUrl.value,
-              description: brand.description || undefined,
-              logo: brand.logoUrl
-                ? new URL(brand.logoUrl, origin).toString()
-                : undefined,
-            }
-          : undefined,
-      }),
-    ]
-  })
-  useHead(() => ({
-    link: canonical.value ? [{ rel: 'canonical', href: canonical.value }] : [],
-    script: structuredData.value,
-  }))
 }
 </script>
 

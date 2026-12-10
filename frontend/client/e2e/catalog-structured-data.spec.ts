@@ -140,6 +140,16 @@ test('SSR listing markup describes only the ordered products rendered for that s
     const response = await request.get(path)
     expect(response.status(), path).toBe(200)
     const html = await response.text()
+    const productLinks = Array.from(
+      html.matchAll(/<h3\b[^>]*>\s*<a\b[^>]*\bhref="(\/products\/[^"]+)"/g),
+      ([, href]) => new URL(href!, site).href,
+    )
+    expect(productLinks, path).toEqual(
+      Array.from(
+        { length: last },
+        (_, index) => `${site}/products/tile-${index + 1}`,
+      ),
+    )
     const [listing] = structuredData(html)
     expect(structuredData(html), path).toHaveLength(1)
     expect(listing, path).toMatchObject({
@@ -152,7 +162,7 @@ test('SSR listing markup describes only the ordered products rendered for that s
         itemListElement: Array.from({ length: last }, (_, index) => ({
           '@type': 'ListItem',
           position: index + 1,
-          url: `${site}/products/tile-${index + 1}`,
+          url: productLinks[index],
           name:
             index === 2 && last === 3
               ? 'Мозаика 01'
@@ -185,6 +195,7 @@ test('catalog JSON-LD follows SSR indexing, canonical and response status', asyn
 }) => {
   for (const [mode, path, status] of [
     ['standalone-base', '/catalog?page=2', 200],
+    ['standalone-base', '/catalog?page=1&page=2', 503],
     ['standalone-base', '/brand/atlas?category=tile', 200],
     ['standalone-base', '/collection/atlas/stone?sort=price_asc', 200],
     ['standalone-base', '/preview/catalog', 200],
