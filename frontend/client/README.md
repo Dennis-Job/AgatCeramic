@@ -149,6 +149,8 @@ links and checks the metadata through client-side sorting and pagination control
 `app/pages/products/[slug].vue` loads `GET /api/v1/products/{slug}` during SSR and owns
 response status, canonical, metadata, and Product/BreadcrumbList structured data. Missing or
 unpublished products return 404; upstream failures return 503 with retry and noindex.
+The product request uses the `useAsyncData` abort signal in `$fetch`, so the browser
+cancels a pending request when navigation supersedes its product page.
 Each product has one `/products/{slug}` URL regardless of entry point. Breadcrumbs contain
 home, the product category, and its name. Brand and collection are separate catalog links.
 

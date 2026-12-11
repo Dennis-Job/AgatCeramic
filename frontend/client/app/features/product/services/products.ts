@@ -20,6 +20,7 @@ export async function fetchProduct(
   slug: string,
   requestBase: string,
   publicBase: string,
+  signal?: AbortSignal,
 ): Promise<ProductDetail> {
   const endpoint = new URL(
     'products/' + encodeURIComponent(slug),
@@ -29,6 +30,7 @@ export async function fetchProduct(
     endpoint.toString(),
     {
       retry: 0,
+      signal,
     },
   )
   return {

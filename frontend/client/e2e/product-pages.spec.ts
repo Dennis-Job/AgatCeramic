@@ -1,9 +1,63 @@
 import { expect, test } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
+import type { App } from 'vue'
+import type { Router } from 'vue-router'
 
 const productPath = '/products/product-1'
 test.beforeEach(async ({ request }) => {
   await request.get('http://127.0.0.1:8015/__scenario?name=default')
+})
+
+test('switching products cancels a held request and keeps the current product', async ({
+  page,
+}) => {
+  await page.goto(productPath)
+  const navigate = (path: string) =>
+    page.evaluate(async (location) => {
+      const root = document.querySelector<HTMLElement & { __vue_app__?: App }>(
+        '#__nuxt',
+      )
+      const router = root?.__vue_app__?.config.globalProperties.$router as
+        Router | undefined
+      if (!router) throw new Error('Nuxt router is unavailable')
+      await router.push(location)
+    }, path)
+  const staleRequest = '**/api/v1/products/product-2'
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  await page.route(staleRequest, async (route) => {
+    const response = await route.fetch()
+    await held
+    await route.fulfill({ response })
+  })
+
+  const heading = page.getByRole('main').getByRole('heading', { level: 1 })
+  try {
+    const [pending] = await Promise.all([
+      page.waitForRequest(staleRequest),
+      navigate('/products/product-2'),
+    ])
+    const cancelled = page.waitForEvent('requestfailed', {
+      predicate: (request) => request === pending,
+      timeout: 5_000,
+    })
+    const [failed] = await Promise.all([
+      cancelled,
+      navigate('/products/product-3'),
+      expect(heading).toHaveText('Тестовая затирка'),
+    ])
+    expect(failed.failure()?.errorText).toBe('net::ERR_ABORTED')
+  } finally {
+    release()
+    await page.unrouteAll({ behavior: 'wait' })
+  }
+
+  await expect(page).toHaveURL('/products/product-3')
+  await expect(heading).toHaveText('Тестовая затирка')
+  await navigate('/products/product-2')
+  await expect(heading).toHaveText('Керамогранит Светлый')
 })
 
 test('specification groups retain their own values, order and SSR headings', async ({

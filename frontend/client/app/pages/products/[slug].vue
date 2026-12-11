@@ -17,7 +17,8 @@ const {
   refresh,
 } = await useAsyncData(
   () => 'product:' + slug.value,
-  () => fetchProduct(slug.value, requestBase, publicBase),
+  (_app, { signal }) =>
+    fetchProduct(slug.value, requestBase, publicBase, signal),
 )
 const missing = computed(() => error.value?.statusCode === 404)
 const event = useRequestEvent()
