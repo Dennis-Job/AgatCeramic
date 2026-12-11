@@ -332,7 +332,7 @@ export function handleCatalog(request, response, url, scenario) {
   }
   if (isFilterOptions)
     return send({ filters, category_navigation: categoryNavigation })
-  if (url.searchParams.get('in_stock'))
+  if (url.searchParams.get('in_stock') === '1')
     products = products.filter((p) => p.in_stock)
   if (url.searchParams.get('is_on_sale') === '1')
     products = products.filter((p) => p.is_on_sale)

@@ -5,6 +5,62 @@ test.beforeEach(async ({ request }) => {
   await request.get('http://127.0.0.1:8015/__scenario?name=standalone-default')
 })
 
+test('stock filter reflects direct URLs and restores its state on Back', async ({
+  page,
+  request,
+}) => {
+  const allProductsUrl = '/catalog?category=tile&in_stock=0'
+  const stockOnlyUrl = '/catalog?category=tile&in_stock=1'
+  const chipLabel = 'Убрать фильтр: В наличии'
+  for (const [url, stockOnly] of [
+    [allProductsUrl, false],
+    [stockOnlyUrl, true],
+  ] as const) {
+    const response = await request.get(url)
+    expect(response.ok()).toBe(true)
+    const html = await response.text()
+    expect(html.includes(`aria-label="${chipLabel}"`)).toBe(stockOnly)
+    expect(html.includes('Плитка 02')).toBe(!stockOnly)
+  }
+
+  await page.goto(allProductsUrl)
+  const sidebar = page.getByRole('complementary', { name: 'Фильтры каталога' })
+  const stock = sidebar.getByRole('switch', { name: 'В наличии', exact: true })
+  const chip = page.getByRole('button', { name: chipLabel, exact: true })
+  const unavailable = page.locator('.product-card').getByText('Нет в наличии', {
+    exact: true,
+  })
+
+  await expect(stock).not.toBeChecked()
+  await expect(chip).toHaveCount(0)
+  await expect(unavailable.first()).toBeVisible()
+
+  await stock.press('Space')
+  await expect(page).toHaveURL(/in_stock=1/)
+  await expect(stock).toBeChecked()
+  await expect(chip).toBeVisible()
+  await expect(page.locator('.product-card')).toHaveCount(14)
+  await expect(unavailable).toHaveCount(0)
+
+  await page.goBack()
+  await expect(page).toHaveURL(allProductsUrl)
+  await expect(stock).not.toBeChecked()
+  await expect(chip).toHaveCount(0)
+  await expect(unavailable.first()).toBeVisible()
+
+  await page.goto(stockOnlyUrl)
+  await expect(stock).toBeChecked()
+  await expect(chip).toBeVisible()
+  await expect(page.locator('.product-card')).toHaveCount(14)
+  await expect(unavailable).toHaveCount(0)
+
+  await chip.click()
+  await expect(page).not.toHaveURL(/in_stock=/)
+  await expect(stock).not.toBeChecked()
+  await expect(chip).toHaveCount(0)
+  await expect(unavailable.first()).toBeVisible()
+})
+
 test('light controls, stock switches and exact price slider stay synchronized', async ({
   page,
 }) => {

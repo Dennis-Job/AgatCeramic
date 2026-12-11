@@ -14,7 +14,8 @@ export function useCatalogAppliedFilters(
     Object.entries(query.value).flatMap(([key, value]) => {
       if (key === 'page' || key === 'sort' || key === 'collection_slug')
         return []
-      if (key === 'is_on_sale' && value !== '1') return []
+      if ((key === 'in_stock' || key === 'is_on_sale') && value !== '1')
+        return []
       if (key === 'attributes') {
         try {
           const attributes = JSON.parse(value) as Record<string, unknown>
