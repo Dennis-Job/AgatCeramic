@@ -400,9 +400,10 @@ export function handleCatalog(request, response, url, scenario) {
             (sort === 'price_desc' ? -1 : 1),
     )
   const page = Number(url.searchParams.get('page') || 1)
+  const perPage = scenario === 'standalone-pagination-size' ? 10 : 24
   const activeCategory = categories.find(({ slug }) => slug === category)
   return send({
-    data: products.slice((page - 1) * 24, page * 24),
+    data: products.slice((page - 1) * perPage, page * perPage),
     categories,
     category_navigation: categoryNavigation,
     brand_navigation: scopedCategoryScenario
@@ -430,7 +431,8 @@ export function handleCatalog(request, response, url, scenario) {
           : [],
     meta: {
       current_page: page,
-      last_page: Math.max(1, Math.ceil(products.length / 24)),
+      last_page: Math.max(1, Math.ceil(products.length / perPage)),
+      per_page: perPage,
       total: products.length,
       ...(categoryScenario || scenario === 'standalone-managed-seo'
         ? {

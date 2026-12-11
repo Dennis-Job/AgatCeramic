@@ -13,7 +13,12 @@ export interface CatalogProduct extends ProductCard {
 export interface CatalogResult {
   data: CatalogProduct[]
   categories: CatalogCategory[]
-  meta: { current_page: number; last_page: number; total: number }
+  meta: {
+    current_page: number
+    last_page: number
+    per_page: number
+    total: number
+  }
 }
 
 export interface CatalogAttribute {

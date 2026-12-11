@@ -957,6 +957,7 @@ createServer(async (request, response) => {
       meta: {
         current_page: page,
         last_page: catalogEmpty ? 1 : 2,
+        per_page: 1,
         total: catalogEmpty ? 0 : 2,
       },
     })

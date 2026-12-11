@@ -50,7 +50,7 @@ export function handleProducts(request, response, url, scenario) {
       return send({
         data: [{ ...regular, description: 'Описание из API' }],
         categories: [category],
-        meta: { current_page: 1, last_page: 1, total: 1 },
+        meta: { current_page: 1, last_page: 1, per_page: 24, total: 1 },
       })
     }
     return send({
@@ -69,7 +69,7 @@ export function handleProducts(request, response, url, scenario) {
         : products.slice(0, 2)
       ).map((product) => ({ ...product, description: 'Описание из API' })),
       categories: [category],
-      meta: { current_page: 1, last_page: 1, total: 2 },
+      meta: { current_page: 1, last_page: 1, per_page: 24, total: 2 },
     })
   }
   if (!url.pathname.startsWith('/api/v1/products/')) return false

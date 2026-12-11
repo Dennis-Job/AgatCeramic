@@ -138,3 +138,44 @@ test('direct page URLs remain usable and a narrow screen can append', async ({
     ),
   ).toBe(true)
 })
+
+test('SSR and load more honor the API page size on a direct second page', async ({
+  page,
+  request,
+}) => {
+  await request.get(
+    'http://127.0.0.1:8015/__scenario?name=standalone-pagination-size',
+  )
+  const response = await request.get('/catalog?page=2')
+  expect(response.ok()).toBe(true)
+  const html = await response.text()
+  expect(html).toContain('Показано 10 из 27')
+  const nextLink = html
+    .replace(/<!--.*?-->/g, '')
+    .match(/<a\b[^>]*>Показать ещё [0-9]+<\/a>/)?.[0]
+  expect(nextLink).toContain('Показать ещё 7')
+  expect(nextLink).toContain('href="/catalog?page=3#catalog-products"')
+
+  await page.goto('/catalog?page=2')
+  const products = page.locator('.product-card')
+  await expect(products).toHaveCount(10)
+  const nextRequest = page.waitForRequest((request) => {
+    const url = new URL(request.url())
+    return (
+      url.pathname === '/api/v1/catalog' && url.searchParams.get('page') === '3'
+    )
+  })
+  await page.getByRole('link', { name: 'Показать ещё 7' }).click()
+  expect(
+    new URL((await nextRequest).url()).searchParams.has('include_filters'),
+  ).toBe(false)
+  await expect(products).toHaveCount(17)
+  await expect(products.first().locator('h3')).toHaveText('Плитка 11')
+  await expect(products.last().locator('h3')).toHaveText('Плитка 27')
+  await expect(page.locator('.catalog-load-more [role=status]')).toBeFocused()
+  await expect(page.locator('.catalog-load-more')).toContainText(
+    'Показано 17 из 27',
+  )
+  await expect(page.getByRole('link', { name: /Показать ещё/ })).toHaveCount(0)
+  await expect(page).toHaveURL(/page=2$/)
+})

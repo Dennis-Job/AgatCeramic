@@ -2,7 +2,7 @@
     "openapi": "3.1.1",
     "info": {
         "title": "AgatCeramic API",
-        "version": "v32.3",
+        "version": "v32.4",
         "description": "Р С™Р С•Р Р…РЎвЂљРЎР‚Р В°Р С”РЎвЂљ Р С—РЎС“Р В±Р В»Р С‘РЎвЂЎР Р…Р С•Р С–Р С• Р С‘ Р В°Р Т‘Р СР С‘Р Р…Р С‘РЎРѓРЎвЂљРЎР‚Р В°РЎвЂљР С‘Р Р†Р Р…Р С•Р С–Р С• API AgatCeramic. Р вЂ™ РЎРѓР С—Р ВµРЎвЂ Р С‘РЎвЂћР С‘Р С”Р В°РЎвЂ Р С‘РЎР‹ Р Р†Р С”Р В»РЎР‹РЎвЂЎР В°РЎР‹РЎвЂљРЎРѓРЎРЏ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎР‚Р ВµР В°Р В»Р С‘Р В·Р С•Р Р†Р В°Р Р…Р Р…РЎвЂ№Р Вµ Р СР В°РЎР‚РЎв‚¬РЎР‚РЎС“РЎвЂљРЎвЂ№. All Admin API responses under /admin include the private and no-store Cache-Control directives, including errors."
     },
     "servers": [
@@ -16826,32 +16826,55 @@
                         }
                     },
                     "links": {
-                        "type": "object"
+                        "type": "object",
+                        "properties": {
+                            "first": {"type": "string", "format": "uri"},
+                            "last": {"type": "string", "format": "uri"},
+                            "prev": {"type": ["string", "null"], "format": "uri"},
+                            "next": {"type": ["string", "null"], "format": "uri"}
+                        },
+                        "required": ["first", "last", "prev", "next"],
+                        "additionalProperties": false,
+                        "description": "Pagination URLs retain the request query parameters when changing page. Unavailable previous and next links are null."
                     },
                     "meta": {
-                      "type": "object",
-                      "properties": {
-                        "active_category": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "slug": {
-                              "type": "string"
+                        "type": "object",
+                        "properties": {
+                            "current_page": {"type": "integer", "minimum": 1},
+                            "from": {"type": ["integer", "null"], "minimum": 1, "description": "One-based index of the first item on the page, or null on an empty page."},
+                            "last_page": {"type": "integer", "minimum": 1, "description": "Last page number. An empty result set has one page."},
+                            "links": {
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "url": {"type": ["string", "null"], "format": "uri"},
+                                        "label": {"type": "string"},
+                                        "page": {"type": ["integer", "null"], "minimum": 1, "description": "Target page number. Null for unavailable navigation and omitted for an ellipsis."},
+                                        "active": {"type": "boolean"}
+                                    },
+                                    "required": ["url", "label", "active"],
+                                    "additionalProperties": false
+                                },
+                                "description": "Pagination window with previous, numbered, optional ellipsis and next entries."
                             },
-                            "seo": {
-                              "$ref": "#/components/schemas/PublicSeoMetadata"
+                            "path": {"type": "string", "format": "uri", "description": "Base pagination URL without query parameters."},
+                            "per_page": {"type": "integer", "minimum": 1, "description": "Page size used by the server, including when fewer items are returned."},
+                            "to": {"type": ["integer", "null"], "minimum": 1, "description": "One-based index of the last item on the page, or null on an empty page."},
+                            "total": {"type": "integer", "minimum": 0, "description": "Total number of items matching the catalog filters."},
+                            "active_category": {
+                                "type": ["object", "null"],
+                                "properties": {
+                                    "slug": {"type": "string"},
+                                    "seo": {"$ref": "#/components/schemas/PublicSeoMetadata"}
+                                },
+                                "required": ["slug", "seo"],
+                                "additionalProperties": false,
+                                "description": "SEO overrides for the active requested category, or null without an active category."
                             }
-                          },
-                          "required": [
-                            "slug",
-                            "seo"
-                          ],
-                          "additionalProperties": false,
-                          "description": "SEO overrides for the active requested category when present."
-                        }
-                      }
+                        },
+                        "required": ["current_page", "from", "last_page", "links", "path", "per_page", "to", "total", "active_category"],
+                        "additionalProperties": false
                     },
                     "filters": {
                         "$ref": "#/components/schemas/PublicCatalogFilters"

@@ -35,21 +35,11 @@ export function useCatalogLoadMore(
   )
   const total = computed(() => meta.value?.total ?? 0)
   const nextPage = computed(() => (meta.value?.current_page ?? 0) + 1)
-  // Later-page direct links use the API's fixed page size of 24.
-  const pageSize = computed(() =>
-    catalog.value?.meta.current_page === 1
-      ? catalog.value.data.length || 24
-      : 24,
-  )
-  const nextCount = computed(() =>
-    Math.min(
-      pageSize.value,
-      Math.max(
-        0,
-        total.value - (meta.value?.current_page ?? 0) * pageSize.value,
-      ),
-    ),
-  )
+  const nextCount = computed(() => {
+    if (!meta.value) return 0
+    const { current_page, per_page, total } = meta.value
+    return Math.min(per_page, Math.max(0, total - current_page * per_page))
+  })
   async function loadMore() {
     if (loading.value || pending.value || !hasMore.value) return
     const scope = key.value
