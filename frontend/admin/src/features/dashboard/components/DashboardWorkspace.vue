@@ -8,8 +8,10 @@ import UiButton from '../../../components/ui/UiButton.vue'
 import UiCard from '../../../components/ui/UiCard.vue'
 import UiEmptyState from '../../../components/ui/UiEmptyState.vue'
 import UiLoadingState from '../../../components/ui/UiLoadingState.vue'
+import UiMonthPicker from '../../../components/ui/UiMonthPicker.vue'
 import UiSegmentedControl from '../../../components/ui/UiSegmentedControl.vue'
 import UiTabs from '../../../components/ui/UiTabs.vue'
+import { formatMonth } from '../../../utils/month'
 import { useDashboardAnalytics } from '../composables/useDashboardAnalytics'
 import {
   formatDashboardAmount,
@@ -35,6 +37,7 @@ const {
   loading,
   month,
   period,
+  statisticsMonth,
   catalogMonth,
   catalogDimension,
   selectCatalogPage,
@@ -209,26 +212,32 @@ function retry() {
             @refresh="refresh"
           />
           <template v-else>
-            <div
-              class="flex flex-col items-start gap-3 sm:flex-row sm:items-center"
-            >
+            <div class="flex flex-wrap items-center justify-between gap-3">
               <p
                 v-if="analytics"
                 class="order-2 text-sm text-gray-500 sm:order-none"
               >
                 {{ tab.dateLabel }} · {{ analytics.dateRange }} (мск)
               </p>
-              <UiSegmentedControl
-                class="ml-auto"
-                :model-value="period"
-                :options="periods"
-                :id-prefix="`${periodId}-${tab.value}`"
-                label="Период статистики"
-                name="dashboard-period"
-                hide-label
-                fit-content
-                @update:model-value="selectPeriod"
-              />
+              <div
+                class="ml-auto flex flex-wrap items-center justify-end gap-3"
+              >
+                <UiSegmentedControl
+                  :model-value="period"
+                  :options="periods"
+                  :id-prefix="`${periodId}-${tab.value}`"
+                  label="Период статистики"
+                  name="dashboard-period"
+                  hide-label
+                  fit-content
+                  @update:model-value="selectPeriod"
+                />
+                <UiMonthPicker
+                  v-if="period === 'month'"
+                  v-model="statisticsMonth"
+                  :accessible-name="`Месяц статистики: ${formatMonth(statisticsMonth)}`"
+                />
+              </div>
             </div>
 
             <p class="sr-only" role="status">

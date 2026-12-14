@@ -16,6 +16,7 @@ export function useDashboardAnalytics(
 ) {
   const period = ref<DashboardPeriod>('month')
   const month = ref(currentMoscowMonth())
+  const statisticsMonth = ref(month.value)
   const catalogSelection = ref<CatalogSalesSelection>({
     month: month.value,
     dimension: 'category',
@@ -46,9 +47,12 @@ export function useDashboardAnalytics(
   const query = computed<DashboardQuery>(() => {
     const tab = selectedTab()
     if (tab === 'catalog-sales') return { tab, ...catalogSelection.value }
-    return tab === 'monthly-report'
-      ? { tab, month: month.value }
-      : { tab, period: period.value }
+    if (tab === 'monthly-report') return { tab, month: month.value }
+    return {
+      tab,
+      period: period.value,
+      month: period.value === 'month' ? statisticsMonth.value : undefined,
+    }
   })
   const dashboard = ref<DashboardData | null>(null)
   const loading = ref(false)
@@ -105,6 +109,7 @@ export function useDashboardAnalytics(
   return {
     period,
     month,
+    statisticsMonth,
     catalogMonth,
     catalogDimension,
     selectCatalogPage,

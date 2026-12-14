@@ -12,7 +12,7 @@ export type CatalogSalesSelection = {
 }
 
 export type DashboardQuery =
-  | { tab: 'orders' | 'paid-sales'; period: DashboardPeriod }
+  | { tab: 'orders' | 'paid-sales'; period: DashboardPeriod; month?: string }
   | { tab: 'monthly-report'; month: string }
   | ({ tab: 'catalog-sales' } & CatalogSalesSelection)
 

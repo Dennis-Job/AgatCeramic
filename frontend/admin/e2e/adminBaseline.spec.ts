@@ -169,6 +169,8 @@ const authenticatedRoutes = [
 for (const [path, heading] of authenticatedRoutes) {
   test(`Admin baseline: ${path}`, async ({ page }) => {
     await mockAdminBaseline(page)
+    if (path === '/')
+      await page.clock.setFixedTime(new Date('2026-12-03T09:00:00Z'))
     if (path === '/contacts' || path === '/orders')
       await page.clock.setFixedTime(new Date('2026-10-22T09:00:00Z'))
     await page.goto(path)

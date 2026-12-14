@@ -1,5 +1,6 @@
 import { apiData } from '../../../services/api'
 import { withPage } from '../../../services/pagination'
+import { currentMoscowMonth } from '../../../utils/month'
 import type {
   CatalogSalesReport,
   DashboardData,
@@ -8,6 +9,22 @@ import type {
   OrderDashboard,
   PaidSalesDashboard,
 } from '../types/dashboardAnalytics'
+
+const errorMessages = {
+  orders: 'Не удалось загрузить статистику заказов.',
+  'paid-sales': 'Не удалось загрузить оплаченные продажи.',
+  'monthly-report': 'Не удалось загрузить ежемесячный отчёт.',
+}
+
+function getMonthlyReport(
+  month: string,
+  options: { signal: AbortSignal; errorMessage: string },
+) {
+  return apiData<MonthlyReport>(
+    `/admin/analytics/monthly-report?month=${encodeURIComponent(month)}`,
+    options,
+  )
+}
 
 export async function getDashboardAnalytics(
   query: DashboardQuery,
@@ -26,26 +43,41 @@ export async function getDashboardAnalytics(
     )
     return { tab, data }
   }
+  const options = { signal, errorMessage: errorMessages[tab] }
   if (tab === 'monthly-report') {
-    const data = await apiData<MonthlyReport>(
-      `/admin/analytics/monthly-report?month=${encodeURIComponent(query.month)}`,
-      { signal, errorMessage: 'Не удалось загрузить ежемесячный отчёт.' },
-    )
+    const data = await getMonthlyReport(query.month, options)
     return { tab, data }
+  }
+  if (query.month !== undefined && query.month !== currentMoscowMonth()) {
+    const data = await getMonthlyReport(query.month, options)
+    const { timezone, start_date, end_date, days } = data
+    const range = { period: 'month' as const, timezone, start_date, end_date }
+    if (tab === 'paid-sales') {
+      return {
+        tab,
+        data: {
+          ...range,
+          totals: data.paid_sales,
+          days: days.map(({ date, paid_sales }) => ({ date, ...paid_sales })),
+        },
+      }
+    }
+    return {
+      tab,
+      data: {
+        ...range,
+        totals: data.orders,
+        days: days.map(({ date, orders }) => ({ date, ...orders })),
+      },
+    }
   }
 
   const url = `/admin/analytics/${tab}?period=${query.period}`
   if (tab === 'paid-sales') {
-    const data = await apiData<PaidSalesDashboard>(url, {
-      signal,
-      errorMessage: 'Не удалось загрузить оплаченные продажи.',
-    })
+    const data = await apiData<PaidSalesDashboard>(url, options)
     return { tab, data }
   }
 
-  const data = await apiData<OrderDashboard>(url, {
-    signal,
-    errorMessage: 'Не удалось загрузить статистику заказов.',
-  })
+  const data = await apiData<OrderDashboard>(url, options)
   return { tab, data }
 }
