@@ -32,6 +32,7 @@ test('topbar places editable text left and canonical contacts right using refere
   for (const width of [320, 640, 768, 973, 1024, 1025, 1280]) {
     await page.setViewportSize({ width, height: 707 })
     await expect(topbar).toBeVisible()
+    await expect(topbar).toHaveCSS('border-bottom-width', '0px')
     await expect(button).toBeVisible()
     if (width <= 1024) {
       await expect(text).toBeHidden()

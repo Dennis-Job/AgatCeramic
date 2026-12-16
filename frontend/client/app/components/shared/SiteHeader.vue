@@ -430,7 +430,6 @@ onUnmounted(() => {
   outline: none;
 }
 .topbar {
-  border-bottom: 1px solid var(--color-line);
   color: var(--color-muted);
   font-size: 11px;
   letter-spacing: 0.08em;
@@ -451,6 +450,9 @@ onUnmounted(() => {
   position: sticky;
   z-index: 50;
   top: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 64px;
   background: var(--color-header-surface);
   border-bottom: 1px solid var(--color-line);
   backdrop-filter: blur(12px);
@@ -461,7 +463,6 @@ onUnmounted(() => {
 }
 .site-header__inner {
   display: flex;
-  min-height: 78px;
   align-items: center;
   justify-content: space-between;
   gap: 24px;
@@ -664,9 +665,6 @@ onUnmounted(() => {
   font-size: 14px;
 }
 @media (max-width: 760px) {
-  .site-header__inner {
-    min-height: 68px;
-  }
   .wordmark {
     font-size: 15px;
     letter-spacing: 0.13em;

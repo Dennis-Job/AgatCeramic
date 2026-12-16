@@ -8,6 +8,7 @@ test('burger and desktop navigation are complementary at the breakpoint and expa
   page,
 }, testInfo) => {
   await page.goto('/about')
+  const header = page.locator('.site-header')
   const nav = page.getByRole('navigation', {
     name: 'Основная навигация',
     includeHidden: true,
@@ -22,14 +23,15 @@ test('burger and desktop navigation are complementary at the breakpoint and expa
       await expect(trigger).toHaveCount(0)
       await expect(nav).toBeVisible()
     }
+    await expect(header).toHaveCSS('height', '64px')
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true)
-    await page
-      .locator('.site-header')
-      .screenshot({ path: testInfo.outputPath(`header-${width}.png`) })
+    await header.screenshot({
+      path: testInfo.outputPath(`header-${width}.png`),
+    })
   }
   await page.setViewportSize({ width: 768, height: 900 })
   await page.getByRole('button', { name: 'Открыть меню' }).click()
@@ -99,6 +101,7 @@ test('desktop submenu stays immediately below the whole header during motion, st
   const oversized = page.locator(`#${await last.getAttribute('aria-controls')}`)
   await expect(oversized).toHaveCSS('opacity', '1')
   headerBox = (await header.boundingBox())!
+  expect(headerBox.height).toBeGreaterThan(64)
   const bounds = (await oversized.boundingBox())!
   expect(Math.abs(bounds.y - headerBox.y - headerBox.height)).toBeLessThan(1)
   expect(bounds.y + bounds.height).toBeLessThanOrEqual(360)
