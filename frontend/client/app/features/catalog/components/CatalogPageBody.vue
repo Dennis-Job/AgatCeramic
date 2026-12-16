@@ -494,7 +494,7 @@ if (!props.preview) {
   margin-top: -16px;
   margin-bottom: 24px;
   border-bottom: 1px solid transparent;
-  padding-block: 16px 15px;
+  padding-block: 10px 9px;
   background: var(--color-bg);
 }
 .catalog-category-navigation .catalog-categories {

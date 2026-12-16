@@ -11,7 +11,7 @@ test('desktop categories stay above products and pin below the header', async ({
   const categories = page.getByRole('navigation', {
     name: 'Категории каталога',
   })
-  for (const width of [1024, 1280]) {
+  for (const width of [1024, 1224, 1280]) {
     await page.setViewportSize({ width, height: 900 })
     await page.evaluate(() => window.scrollTo(0, 0))
     await expect(categories).toBeVisible()
@@ -19,6 +19,8 @@ test('desktop categories stay above products and pin below the header', async ({
     await expect(page.locator('.catalog-sidebar nav')).toHaveCount(0)
     const navigation = categories.locator('..')
     await expect(navigation).toHaveCSS('position', 'sticky')
+    const height = (await navigation.boundingBox())!.height
+    expect(Math.abs(height - 64)).toBeLessThan(1)
     const before = await categories.boundingBox()
     const products = await page.locator('.product-card-list').boundingBox()
     expect(before!.y + before!.height).toBeLessThan(products!.y)
@@ -30,6 +32,7 @@ test('desktop categories stay above products and pin below the header', async ({
         return Math.abs(pinned!.y - (header!.y + header!.height))
       })
       .toBeLessThan(2)
+    expect((await navigation.boundingBox())!.height).toBe(height)
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
