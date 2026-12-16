@@ -78,6 +78,32 @@ class PublicBrandPageTest extends TestCase
         $this->getJson('/api/v1/brands?page[]=1')->assertUnprocessable();
     }
 
+    public function test_catalog_brand_navigation_contains_only_selected_active_brands_with_public_images(): void
+    {
+        $image = $this->image();
+        $emptyBrand = Brand::factory()->create(['name' => 'Empty brand', 'logo_id' => $image->id, 'show_in_catalog_menu' => true]);
+        $plumbingBrand = Brand::factory()->create(['name' => 'Plumbing', 'logo_id' => $image->id, 'show_in_catalog_menu' => true]);
+        $noLogo = Brand::factory()->create(['logo_id' => null, 'show_in_catalog_menu' => true]);
+        Brand::factory()->create(['logo_id' => $image->id, 'show_in_catalog_menu' => false]);
+        Brand::factory()->create(['is_active' => false, 'logo_id' => $image->id, 'show_in_catalog_menu' => true]);
+        foreach ([['disk' => 'local'], ['kind' => 'document'], ['mime_type' => 'text/html']] as $overrides) {
+            Brand::factory()->create(['logo_id' => $this->image($overrides)->id, 'show_in_catalog_menu' => true]);
+        }
+
+        $plumbing = Category::factory()->create(['slug' => 'santekhnika']);
+        Product::factory()->create(['brand_id' => $plumbingBrand->id, 'category_id' => $plumbing->id]);
+
+        $this->getJson('/api/v1/catalog/brand-navigation')->assertOk()->assertExactJson([
+            'data' => array_map(fn (Brand $brand) => [
+                'id' => $brand->id, 'name' => $brand->name, 'slug' => $brand->slug,
+                'logo_url' => Storage::disk('public')->url($image->path),
+            ], [$emptyBrand, $plumbingBrand]),
+        ]);
+        $this->getJson('/api/v1/catalog')->assertOk()->assertJsonFragment([
+            'id' => $noLogo->id, 'name' => $noLogo->name, 'slug' => $noLogo->slug,
+        ]);
+    }
+
     public function test_brand_resource_uses_eager_loaded_media_without_serialization_queries(): void
     {
         Brand::factory()->count(3)->create(['logo_id' => $this->image()->id]);

@@ -1,6 +1,6 @@
 import { imageUrl } from '~/utils/siteUrls'
 import { mapManagedSeo, type ManagedSeoDto } from '~/services/managedSeo'
-import type { PublicBrand } from '../types/brand'
+import type { BrandLogoLink, PublicBrand } from '../types/brand'
 
 interface PublicBrandDto {
   id: number
@@ -14,6 +14,27 @@ interface PublicBrandDto {
 
 export function brandPath(slug: string): string {
   return '/brand/' + encodeURIComponent(slug)
+}
+
+export async function fetchBrandLogoLinks(
+  requestBase: string,
+  publicBase: string,
+  signal?: AbortSignal,
+): Promise<BrandLogoLink[]> {
+  const { data } = await $fetch<{
+    data: Pick<PublicBrandDto, 'id' | 'name' | 'slug' | 'logo_url'>[]
+  }>(
+    new URL(
+      'catalog/brand-navigation',
+      requestBase.replace(/\/?$/, '/'),
+    ).toString(),
+    { retry: 0, timeout: 3000, signal },
+  )
+
+  return data.flatMap(({ id, name, slug, logo_url }) => {
+    const logoUrl = imageUrl(logo_url, publicBase)
+    return logoUrl ? [{ id, name, logoUrl, to: brandPath(slug) }] : []
+  })
 }
 
 export async function fetchPublicBrand(

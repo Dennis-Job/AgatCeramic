@@ -32,11 +32,22 @@ const robotsOverrides = {
 }
 
 export function handleBrands(request, response, url, scenario) {
-  if (!/^\/api\/v1\/brands(?:\/[^/]+)?$/.test(url.pathname)) return false
+  const isBrandNavigation = url.pathname === '/api/v1/catalog/brand-navigation'
+  if (
+    !isBrandNavigation &&
+    !/^\/api\/v1\/brands(?:\/[^/]+)?$/.test(url.pathname)
+  )
+    return false
   const send = (body, status = 200) => {
     response.statusCode = status
     response.end(JSON.stringify(body))
     return true
+  }
+  if (isBrandNavigation) {
+    if (scenario === 'home-brand-carousel-error') return send({}, 503)
+    if (scenario === 'home-brand-carousel')
+      return send({ data: brands.slice(0, 2) })
+    return send({ data: [] })
   }
   if (url.pathname !== '/api/v1/brands') {
     if (scenario === 'brand-page-error') return send({}, 503)

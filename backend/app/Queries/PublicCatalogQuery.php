@@ -5,6 +5,7 @@ namespace App\Queries;
 use App\Models\Attribute;
 use App\Models\Brand;
 use App\Models\Category;
+use App\Models\Media;
 use App\Models\Product;
 use App\Models\ProductCollection;
 use Brick\Math\BigDecimal;
@@ -187,7 +188,25 @@ class PublicCatalogQuery
     /** @return Collection<int, Brand> */
     public function brandNavigation(): Collection
     {
+        return $this->catalogMenuBrands()->get(['id', 'name', 'slug']);
+    }
+
+    /** @return Collection<int, Brand> */
+    public function brandNavigationWithLogos(): Collection
+    {
+        return $this->catalogMenuBrands()
+            ->withWhereHas('logo', function (Builder|Relation $logo): void {
+                /** @var Builder<Media> $images */
+                $images = $logo instanceof Relation ? $logo->getQuery() : $logo;
+                $images->publicImages();
+            })
+            ->get(['id', 'name', 'slug', 'logo_id']);
+    }
+
+    /** @return Builder<Brand> */
+    private function catalogMenuBrands(): Builder
+    {
         return Brand::query()->where('is_active', true)->where('show_in_catalog_menu', true)
-            ->orderBy('name')->orderBy('id')->get(['id', 'name', 'slug']);
+            ->orderBy('name')->orderBy('id');
     }
 }

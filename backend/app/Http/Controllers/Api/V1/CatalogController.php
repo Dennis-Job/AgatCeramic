@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\PublicCatalogRequest;
 use App\Http\Requests\Api\V1\PublicCatalogScopeRequest;
+use App\Http\Resources\PublicCatalogBrandLogoResource;
 use App\Http\Resources\PublicCatalogBrandResource;
 use App\Http\Resources\PublicCatalogCategoryResource;
 use App\Http\Resources\PublicCatalogNavigationResource;
@@ -46,6 +47,11 @@ class CatalogController extends Controller
             'filters' => $query->filters($scope),
             'category_navigation' => $this->categoryNavigation($navigation, $scope)->resolve($request),
         ]);
+    }
+
+    public function brandNavigation(PublicCatalogQuery $query): AnonymousResourceCollection
+    {
+        return PublicCatalogBrandLogoResource::collection($query->brandNavigationWithLogos());
     }
 
     /** @param array<string, mixed> $scope */

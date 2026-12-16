@@ -1,5 +1,12 @@
 import type { ManagedSeo } from '~/services/managedSeo'
 
+export interface BrandLogoLink {
+  id: number
+  name: string
+  logoUrl: string
+  to: string
+}
+
 export interface PublicBrand {
   id: number
   name: string

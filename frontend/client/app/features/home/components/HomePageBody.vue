@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ContentPage } from '~/types/contentPage'
 import PageBlocks from '~/features/content/components/PageBlocks.vue'
+import HomeBrandCarousel from './HomeBrandCarousel.vue'
 
 defineProps<{ content: Pick<ContentPage, 'blocks' | 'seo'> }>()
 </script>
@@ -21,7 +22,9 @@ defineProps<{ content: Pick<ContentPage, 'blocks' | 'seo'> }>()
     :blocks="content.blocks"
     :title="content.seo.title"
     :description="content.seo.description"
-  />
+  >
+    <template #marquee><HomeBrandCarousel /></template>
+  </PageBlocks>
 </template>
 
 <style scoped>

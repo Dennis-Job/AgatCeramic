@@ -16,12 +16,13 @@ const props = defineProps<{
   description?: string
   heroHeadingTag?: 'h1' | 'h2'
 }>()
+const slots = defineSlots<{ marquee?: () => unknown }>()
 const blocks = computed(() =>
   props.blocks.filter((block) => {
     if (!block.enabled) return false
     switch (block.type) {
       case 'marquee':
-        return block.data.topics.length > 0
+        return Boolean(slots.marquee) || block.data.topics.length > 0
       case 'categories':
       case 'materials':
       case 'guide':
@@ -46,10 +47,9 @@ const firstCatalogIndex = computed(() =>
       :heading-tag="heroHeadingTag"
       :leading="index === 0 && heroHeadingTag !== 'h2'"
     />
-    <HomeMarquee
-      v-else-if="block.type === 'marquee'"
-      :topics="block.data.topics"
-    />
+    <slot v-else-if="block.type === 'marquee'" name="marquee">
+      <HomeMarquee :topics="block.data.topics" />
+    </slot>
     <HomeCategories
       v-else-if="block.type === 'categories'"
       :content="block.data"

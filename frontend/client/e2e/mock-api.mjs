@@ -677,6 +677,17 @@ createServer(async (request, response) => {
     })
   }
   if (url.pathname === '/api/v1/home-page') {
+    if (scenario.startsWith('home-brand-carousel'))
+      return send({
+        data: {
+          ...home,
+          blocks: [
+            home.blocks[0],
+            { id: 'logos', type: 'marquee', enabled: true, data: home.marquee },
+            ...home.blocks.slice(1),
+          ],
+        },
+      })
     if (scenario.startsWith('banners-'))
       return send({ data: { ...home, blocks: bannerBlocks() } })
     if (scenario === 'hero-after-empty-materials')
