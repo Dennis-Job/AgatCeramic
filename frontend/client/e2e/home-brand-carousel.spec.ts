@@ -28,13 +28,21 @@ test('SSR includes the logo link and reduced motion keeps one keyboard-accessibl
     exact: true,
   })
   const atlas = carousel.getByRole('link', { name: 'Atlas', exact: true })
+  const logo = atlas.locator('img')
   await expect(carousel.getByRole('link')).toHaveCount(1)
   await expect(carousel.getByRole('button')).toHaveCount(0)
+  await expect(logo).toHaveCSS('filter', 'grayscale(1)')
+  await atlas.hover()
+  await expect(logo).toHaveCSS('filter', 'none')
+  await page.mouse.move(0, 0)
+  await expect(logo).toHaveCSS('filter', 'grayscale(1)')
+  await page.keyboard.press('Tab')
   await atlas.focus()
   await expect(atlas).toBeFocused()
   await expect(atlas).toHaveCSS('outline-style', 'solid')
+  await expect(logo).toHaveCSS('filter', 'none')
   await expect
-    .poll(() => atlas.locator('img').evaluate((image) => image.naturalWidth))
+    .poll(() => logo.evaluate((image) => image.naturalWidth))
     .toBeGreaterThan(0)
   expect(
     (await new AxeBuilder({ page }).include('.brand-carousel').analyze())

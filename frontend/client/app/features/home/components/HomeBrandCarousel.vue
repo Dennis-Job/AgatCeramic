@@ -190,6 +190,16 @@ watchPostEffect((cleanup) => {
   width: 112px;
   height: 48px;
   object-fit: contain;
+  filter: grayscale(1);
+  transition: filter 0.3s;
+}
+.brand-carousel__link:focus-visible img {
+  filter: none;
+}
+@media (hover: hover) {
+  .brand-carousel__link:hover img {
+    filter: none;
+  }
 }
 .brand-carousel__controls {
   padding-inline: 8px;
