@@ -6,6 +6,7 @@ import UiRichTextEditor from '../../../components/ui/UiRichTextEditor.vue'
 import HomePageBodyEditor from '../../homepage/components/HomePageBodyEditor.vue'
 import type { BodyContent, PageBlock } from '../types/block.types'
 import { blankBlockData } from '../validation/blocks'
+import AccordionBlockEditor from './AccordionBlockEditor.vue'
 import MiniCatalogEditor from './MiniCatalogEditor.vue'
 import SliderBlockEditor from './SliderBlockEditor.vue'
 
@@ -41,6 +42,11 @@ const body = computed<BodyContent>(() => ({
         />
       </div>
     </template>
+    <AccordionBlockEditor
+      v-else-if="block.type === 'accordion'"
+      :accordion="block.data"
+      :disabled="disabled"
+    />
     <template v-else-if="block.type === 'stores'">
       <UiField label="Заголовок блока" required
         ><UiInput v-model="block.data.title" required maxlength="255"

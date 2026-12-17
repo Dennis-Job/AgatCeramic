@@ -1229,6 +1229,102 @@ test('home block and SEO files retain independent pending guards until both are 
   })
 })
 
+test('a content manager configures accordion sections and saves their order', async ({
+  page,
+}) => {
+  const state = await fixture(page, ['content.manage'])
+  await page.goto('/content?page=7')
+  await page.getByRole('button', { name: 'Тип нового блока' }).click()
+  await page.getByRole('button', { name: 'Гармошка', exact: true }).click()
+  await page.getByRole('button', { name: 'Добавить блок', exact: true }).click()
+
+  const settings = page.getByRole('region', { name: 'Настройки: Гармошка' })
+  await settings.getByLabel('Заголовок блока (необязательно)').fill('Документы')
+  const title = settings.getByRole('textbox', { name: 'Заголовок раздела' })
+  const content = settings.getByRole('textbox', { name: 'Текст раздела' })
+  const save = page.getByRole('button', {
+    name: 'Сохранить черновик блоков',
+    exact: true,
+  })
+  await save.click()
+  await expect(page.getByRole('alert')).toContainText(
+    'Введите заголовок раздела 1 в блоке 2 «Гармошка».',
+  )
+  await title.fill('Политика конфиденциальности')
+  await save.click()
+  await expect(page.getByRole('alert')).toContainText(
+    'Введите текст раздела 1 в блоке 2 «Гармошка».',
+  )
+  expect(state.writes).toHaveLength(0)
+  await content.fill('Содержание политики')
+  await content.press('ControlOrMeta+a')
+  await settings.getByRole('button', { name: 'Жирный', exact: true }).click()
+
+  await settings.getByRole('button', { name: 'Добавить раздел' }).press('Enter')
+  await expect(title).toBeFocused()
+  await title.fill('Как изменить или отозвать согласие на обработку данных')
+  await content.fill('Порядок отзыва согласия')
+  await settings
+    .getByRole('button', { name: 'Поднять раздел 2' })
+    .press('Enter')
+  await expect(
+    settings.getByRole('button', { name: /^1\. Как изменить/ }),
+  ).toBeFocused()
+  await settings.getByRole('button', { name: 'Удалить раздел 1' }).click()
+  await expect(
+    page.getByRole('dialog', { name: 'Удалить раздел?' }),
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(
+    settings.getByRole('button', { name: 'Удалить раздел 1' }),
+  ).toBeFocused()
+
+  await settings.getByRole('button', { name: 'Добавить раздел' }).click()
+  await title.fill('Лишний раздел')
+  await settings.getByRole('button', { name: 'Удалить раздел 3' }).click()
+  await page.getByRole('button', { name: 'Удалить', exact: true }).click()
+  await expect(
+    settings.getByRole('button', { name: /Лишний раздел/ }),
+  ).toHaveCount(0)
+  await expect(title).toBeFocused()
+  await expect(content.locator('strong')).toHaveText('Содержание политики')
+
+  for (const width of [320, 640, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true)
+    await settings.screenshot({
+      path: test.info().outputPath(`accordion-editor-${width}.png`),
+    })
+  }
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+
+  const published = state.published()
+  await save.click()
+  await expect
+    .poll(() => state.stored().blocks?.[1])
+    .toMatchObject({
+      type: 'accordion',
+      enabled: true,
+      data: {
+        title: 'Документы',
+        items: [
+          { title: 'Как изменить или отозвать согласие на обработку данных' },
+          { title: 'Политика конфиденциальности' },
+        ],
+      },
+    })
+  expect(state.published()).toBe(published)
+  await page.reload()
+  await settings
+    .getByRole('button', { name: '2. Политика конфиденциальности' })
+    .click()
+  await expect(content.locator('strong')).toHaveText('Содержание политики')
+})
+
 test('inspector tabs preserve block edits and page settings in one saved draft', async ({
   page,
 }) => {

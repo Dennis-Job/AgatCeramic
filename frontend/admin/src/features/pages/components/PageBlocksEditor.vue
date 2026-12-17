@@ -32,7 +32,7 @@ import UiSelect from '../../../components/ui/UiSelect.vue'
 import ConfirmDialog from '../../../components/shared/ConfirmDialog.vue'
 import type { ContentPage } from '../types/page.types'
 import type { BlockType } from '../types/block.types'
-import { blockLabels } from '../validation/blocks'
+import { blockLabels, canAddBlock } from '../validation/blocks'
 import { usePageBlocks } from '../composables/usePageBlocks'
 import BlockSettings from './BlockSettings.vue'
 import HomePageSeoEditor from '../../homepage/components/HomePageSeoEditor.vue'
@@ -88,10 +88,7 @@ const selected = computed(
 )
 const allowed = computed(() =>
   Object.entries(blockLabels)
-    .filter(
-      ([type]) =>
-        type === 'text' || !blocks.value.some((block) => block.type === type),
-    )
+    .filter(([type]) => canAddBlock(type, blocks.value))
     .map(([value, label]) => ({ value, label })),
 )
 watch(editor.pending, (value) => emit('pending', value), { immediate: true })

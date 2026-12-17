@@ -152,6 +152,8 @@ export function mapContentBlock(
       return { ...common, type: 'guide', data: block.data }
     case 'text':
       return { ...common, type: 'text', data: block.data }
+    case 'accordion':
+      return block
     case 'stores':
       return { ...common, type: 'stores', data: block.data }
     case 'catalog':

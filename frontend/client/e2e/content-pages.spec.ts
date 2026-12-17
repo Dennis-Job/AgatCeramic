@@ -101,6 +101,165 @@ test('formatted text blocks preserve formatting in public SSR and saved preview'
   expect(hydrationErrors).toEqual([])
 })
 
+test('accordion content renders in SSR and opens from the keyboard in public and preview', async ({
+  baseURL,
+  browser,
+  context,
+  page,
+  request,
+}) => {
+  await request.get('http://127.0.0.1:8015/__scenario?name=accordion-page')
+  const html = await (await request.get('/about')).text()
+  expect(html).toMatch(/<details[^>]*><summary[^>]*>/)
+  expect(html).toMatch(/<strong[^>]*>Оплата при получении<\/strong>/)
+  expect(html).not.toContain('Условия из черновика')
+
+  const noJs = await browser.newContext({ baseURL, javaScriptEnabled: false })
+  try {
+    const publicPage = await noJs.newPage()
+    await publicPage.goto('/about')
+    await publicPage.locator('.accordion summary').first().press('Enter')
+    await expect(publicPage.getByText('Оплата при получении')).toBeVisible()
+  } finally {
+    await noJs.close()
+  }
+
+  const issues: string[] = []
+  page.on('console', (message) => {
+    if (/hydration/i.test(message.text())) issues.push(message.text())
+  })
+  page.on('pageerror', (error) => issues.push(error.message))
+  await context.addCookies([
+    {
+      name: 'preview_test_session',
+      value: 'employee',
+      url: 'http://127.0.0.1:8015',
+      sameSite: 'Lax',
+    },
+  ])
+  for (const [route, heading] of [
+    ['/about', 'Опубликованные условия'],
+    ['/preview/about', 'Условия из черновика'],
+  ] as const) {
+    await page.goto(route)
+    const accordion = page.getByRole('region', {
+      name: 'Документы для покупателей',
+    })
+    const first = accordion.locator('summary').first()
+    const second = accordion.locator('summary').last()
+    const sectionText = accordion.getByRole('heading', { name: heading })
+    await expect(sectionText).toBeHidden()
+    await first.focus()
+    await first.press('Enter')
+    await expect(first).toBeFocused()
+    await expect(sectionText).toBeVisible()
+    await first.press('Tab')
+    const contacts = accordion.getByRole('link', { name: 'Контакты магазина' })
+    await expect(contacts).toBeFocused()
+    await expect(contacts).toHaveAttribute('href', '/contacts')
+    await second.press('Space')
+    await expect(accordion.getByText('Текст второго раздела')).toBeVisible()
+    await expect(sectionText).toBeVisible()
+    for (const width of [320, 640, 768, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 900 })
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true)
+      await accordion.screenshot({
+        path: test
+          .info()
+          .outputPath(
+            `accordion-${route === '/about' ? 'public' : 'preview'}-${width}.png`,
+          ),
+      })
+    }
+    expect(
+      (await new AxeBuilder({ page }).include('.accordion').analyze())
+        .violations,
+    ).toEqual([])
+    await first.press('Enter')
+    await expect(sectionText).toBeHidden()
+    await expect(accordion.getByText('Текст второго раздела')).toBeVisible()
+  }
+  expect(issues).toEqual([])
+})
+
+test('accordion animates both directions and reverses during a rapid toggle', async ({
+  page,
+  request,
+}) => {
+  await request.get('http://127.0.0.1:8015/__scenario?name=accordion-page')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/about')
+  await page.evaluate(() => document.fonts.ready)
+
+  await expect(page.locator('.accordion')).toHaveClass(/accordion--enhanced/)
+  const details = page.locator('.accordion details').first()
+  const sizes = await details.evaluate(async (panel) => {
+    const summary = panel.querySelector('summary')!
+    const height = () => panel.getBoundingClientRect().height
+    const frame = () =>
+      new Promise<number>((resolve) => requestAnimationFrame(resolve))
+    const sample = async () => {
+      const heights: number[] = []
+      for (let index = 0; index < 5; index++) {
+        await frame()
+        heights.push(height())
+      }
+      return heights
+    }
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 450))
+
+    await frame()
+    const collapsed = height()
+    summary.click()
+    const openingHeights = await sample()
+    await settle()
+    const expanded = height()
+
+    summary.click()
+    const closingHeights = await sample()
+    summary.click()
+    await settle()
+
+    return {
+      collapsed,
+      openingHeights,
+      expanded,
+      closingHeights,
+      reopened: height(),
+    }
+  })
+  const isIntermediate = (height: number) =>
+    height > sizes.collapsed && height < sizes.expanded
+  expect(sizes.openingHeights.some(isIntermediate)).toBe(true)
+  expect(sizes.closingHeights.some(isIntermediate)).toBe(true)
+  expect(sizes.reopened).toBe(sizes.expanded)
+
+  const first = details.locator('summary')
+  const next = page.locator('.accordion summary').nth(1)
+  await first.press('Enter')
+  await first.press('Tab')
+  await expect(next).toBeFocused()
+  await expect(details.locator('.accordion__panel')).not.toHaveAttribute(
+    'inert',
+  )
+  await first.press('Enter')
+  await expect(details).toHaveAttribute('open')
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  const reduced = await details.evaluate((panel) => {
+    panel.querySelector('summary')!.click()
+    return {
+      height: panel.getBoundingClientRect().height,
+      animations: panel.getAnimations({ subtree: true }).length,
+    }
+  })
+  expect(reduced).toEqual({ height: sizes.collapsed, animations: 0 })
+})
+
 test('responsive routes, accessible states and navigation', async ({
   page,
 }, testInfo) => {

@@ -32,7 +32,9 @@ class PageBlocks
 
     public const HOME_TYPES = ['hero', 'marquee', 'categories', 'materials', 'promo', 'about', 'guide'];
 
-    public const TYPES = [...self::HOME_TYPES, 'text', 'stores', 'catalog'];
+    public const REPEATABLE_TYPES = ['text', 'accordion'];
+
+    public const TYPES = [...self::HOME_TYPES, ...self::REPEATABLE_TYPES, 'stores', 'catalog'];
 
     public const RESERVED_SLUGS = ['home', 'contacts', 'about', 'catalog'];
 

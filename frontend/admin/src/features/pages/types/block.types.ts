@@ -23,9 +23,19 @@ export type MiniCatalogBlock = {
   description: string
   tabs?: MiniCatalogTab[]
 }
+export type AccordionItem = {
+  id: string
+  title: string
+  content: JSONContent | null
+}
+export type AccordionBlock = {
+  title: string
+  items: AccordionItem[]
+}
 export type BlockData = BodyContent & {
   hero: { slider_id: number | null }
   text: { title: string; body: string; content?: JSONContent | null }
+  accordion: AccordionBlock
   stores: { title: string }
   catalog: MiniCatalogBlock
 }

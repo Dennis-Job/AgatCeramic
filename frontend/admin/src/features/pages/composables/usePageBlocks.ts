@@ -2,7 +2,12 @@ import { computed, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
 import { savePage, publishPage } from '../services/pages'
 import type { ContentPage, PagePayload } from '../types/page.types'
 import type { BlockType } from '../types/block.types'
-import { createBlock, moveBlock } from '../validation/blocks'
+import {
+  accordionValidationError,
+  canAddBlock,
+  createBlock,
+  moveBlock,
+} from '../validation/blocks'
 import { defaultPageSeo } from '../validation/seo'
 
 export function usePageBlocks(
@@ -56,11 +61,7 @@ export function usePageBlocks(
 
   function add(type: BlockType): string | null {
     const blocks = form.value.blocks!
-    if (
-      busy.value ||
-      blocks.length >= 40 ||
-      (type !== 'text' && blocks.some((block) => block.type === type))
-    )
+    if (busy.value || blocks.length >= 40 || !canAddBlock(type, blocks))
       return null
     const block = createBlock(type)
     blocks.push(block)
@@ -69,9 +70,10 @@ export function usePageBlocks(
 
   async function save(): Promise<void> {
     if (busy.value || resourceDirty.value) return
-    busy.value = true
-    error.value = ''
     success.value = ''
+    error.value = accordionValidationError(form.value.blocks ?? [])
+    if (error.value) return
+    busy.value = true
     const submitted = JSON.parse(JSON.stringify(form.value)) as PagePayload
     try {
       const page = await savePage(toValue(source).id, submitted)

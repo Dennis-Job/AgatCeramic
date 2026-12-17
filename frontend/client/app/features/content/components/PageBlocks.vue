@@ -10,6 +10,7 @@ import HomeAbout from '~/features/home/components/HomeAbout.vue'
 import HomeGuide from '~/features/home/components/HomeGuide.vue'
 import StoreContacts from './StoreContacts.vue'
 import MiniCatalog from './MiniCatalog.vue'
+import AccordionBlock from './AccordionBlock.vue'
 
 const props = defineProps<{
   blocks: ContentBlock[]
@@ -72,6 +73,10 @@ const blocks = computed(() =>
         <p v-else-if="block.data.body">{{ block.data.body }}</p>
       </div>
     </section>
+    <AccordionBlock
+      v-else-if="block.type === 'accordion'"
+      :content="block.data"
+    />
     <StoreContacts
       v-else-if="block.type === 'stores'"
       :title="block.data.title"

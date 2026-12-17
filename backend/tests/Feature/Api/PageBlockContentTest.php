@@ -147,6 +147,47 @@ class PageBlockContentTest extends TestCase
             ->assertJsonMissingPath('data.blocks.0.data.content');
     }
 
+    public function test_accordion_sections_keep_their_order_and_formatting_through_preview_and_publication(): void
+    {
+        $this->actingAs($this->manager());
+        $page = Page::query()->where('slug', 'about')->sole();
+        $base = '/api/v1/admin/pages/'.$page->id;
+        $original = $this->getJson('/api/v1/pages/about')->assertOk()->json('data.blocks');
+        $content = ['type' => 'doc', 'content' => [
+            ['type' => 'paragraph', 'content' => [
+                ['type' => 'text', 'text' => 'Условия '],
+                ['type' => 'text', 'text' => 'доставки', 'marks' => [['type' => 'bold']]],
+                ['type' => 'text', 'text' => ' в магазине'],
+            ]],
+        ]];
+        $first = ['id' => 'b5aad856-f076-46db-903d-cb3893956fca', 'title' => 'Доставка', 'content' => $content];
+        $second = ['id' => '25e854ef-70ea-49c7-9e50-964ea71c4540', 'title' => 'Оплата', 'content' => $content];
+        $blocks = [
+            ['id' => 'accordion-top', 'type' => 'accordion', 'enabled' => true, 'data' => ['title' => '', 'items' => [$second, $first]]],
+            ['id' => 'accordion-bottom', 'type' => 'accordion', 'enabled' => false, 'data' => ['title' => 'Дополнительно', 'items' => [$first]]],
+        ];
+        $this->patchJson($base, ['blocks' => $blocks])->assertOk()->assertJsonPath('data.blocks', $blocks);
+        $this->getJson('/api/v1/admin/content-preview/about')->assertOk()->assertJsonPath('data.page.blocks', [$blocks[0]]);
+        $this->getJson('/api/v1/pages/about')->assertOk()->assertJsonPath('data.blocks', $original);
+        $this->postJson($base.'/publish')->assertOk();
+        $this->getJson('/api/v1/pages/about')->assertOk()->assertJsonPath('data.blocks', [$blocks[0]]);
+
+        $invalid = $blocks[0];
+        $invalid['data']['items'] = [$first, $first];
+        $this->patchJson($base, ['blocks' => [$invalid]])->assertUnprocessable()
+            ->assertJsonValidationErrors('blocks.0.data.items.1.id', 'error.details');
+        $invalid['data']['items'] = [$first];
+        $invalid['data']['items'][0]['content']['content'][0]['content'][1]['marks'] = [
+            ['type' => 'link', 'attrs' => ['href' => 'javascript:alert(1)']],
+        ];
+        $this->patchJson($base, ['blocks' => [$invalid]])->assertUnprocessable()
+            ->assertJsonValidationErrors('blocks.0.data.items.0.content', 'error.details');
+        $invalid['data']['items'] = [];
+        $this->patchJson($base, ['blocks' => [$invalid]])->assertUnprocessable()
+            ->assertJsonValidationErrors('blocks.0.data.items', 'error.details');
+        $this->actingAs($this->manager('analyst'))->patchJson($base, ['blocks' => $blocks])->assertForbidden();
+    }
+
     public function test_blocks_reject_unknown_types_unknown_fields_duplicates_unsafe_links_and_unavailable_media(): void
     {
         $actor = $this->manager();

@@ -46,6 +46,10 @@ export interface ContentBlockData {
     items: { title: string; description: string }[]
   }
   text: { title: string; body: string; content?: FormattedTextNode | null }
+  accordion: {
+    title: string
+    items: { id: string; title: string; content: FormattedTextNode }[]
+  }
   stores: { title: string }
   catalog: {
     title: string
@@ -76,7 +80,7 @@ export interface BannerItemDto {
 
 export interface ContentBlockDataDto extends Pick<
   ContentBlockData,
-  'marquee' | 'guide' | 'text' | 'stores'
+  'marquee' | 'guide' | 'text' | 'accordion' | 'stores'
 > {
   hero: { slider_id: number | null; slides?: SlideDto[] }
   categories: Required<SectionIntro> & {

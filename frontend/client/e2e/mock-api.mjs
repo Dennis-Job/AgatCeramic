@@ -404,6 +404,38 @@ function formattedTextBlock(draft = false) {
   }
 }
 
+function accordionBlock(draft = false) {
+  return {
+    id: 'accordion',
+    type: 'accordion',
+    enabled: true,
+    data: {
+      title: 'Документы для покупателей',
+      items: [
+        {
+          id: 'd48eabb3-fece-472c-8b94-4c52a32855ea',
+          title: 'Условия покупки',
+          content: formattedTextBlock(draft).data.content,
+        },
+        {
+          id: '404219ce-7ba1-417c-850f-de41b71e6748',
+          title:
+            'Как изменить или отозвать согласие на обработку персональных данных',
+          content: {
+            type: 'doc',
+            content: [
+              {
+                type: 'paragraph',
+                content: [{ type: 'text', text: 'Текст второго раздела' }],
+              },
+            ],
+          },
+        },
+      ],
+    },
+  }
+}
+
 function miniCatalogBlock(draft = false) {
   const primary = {
     ...storefrontProducts[0],
@@ -698,6 +730,9 @@ createServer(async (request, response) => {
             ...(scenario === 'formatted-page-text' && slug === 'about'
               ? [formattedTextBlock(true)]
               : []),
+            ...(scenario === 'accordion-page' && slug === 'about'
+              ? [accordionBlock(true)]
+              : []),
             {
               id: 'draft-text',
               type: 'text',
@@ -934,6 +969,8 @@ createServer(async (request, response) => {
       blocks = [...blocks, miniCatalogBlock()]
     if (slug === 'about' && scenario === 'formatted-page-text')
       blocks = [...blocks, formattedTextBlock()]
+    if (slug === 'about' && scenario === 'accordion-page')
+      blocks = [...blocks, accordionBlock()]
     if (scenario === 'long-strings')
       blocks = [
         {

@@ -1,4 +1,10 @@
-import type { BlockData, BlockType, PageBlock } from '../types/block.types'
+import type { JSONContent } from '@tiptap/vue-3'
+import type {
+  AccordionItem,
+  BlockData,
+  BlockType,
+  PageBlock,
+} from '../types/block.types'
 
 export const blockLabels: Record<BlockType, string> = {
   hero: 'Слайдер',
@@ -9,8 +15,40 @@ export const blockLabels: Record<BlockType, string> = {
   about: 'О проекте',
   guide: 'Советы',
   text: 'Текст',
+  accordion: 'Гармошка',
   stores: 'Магазины',
   catalog: 'Каталог',
+}
+
+export function canAddBlock(type: string, blocks: PageBlock[]): boolean {
+  return (
+    type === 'text' ||
+    type === 'accordion' ||
+    !blocks.some((block) => block.type === type)
+  )
+}
+
+export function createAccordionItem(): AccordionItem {
+  return { id: crypto.randomUUID(), title: '', content: null }
+}
+
+function hasText(node: JSONContent | null): boolean {
+  return Boolean(
+    (node?.text && /[^\s\p{Z}\p{Cf}]/u.test(node.text)) ||
+    node?.content?.some(hasText),
+  )
+}
+
+export function accordionValidationError(blocks: PageBlock[]): string {
+  for (const [blockIndex, block] of blocks.entries()) {
+    if (block.type !== 'accordion') continue
+    for (const [sectionIndex, item] of block.data.items.entries()) {
+      const location = `раздела ${sectionIndex + 1} в блоке ${blockIndex + 1} «Гармошка»`
+      if (!item.title.trim()) return `Введите заголовок ${location}.`
+      if (!hasText(item.content)) return `Введите текст ${location}.`
+    }
+  }
+  return ''
 }
 
 export function blankBlockData(): BlockData {
@@ -44,6 +82,7 @@ export function blankBlockData(): BlockData {
     },
     guide: { eyebrow: '', title: '', items: [{ title: '', description: '' }] },
     text: { title: '', body: '' },
+    accordion: { title: '', items: [] },
     stores: { title: '' },
     catalog: { title: '', description: '', tabs: [] },
   }
@@ -54,12 +93,15 @@ export function createBlock(type: BlockType): PageBlock {
     id: `${type}-${crypto.randomUUID()}`,
     type,
     enabled: true,
-    data: blankBlockData()[type],
+    data:
+      type === 'accordion'
+        ? { title: '', items: [createAccordionItem()] }
+        : blankBlockData()[type],
   } as PageBlock
 }
 
 export function moveBlock(
-  blocks: PageBlock[],
+  blocks: { id: string }[],
   id: string,
   offset: -1 | 1,
 ): void {

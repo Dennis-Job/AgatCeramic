@@ -31,6 +31,16 @@ trait ValidatesPageContent
                 // TrimStrings would remove spaces at the boundaries of formatted spans.
                 Arr::set($input, $dataPath.'.content', $rawData['content']);
             }
+            if ($type === 'accordion' && is_array($data)) {
+                $fields[] = $dataPath.'.title';
+                $items = $data['items'] ?? null;
+                foreach (is_array($items) ? array_keys($items) : [] as $itemIndex) {
+                    $contentPath = $dataPath.'.items.'.$itemIndex.'.content';
+                    if (is_array($rawPayload) && Arr::has($rawPayload, $contentPath)) {
+                        Arr::set($input, $contentPath, Arr::get($rawPayload, $contentPath));
+                    }
+                }
+            }
             if ($type === 'catalog' && is_array($data)) {
                 $fields = [...$fields, ...$this->catalogCardTextPaths($index, $data['tabs'] ?? null)];
             }
@@ -107,6 +117,8 @@ trait ValidatesPageContent
                 $rules[$prefix.'.slider_id'] = ['present', 'nullable', 'integer', Rule::exists('sliders', 'id')];
             } elseif ($type === 'catalog') {
                 $rules += $this->catalogRules($prefix);
+            } elseif ($type === 'accordion') {
+                $rules += $this->accordionRules($prefix);
             } elseif (in_array($type, ['text', 'stores'], true)) {
                 $keys = $type === 'text' ? 'title,body,content' : 'title';
                 $rules[$prefix] = ['required', 'array:'.$keys];
@@ -136,6 +148,22 @@ trait ValidatesPageContent
         }
 
         return $rules;
+    }
+
+    /** @return array<string, list<mixed>> */
+    private function accordionRules(string $prefix): array
+    {
+        $item = $prefix.'.items.*';
+
+        return [
+            $prefix => ['required', 'array:title,items'],
+            $prefix.'.title' => ['present', 'string', 'max:255'],
+            $prefix.'.items' => ['required', 'array', 'list', 'min:1', 'max:20'],
+            $item => ['required', 'array:id,title,content'],
+            $item.'.id' => ['required', 'uuid', 'distinct:strict'],
+            $item.'.title' => ['required', 'string', 'max:255'],
+            $item.'.content' => ['bail', 'required', 'array', new RichTextContentRule(maxTextLength: 100000)],
+        ];
     }
 
     /** @return array<string, list<mixed>> */
@@ -177,7 +205,7 @@ trait ValidatesPageContent
             $blocks = $this->input('blocks', []);
             foreach (is_array($blocks) ? $blocks : [] as $index => $block) {
                 $type = is_array($block) ? ($block['type'] ?? null) : null;
-                if (! is_string($type) || $type === 'text') {
+                if (! is_string($type) || in_array($type, PageBlocks::REPEATABLE_TYPES, true)) {
                     continue;
                 }
                 if (in_array($type, $seen, true)) {
