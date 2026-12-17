@@ -1,3 +1,4 @@
+import type { JSONContent } from '@tiptap/vue-3'
 import type { HomePageContent } from '../../homepage/types/homepage.types'
 
 export type BodyBlockType =
@@ -24,7 +25,7 @@ export type MiniCatalogBlock = {
 }
 export type BlockData = BodyContent & {
   hero: { slider_id: number | null }
-  text: { title: string; body: string }
+  text: { title: string; body: string; content?: JSONContent | null }
   stores: { title: string }
   catalog: MiniCatalogBlock
 }

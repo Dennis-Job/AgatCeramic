@@ -2,7 +2,7 @@
 
 namespace App\Http\Requests\Api\V1\Admin;
 
-use App\Rules\LegalDocumentContentRule;
+use App\Rules\RichTextContentRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -34,7 +34,7 @@ class StoreLegalDocumentVersionRequest extends FormRequest
             'type' => ['required', Rule::in(['offer', 'privacy_policy', 'consent'])],
             'version' => ['required', 'string', 'max:64', 'regex:/^[A-Za-z0-9._-]+$/', Rule::unique('legal_document_versions', 'version')->where('type', is_string($type) ? $type : '')],
             'body' => ['required', 'string', 'max:200000'],
-            'content' => ['nullable', new LegalDocumentContentRule],
+            'content' => ['nullable', new RichTextContentRule],
         ];
     }
 }

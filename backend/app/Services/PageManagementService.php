@@ -7,6 +7,7 @@ use App\Models\Media;
 use App\Models\Page;
 use App\Models\User;
 use App\Support\PageBlocks;
+use App\Support\RichTextContent;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -15,11 +16,14 @@ class PageManagementService
     public function __construct(
         private readonly AuditLogService $auditLogService,
         private readonly SeoRedirectHistory $redirects,
+        private readonly RichTextContent $richText,
     ) {}
 
     /** @param array<string, mixed> $attributes */
     public function create(User $actor, array $attributes): Page
     {
+        $attributes = $this->withTextBlockBodies($attributes);
+
         return DB::transaction(function () use ($actor, $attributes): Page {
             // Serialize URL-only references with media cleanup, before page/media locks.
             HomePage::query()->lockForUpdate()->findOrFail(1);
@@ -41,6 +45,8 @@ class PageManagementService
     /** @param array<string, mixed> $attributes */
     public function update(User $actor, Page $page, array $attributes): Page
     {
+        $attributes = $this->withTextBlockBodies($attributes);
+
         return DB::transaction(function () use ($actor, $page, $attributes): Page {
             // Same lock order as the legacy home editor and media removal.
             $home = HomePage::query()->lockForUpdate()->findOrFail(1);
@@ -52,6 +58,9 @@ class PageManagementService
                 $blocks = $page->blocks;
                 foreach ($blocks as &$block) {
                     if ($block['type'] === 'text' && $block['id'] === 'body') {
+                        if ($block['data']['body'] !== $attributes['body']) {
+                            unset($block['data']['content']);
+                        }
                         $block['data']['body'] = $attributes['body'];
                         $block['data']['title'] = $attributes['title'] ?? $page->title;
                     }
@@ -71,6 +80,32 @@ class PageManagementService
 
             return $page;
         });
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    private function withTextBlockBodies(array $attributes): array
+    {
+        $blocks = $attributes['blocks'] ?? null;
+        if (! is_array($blocks)) {
+            return $attributes;
+        }
+
+        foreach ($blocks as $index => $block) {
+            if (! is_array($block) || ($block['type'] ?? null) !== 'text') {
+                continue;
+            }
+            $data = $block['data'] ?? null;
+            if (is_array($data) && isset($data['content'])) {
+                $data['body'] = $this->richText->toPlainText($data['content'], requireText: false);
+                $blocks[$index] = [...$block, 'data' => $data];
+            }
+        }
+        $attributes['blocks'] = $blocks;
+
+        return $attributes;
     }
 
     public function delete(User $actor, Page $page): void

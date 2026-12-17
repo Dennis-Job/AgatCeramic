@@ -102,6 +102,51 @@ class PageBlockContentTest extends TestCase
         $this->actingAs($actor)->patchJson('/api/v1/admin/pages/'.$page->id, ['is_published' => true])->assertUnprocessable();
     }
 
+    public function test_formatted_text_survives_draft_preview_and_publication_and_keeps_a_plain_fallback(): void
+    {
+        $this->actingAs($this->manager());
+        $id = $this->postJson('/api/v1/admin/pages', [
+            'title' => 'Условия', 'slug' => 'formatted-terms', 'body' => 'Старый текст',
+        ])->assertCreated()->json('data.id');
+        $url = '/api/v1/admin/pages/'.$id;
+        $this->postJson($url.'/publish')->assertOk();
+        $content = ['type' => 'doc', 'content' => [
+            ['type' => 'paragraph', 'attrs' => ['textAlign' => 'right'], 'content' => [
+                ['type' => 'text', 'text' => 'Условия '],
+                ['type' => 'text', 'text' => 'доставки', 'marks' => [['type' => 'bold']]],
+                ['type' => 'text', 'text' => ' и '],
+                ['type' => 'text', 'text' => 'контакты', 'marks' => [['type' => 'link', 'attrs' => ['href' => '/contacts']]]],
+            ]],
+        ]];
+        $block = ['id' => 'body', 'type' => 'text', 'enabled' => true, 'data' => [
+            'title' => 'Условия', 'body' => 'Временный текст', 'content' => $content,
+        ]];
+        $this->patchJson($url, ['blocks' => [$block]])->assertOk()
+            ->assertJsonPath('data.blocks.0.data.body', 'Условия доставки и контакты')
+            ->assertJsonPath('data.blocks.0.data.content', $content);
+        $this->getJson('/api/v1/admin/content-preview/formatted-terms')->assertOk()
+            ->assertJsonPath('data.page.blocks.0.data.content', $content);
+        $this->getJson('/api/v1/pages/formatted-terms')->assertOk()
+            ->assertJsonPath('data.blocks.0.data.body', 'Старый текст')
+            ->assertJsonMissingPath('data.blocks.0.data.content');
+        $this->postJson($url.'/publish')->assertOk();
+        $this->getJson('/api/v1/pages/formatted-terms')->assertOk()
+            ->assertJsonPath('data.blocks.0.data.content', $content);
+
+        $block['data']['content']['content'][0]['content'][3]['marks'][0]['attrs']['href'] = 'javascript:alert(1)';
+        $this->patchJson($url, ['blocks' => [$block]])->assertUnprocessable()
+            ->assertJsonValidationErrors('blocks.0.data.content', 'error.details');
+        $block['data']['content'] = '';
+        $this->patchJson($url, ['blocks' => [$block]])->assertUnprocessable()
+            ->assertJsonValidationErrors('blocks.0.data.content', 'error.details');
+        $block['data']['content'] = ['type' => 'doc', 'content' => [['type' => 'paragraph']]];
+        $this->patchJson($url, ['blocks' => [$block]])->assertOk()
+            ->assertJsonPath('data.blocks.0.data.body', '');
+        $this->patchJson($url, ['body' => 'Новый обычный текст'])->assertOk()
+            ->assertJsonPath('data.blocks.0.data.body', 'Новый обычный текст')
+            ->assertJsonMissingPath('data.blocks.0.data.content');
+    }
+
     public function test_blocks_reject_unknown_types_unknown_fields_duplicates_unsafe_links_and_unavailable_media(): void
     {
         $actor = $this->manager();

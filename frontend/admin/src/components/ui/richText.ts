@@ -40,7 +40,7 @@ export function documentContent(node: JSONContent): JSONContent {
   if (node.type === 'orderedList' && node.attrs?.start !== 1)
     attrs.start = node.attrs?.start
   if (Object.keys(attrs).length) result.attrs = attrs
-  if (node.marks?.length)
+  if (node.type === 'text' && node.marks?.length)
     result.marks = node.marks.flatMap((mark) => {
       if (mark.type === 'link')
         return safeRichTextLink(mark.attrs?.href ?? '')

@@ -5,9 +5,9 @@ namespace App\Support;
 use InvalidArgumentException;
 use JsonException;
 
-final class LegalDocumentContent
+final class RichTextContent
 {
-    public function toPlainText(mixed $content): string
+    public function toPlainText(mixed $content, bool $requireText = true): string
     {
         try {
             $serialized = json_encode($content, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES, 64);
@@ -19,7 +19,7 @@ final class LegalDocumentContent
         }
         $count = 0;
         $text = $this->node($content, ['doc'], 0, $count);
-        if (preg_match('/[^\s\p{Z}\p{Cf}]/u', $text) !== 1) {
+        if ($requireText && preg_match('/[^\s\p{Z}\p{Cf}]/u', $text) !== 1) {
             throw new InvalidArgumentException('Введите текст документа.');
         }
 

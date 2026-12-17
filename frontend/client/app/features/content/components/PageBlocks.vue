@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ContentBlock } from '~/types/contentPage'
+import UiFormattedText from '~/components/ui/UiFormattedText.vue'
 import HomeHero from '~/features/home/components/HomeHero.vue'
 import HomeMarquee from '~/features/home/components/HomeMarquee.vue'
 import HomeCategories from '~/features/home/components/HomeCategories.vue'
@@ -63,7 +64,12 @@ const blocks = computed(() =>
     <section v-else-if="block.type === 'text'" class="section">
       <div class="container text-block">
         <h2 v-if="block.data.title">{{ block.data.title }}</h2>
-        <p v-if="block.data.body">{{ block.data.body }}</p>
+        <UiFormattedText
+          v-if="block.data.content?.type === 'doc'"
+          class="text-block__content"
+          :content="block.data.content"
+        />
+        <p v-else-if="block.data.body">{{ block.data.body }}</p>
       </div>
     </section>
     <StoreContacts
@@ -78,6 +84,9 @@ const blocks = computed(() =>
 .text-block {
   max-width: 880px;
   overflow-wrap: anywhere;
+}
+.text-block__content {
+  color: var(--color-muted);
 }
 h2 {
   margin: 0 0 28px;

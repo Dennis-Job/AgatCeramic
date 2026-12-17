@@ -39,6 +39,68 @@ test('published content and SEO are in SSR HTML; blocks preserve order and escap
   expect(issues).toEqual([])
 })
 
+test('formatted text blocks preserve formatting in public SSR and saved preview', async ({
+  context,
+  page,
+  request,
+}, testInfo) => {
+  await request.get('http://127.0.0.1:8015/__scenario?name=formatted-page-text')
+  const html = await (await request.get('/about')).text()
+  expect(html).toMatch(/<strong[^>]*>Оплата при получении<\/strong>/)
+  expect(html).not.toContain('Условия из черновика')
+  const previewHtml = await (await request.get('/preview/about')).text()
+  expect(previewHtml).not.toContain('Условия из черновика')
+
+  const hydrationErrors: string[] = []
+  page.on('console', (message) => {
+    if (/hydration/i.test(message.text())) hydrationErrors.push(message.text())
+  })
+  page.on('pageerror', (error) => hydrationErrors.push(error.message))
+  await context.addCookies([
+    {
+      name: 'preview_test_session',
+      value: 'employee',
+      url: 'http://127.0.0.1:8015',
+      sameSite: 'Lax',
+    },
+  ])
+  for (const [route, heading] of [
+    ['/about', 'Опубликованные условия'],
+    ['/preview/about', 'Условия из черновика'],
+  ] as const) {
+    await page.goto(route)
+    const block = page.locator('.ui-formatted-text')
+    await expect(
+      block.getByRole('heading', { name: heading, level: 3 }),
+    ).toHaveCSS('text-align', 'right')
+    await expect(block.getByRole('listitem').locator('strong')).toHaveText(
+      'Оплата при получении',
+    )
+    const link = block.getByRole('link', { name: 'Контакты магазина' })
+    await expect(link).toHaveAttribute('href', '/contacts')
+    for (const width of [320, 640, 768, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 900 })
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true)
+      await block.screenshot({
+        path: testInfo.outputPath(
+          `${route === '/about' ? 'public' : 'preview'}-text-block-${width}.png`,
+        ),
+      })
+    }
+    await link.focus()
+    await expect(link).toBeFocused()
+    expect(
+      (await new AxeBuilder({ page }).include('.ui-formatted-text').analyze())
+        .violations,
+    ).toEqual([])
+  }
+  expect(hydrationErrors).toEqual([])
+})
+
 test('responsive routes, accessible states and navigation', async ({
   page,
 }, testInfo) => {

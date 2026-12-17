@@ -1,4 +1,5 @@
 import type { ProductCard } from '~/features/product/types/product'
+import type { FormattedTextNode } from '~/utils/formattedText'
 
 export interface HomeSlide {
   id: string
@@ -44,7 +45,7 @@ export interface ContentBlockData {
   guide: Pick<SectionIntro, 'eyebrow' | 'title'> & {
     items: { title: string; description: string }[]
   }
-  text: { title: string; body: string }
+  text: { title: string; body: string; content?: FormattedTextNode | null }
   stores: { title: string }
   catalog: {
     title: string

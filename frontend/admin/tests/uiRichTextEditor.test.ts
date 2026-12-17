@@ -46,6 +46,30 @@ describe('UiRichTextEditor', () => {
     ])
       expect(safeRichTextLink(href)).toBe(true)
   })
+
+  it('keeps pasted line breaks without inline marks', () => {
+    expect(
+      documentContent({ type: 'hardBreak', marks: [{ type: 'bold' }] }),
+    ).toEqual({ type: 'hardBreak' })
+  })
+
+  it('disables and re-enables editing without changing a legacy value', async () => {
+    const wrapper = mount(UiRichTextEditor, {
+      props: { body: 'Прежний текст' },
+    })
+    const text = () => wrapper.get('[role="textbox"]')
+    await vi.waitFor(() =>
+      expect(text().attributes('contenteditable')).toBe('true'),
+    )
+    await wrapper.setProps({ disabled: true })
+    expect(text().attributes('contenteditable')).toBe('false')
+    await wrapper.setProps({ disabled: false })
+    expect(text().attributes('contenteditable')).toBe('true')
+    expect(text().text()).toBe('Прежний текст')
+    expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+    expect(wrapper.emitted('update:body')).toBeUndefined()
+    wrapper.unmount()
+  })
   it('renders saved formatting and alignment in read-only preview', async () => {
     const wrapper = mount(UiRichTextEditor, {
       props: {

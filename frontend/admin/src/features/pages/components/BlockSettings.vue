@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import UiField from '../../../components/ui/UiField.vue'
 import UiInput from '../../../components/ui/UiInput.vue'
-import UiTextarea from '../../../components/ui/UiTextarea.vue'
+import UiRichTextEditor from '../../../components/ui/UiRichTextEditor.vue'
 import HomePageBodyEditor from '../../homepage/components/HomePageBodyEditor.vue'
 import type { BodyContent, PageBlock } from '../types/block.types'
 import { blankBlockData } from '../validation/blocks'
@@ -31,13 +31,15 @@ const body = computed<BodyContent>(() => ({
       <UiField label="Заголовок блока" required
         ><UiInput v-model="block.data.title" required maxlength="255"
       /></UiField>
-      <UiField label="Текст блока" help="Обычный текст; HTML не исполняется."
-        ><UiTextarea
-          v-model="block.data.body"
-          compact
-          rows="5"
-          maxlength="100000"
-      /></UiField>
+      <div class="space-y-2">
+        <p class="text-sm font-medium text-gray-500">Текст блока</p>
+        <UiRichTextEditor
+          v-model="block.data.content"
+          v-model:body="block.data.body"
+          label="Текст блока"
+          :disabled="disabled"
+        />
+      </div>
     </template>
     <template v-else-if="block.type === 'stores'">
       <UiField label="Заголовок блока" required

@@ -351,6 +351,59 @@ function bannerBlocks() {
   }
   return blocks
 }
+function formattedTextBlock(draft = false) {
+  const heading = draft ? 'Условия из черновика' : 'Опубликованные условия'
+  return {
+    id: 'formatted-text',
+    type: 'text',
+    enabled: true,
+    data: {
+      title: 'Информация для покупателей',
+      body: `${heading}\nОплата при получении\nКонтакты магазина`,
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'heading',
+            attrs: { level: 3, textAlign: 'right' },
+            content: [{ type: 'text', text: heading }],
+          },
+          {
+            type: 'bulletList',
+            content: [
+              {
+                type: 'listItem',
+                content: [
+                  {
+                    type: 'paragraph',
+                    content: [
+                      {
+                        type: 'text',
+                        text: 'Оплата при получении',
+                        marks: [{ type: 'bold' }],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            type: 'paragraph',
+            content: [
+              {
+                type: 'text',
+                text: 'Контакты магазина',
+                marks: [{ type: 'link', attrs: { href: '/contacts' } }],
+              },
+            ],
+          },
+        ],
+      },
+    },
+  }
+}
+
 function miniCatalogBlock(draft = false) {
   const primary = {
     ...storefrontProducts[0],
@@ -642,6 +695,9 @@ createServer(async (request, response) => {
             ...(scenario === 'mini-catalog' && slug === 'home'
               ? [miniCatalogBlock(true)]
               : []),
+            ...(scenario === 'formatted-page-text' && slug === 'about'
+              ? [formattedTextBlock(true)]
+              : []),
             {
               id: 'draft-text',
               type: 'text',
@@ -876,6 +932,8 @@ createServer(async (request, response) => {
             ]
     if (slug === 'about' && scenario.startsWith('mini-catalog'))
       blocks = [...blocks, miniCatalogBlock()]
+    if (slug === 'about' && scenario === 'formatted-page-text')
+      blocks = [...blocks, formattedTextBlock()]
     if (scenario === 'long-strings')
       blocks = [
         {

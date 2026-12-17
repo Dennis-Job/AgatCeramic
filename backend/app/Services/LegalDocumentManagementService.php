@@ -5,7 +5,7 @@ namespace App\Services;
 use App\Models\ComplianceApproval;
 use App\Models\LegalDocumentVersion;
 use App\Models\User;
-use App\Support\LegalDocumentContent;
+use App\Support\RichTextContent;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -13,7 +13,7 @@ class LegalDocumentManagementService
 {
     public function __construct(
         private readonly AuditLogService $auditLogService,
-        private readonly LegalDocumentContent $documentContent,
+        private readonly RichTextContent $documentContent,
     ) {}
 
     /** @param array<string, mixed> $attributes */

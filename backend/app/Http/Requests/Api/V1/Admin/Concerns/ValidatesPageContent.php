@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Api\V1\Admin\Concerns;
 
 use App\Http\Requests\Api\V1\Admin\UpdateHomePageRequest;
+use App\Rules\RichTextContentRule;
 use App\Rules\SafeSiteUrl;
 use App\Support\PageBlocks;
 use Illuminate\Support\Arr;
@@ -17,12 +18,19 @@ trait ValidatesPageContent
         $input = $this->all();
         $fields = ['body', 'seo.description', 'seo.og_title', 'seo.og_description', 'intro.image_alt'];
         $blocks = $this->input('blocks', []);
+        $rawPayload = $this->isJson() ? json_decode($this->getContent(), true) : null;
         foreach (is_array($blocks) ? $blocks : [] as $index => $block) {
             $type = is_array($block) ? ($block['type'] ?? null) : null;
             if (in_array($type, ['text', 'catalog'], true)) {
                 $fields[] = 'blocks.'.$index.'.data.'.($type === 'text' ? 'body' : 'description');
             }
             $data = is_array($block) ? ($block['data'] ?? null) : null;
+            $dataPath = 'blocks.'.$index.'.data';
+            $rawData = Arr::get(is_array($rawPayload) ? $rawPayload : [], $dataPath);
+            if ($type === 'text' && is_array($rawData) && array_key_exists('content', $rawData)) {
+                // TrimStrings would remove spaces at the boundaries of formatted spans.
+                Arr::set($input, $dataPath.'.content', $rawData['content']);
+            }
             if ($type === 'catalog' && is_array($data)) {
                 $fields = [...$fields, ...$this->catalogCardTextPaths($index, $data['tabs'] ?? null)];
             }
@@ -100,11 +108,18 @@ trait ValidatesPageContent
             } elseif ($type === 'catalog') {
                 $rules += $this->catalogRules($prefix);
             } elseif (in_array($type, ['text', 'stores'], true)) {
-                $keys = $type === 'text' ? 'title,body' : 'title';
+                $keys = $type === 'text' ? 'title,body,content' : 'title';
                 $rules[$prefix] = ['required', 'array:'.$keys];
                 $rules[$prefix.'.title'] = ['required', 'string', 'max:255'];
                 if ($type === 'text') {
                     $rules[$prefix.'.body'] = ['present', 'string', 'max:100000'];
+                    $rules[$prefix.'.content'] = [
+                        'bail',
+                        'nullable',
+                        Rule::requiredIf($this->input($prefix.'.content') !== null),
+                        'array',
+                        new RichTextContentRule(requireText: false, maxTextLength: 100000),
+                    ];
                 }
             } else {
                 foreach ($homeRules as $field => $fieldRules) {

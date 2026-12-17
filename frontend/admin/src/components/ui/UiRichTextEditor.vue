@@ -89,7 +89,7 @@ const editor = useEditor({
 })
 watch(
   () => props.disabled,
-  (value) => editor.value?.setEditable(!value && !props.readonly),
+  (value) => editor.value?.setEditable(!value && !props.readonly, false),
 )
 watch(
   () => [props.modelValue, props.body] as const,

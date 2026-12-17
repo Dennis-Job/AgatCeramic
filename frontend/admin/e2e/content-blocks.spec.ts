@@ -700,7 +700,7 @@ test('typed blocks preserve edits, order, state and publication; upload retries 
   await expect(
     page.getByRole('region', { name: 'Настройки: Текст' }),
   ).toBeVisible()
-  await expect(page.getByRole('textbox', { name: /^Текст блока/ })).toHaveValue(
+  await expect(page.getByRole('textbox', { name: /^Текст блока/ })).toHaveText(
     'Изменённая история компании',
   )
 })
@@ -1188,17 +1188,18 @@ test('inspector tabs preserve block edits and page settings in one saved draft',
 }) => {
   const state = await fixture(page)
   await page.goto('/content?page=7')
-  await page
-    .getByRole('textbox', { name: /^Текст блока/ })
-    .fill('Несохранённый текст блока')
+  const text = page.getByRole('textbox', { name: 'Текст блока', exact: true })
+  await expect(text).toHaveText('Исходный текст')
+  await text.fill('Несохранённый текст блока')
+  await text.press('ControlOrMeta+a')
+  await page.getByRole('button', { name: 'Жирный', exact: true }).click()
+  await expect(text.locator('strong')).toHaveText('Несохранённый текст блока')
   await page.getByRole('tab', { name: 'Настройки', exact: true }).click()
   await page
     .getByRole('textbox', { name: /^Название страницы/ })
     .fill('Новое название страницы')
   await page.getByRole('tab', { name: 'Блоки', exact: true }).click()
-  await expect(page.getByRole('textbox', { name: /^Текст блока/ })).toHaveValue(
-    'Несохранённый текст блока',
-  )
+  await expect(text.locator('strong')).toHaveText('Несохранённый текст блока')
   await page
     .getByRole('tab', { name: 'Блоки', exact: true })
     .press('ArrowRight')
@@ -1214,6 +1215,41 @@ test('inspector tabs preserve block edits and page settings in one saved draft',
   await expect.poll(() => state.stored().title).toBe('Новое название страницы')
   expect(state.stored().blocks?.[0]?.data).toMatchObject({
     body: 'Несохранённый текст блока',
+    content: {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            {
+              type: 'text',
+              text: 'Несохранённый текст блока',
+              marks: [{ type: 'bold' }],
+            },
+          ],
+        },
+      ],
+    },
   })
   expect(state.published()).not.toBe(JSON.stringify(state.stored().blocks))
+  await page.reload()
+  await expect(text.locator('strong')).toHaveText('Несохранённый текст блока')
+  for (const width of [320, 640, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(
+      page.getByRole('toolbar', { name: 'Форматирование текста' }),
+    ).toBeVisible()
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <=
+          document.documentElement.clientWidth,
+      ),
+      `overflow ${width}`,
+    ).toBe(true)
+    await page
+      .getByRole('region', { name: 'Настройки: Текст' })
+      .screenshot({ path: test.info().outputPath(`text-block-${width}.png`) })
+  }
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 })
