@@ -2,7 +2,7 @@
     "openapi": "3.1.1",
     "info": {
         "title": "AgatCeramic API",
-        "version": "v32.5",
+        "version": "v33.0",
         "description": "Р С™Р С•Р Р…РЎвЂљРЎР‚Р В°Р С”РЎвЂљ Р С—РЎС“Р В±Р В»Р С‘РЎвЂЎР Р…Р С•Р С–Р С• Р С‘ Р В°Р Т‘Р СР С‘Р Р…Р С‘РЎРѓРЎвЂљРЎР‚Р В°РЎвЂљР С‘Р Р†Р Р…Р С•Р С–Р С• API AgatCeramic. Р вЂ™ РЎРѓР С—Р ВµРЎвЂ Р С‘РЎвЂћР С‘Р С”Р В°РЎвЂ Р С‘РЎР‹ Р Р†Р С”Р В»РЎР‹РЎвЂЎР В°РЎР‹РЎвЂљРЎРѓРЎРЏ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎР‚Р ВµР В°Р В»Р С‘Р В·Р С•Р Р†Р В°Р Р…Р Р…РЎвЂ№Р Вµ Р СР В°РЎР‚РЎв‚¬РЎР‚РЎС“РЎвЂљРЎвЂ№. All Admin API responses under /admin include the private and no-store Cache-Control directives, including errors."
     },
     "servers": [
@@ -457,6 +457,36 @@
                     "404": {
                         "$ref": "#/components/responses/NotFound"
                     }
+                }
+            }
+        },
+        "/admin/content/catalog-products": {
+            "get": {
+                "operationId": "listContentCatalogProducts",
+                "summary": "Select existing products for a page's mini catalog",
+                "description": "Requires content.manage. Provide either search or ids[]. Results contain active products in active categories and are ordered by name, then ID.",
+                "security": [{"sanctumSession": []}],
+                "parameters": [
+                    {"name": "search", "in": "query", "description": "Search by name, SKU or article number.", "schema": {"type": "string", "minLength": 2, "maxLength": 100}},
+                    {"name": "ids[]", "in": "query", "description": "Look up existing selections by ID.", "style": "form", "explode": true, "schema": {"type": "array", "minItems": 1, "maxItems": 100, "uniqueItems": true, "items": {"type": "integer", "minimum": 1}}},
+                    {"name": "page", "in": "query", "schema": {"type": "integer", "minimum": 1, "default": 1}},
+                    {"name": "per_page", "in": "query", "description": "Search defaults to 10 and accepts up to 25. ID lookup defaults to 100 and accepts up to 100.", "schema": {"type": "integer", "minimum": 1, "maximum": 100}}
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Paginated product options",
+                        "headers": {"Cache-Control": {"$ref": "#/components/headers/AdminNoStore"}},
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ContentCatalogProductCollection"
+                                }
+                            }
+                        }
+                    },
+                    "401": {"$ref": "#/components/responses/Unauthenticated"},
+                    "403": {"$ref": "#/components/responses/Forbidden"},
+                    "422": {"$ref": "#/components/responses/ValidationFailed"}
                 }
             }
         },
@@ -14235,6 +14265,62 @@
                 ],
                 "additionalProperties": false
             },
+            "ContentCatalogProductCollection": {
+                "type": "object",
+                "required": ["data", "links", "meta"],
+                "properties": {
+                    "data": {"type": "array", "items": {"$ref": "#/components/schemas/ContentCatalogProduct"}},
+                    "links": {"type": "object"},
+                    "meta": {"type": "object"}
+                },
+                "additionalProperties": false
+            },
+            "ContentCatalogProduct": {
+                "type": "object",
+                "required": ["id", "name", "sku", "price", "unit", "image_url", "image_alt"],
+                "properties": {
+                    "id": {"type": "integer"},
+                    "name": {"type": "string"},
+                    "sku": {"type": "string"},
+                    "price": {"type": ["string", "null"], "description": "Decimal price before formatting for display."},
+                    "unit": {"type": "string", "enum": ["piece", "square_meter", "linear_meter", "package", "kilogram", "liter", "set"]},
+                    "image_url": {"type": ["string", "null"]},
+                    "image_alt": {"type": ["string", "null"]}
+                },
+                "additionalProperties": false
+            },
+            "ContentCatalogTab": {
+                "type": "object",
+                "required": ["id", "title", "items"],
+                "properties": {
+                    "id": {"type": "string", "format": "uuid"},
+                    "title": {"type": "string", "minLength": 1, "maxLength": 255},
+                    "items": {
+                        "type": "array",
+                        "maxItems": 9,
+                        "items": {
+                            "type": "object",
+                            "description": "A saved selection uses id and product_id. Earlier drafts may include former editable fields.",
+                            "required": ["id"],
+                            "anyOf": [
+                                {"required": ["product_id"], "properties": {"product_id": {"type": "integer"}}},
+                                {"required": ["name"]}
+                            ],
+                            "properties": {
+                                "id": {"type": "string", "format": "uuid"},
+                                "name": {"type": "string", "minLength": 1, "maxLength": 255},
+                                "price": {"type": "string", "maxLength": 255, "description": "Legacy price text, ignored by the storefront."},
+                                "image_url": {"type": "string", "maxLength": 2048},
+                                "image_media_id": {"type": ["integer", "null"]},
+                                "image_alt": {"type": "string", "maxLength": 1000},
+                                "product_id": {"type": ["integer", "null"], "minimum": 1, "description": "Reference to a catalog product. May be absent or null on legacy items."}
+                            },
+                            "additionalProperties": false
+                        }
+                    }
+                },
+                "additionalProperties": false
+            },
             "CatalogPageBlock": {
                 "type": "object",
                 "properties": {
@@ -14260,6 +14346,11 @@
                             "description": {
                                 "type": "string",
                                 "maxLength": 100000
+                            },
+                            "tabs": {
+                                "description": "Ordered mini catalog tabs. Older blocks may omit the field.",
+                                "type": "array",
+                                "items": {"$ref": "#/components/schemas/ContentCatalogTab"}
                             }
                         },
                         "required": [
@@ -14462,10 +14553,48 @@
                         "$ref": "#/components/schemas/StoresPageBlock"
                     },
                     {
-                        "$ref": "#/components/schemas/CatalogPageBlock"
+                        "$ref": "#/components/schemas/PublicCatalogPageBlock"
                     }
                 ],
                 "description": "Enabled blocks from the published snapshot in their saved order; media references are resolved to public URLs. Hero slides follow the referenced slider publication state."
+            },
+            "PublicCatalogPageBlock": {
+                "type": "object",
+                "required": ["id", "type", "enabled", "data"],
+                "properties": {
+                    "id": {"type": "string", "maxLength": 64, "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"},
+                    "type": {"type": "string", "const": "catalog"},
+                    "enabled": {"type": "boolean"},
+                    "data": {
+                        "type": "object",
+                        "required": ["title", "description"],
+                        "properties": {
+                            "title": {"type": "string", "maxLength": 255},
+                            "description": {"type": "string", "maxLength": 100000},
+                            "tabs": {
+                                "type": "array",
+                                "description": "Tabs in saved order. Older blocks may omit the field.",
+                                "items": {
+                                    "type": "object",
+                                    "required": ["id", "title", "items"],
+                                    "properties": {
+                                        "id": {"type": "string", "format": "uuid"},
+                                        "title": {"type": "string", "minLength": 1, "maxLength": 255},
+                                        "items": {
+                                            "type": "array",
+                                            "maxItems": 9,
+                                            "description": "Current public product cards in selection order. Unavailable references and legacy items without a product are omitted.",
+                                            "items": {"$ref": "#/components/schemas/PublicProductCard"}
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                }
+                            }
+                        },
+                        "additionalProperties": false
+                    }
+                },
+                "additionalProperties": false
             },
             "PageSeo": {
                 "type": "object",

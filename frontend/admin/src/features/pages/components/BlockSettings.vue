@@ -6,6 +6,7 @@ import UiTextarea from '../../../components/ui/UiTextarea.vue'
 import HomePageBodyEditor from '../../homepage/components/HomePageBodyEditor.vue'
 import type { BodyContent, PageBlock } from '../types/block.types'
 import { blankBlockData } from '../validation/blocks'
+import MiniCatalogEditor from './MiniCatalogEditor.vue'
 import SliderBlockEditor from './SliderBlockEditor.vue'
 
 const props = defineProps<{ block: PageBlock; disabled: boolean }>()
@@ -38,25 +39,19 @@ const body = computed<BodyContent>(() => ({
           maxlength="100000"
       /></UiField>
     </template>
-    <template v-else-if="block.type === 'stores' || block.type === 'catalog'">
+    <template v-else-if="block.type === 'stores'">
       <UiField label="Заголовок блока" required
         ><UiInput v-model="block.data.title" required maxlength="255"
       /></UiField>
-      <UiField v-if="block.type === 'catalog'" label="Описание каталога"
-        ><UiTextarea
-          v-model="block.data.description"
-          compact
-          rows="3"
-          maxlength="100000"
-      /></UiField>
       <p class="text-sm text-gray-500">
-        {{
-          block.type === 'stores'
-            ? 'Адреса и часы работы берутся из опубликованных магазинов.'
-            : 'Товары, цены и категории берутся из каталога.'
-        }}
+        Адреса и часы работы берутся из опубликованных магазинов.
       </p>
     </template>
+    <MiniCatalogEditor
+      v-else-if="block.type === 'catalog'"
+      :catalog="block.data"
+      :disabled="disabled"
+    />
     <HomePageBodyEditor
       v-else
       :content="body"

@@ -279,31 +279,143 @@ test('standalone categories have no dead action; long content wraps at 320', asy
   ).toBe(true)
 })
 
-test('a normal CMS page retains its catalog block renderer', async ({
+test('mini catalog uses live catalog product data and aligned purchase cards', async ({
   page,
-}) => {
-  await page.route('**/api/v1/pages/about', async (route) => {
-    const response = await route.fetch()
-    const body = await response.json()
-    body.data.blocks = [
-      {
-        id: 'catalog-on-content',
-        type: 'catalog',
-        enabled: true,
-        data: {
-          title: 'Материалы на контентной странице',
-          description: 'Каталог CMS',
-        },
-      },
-    ]
-    await route.fulfill({ response, json: body })
+  request,
+}, testInfo) => {
+  const mock = 'http://127.0.0.1:8015'
+  await request.get(`${mock}/__scenario?name=mini-catalog`)
+  await request.get(`${mock}/__cart/reset`)
+  await request.get(`${mock}/__ssr-performance?reset`)
+  const productName = 'Керамогранит с длинным русским названием 1'
+  for (const route of ['/', '/about']) {
+    const html = await (await request.get(route)).text()
+    expect(html).toContain(productName)
+    expect(html).toContain('Камень для ванной')
+  }
+
+  const issues: string[] = []
+  page.on('console', (message) => {
+    if (/hydration/i.test(message.text())) issues.push(message.text())
   })
-  await page.goto('/contacts')
-  await page.getByRole('link', { name: 'О нас', exact: true }).first().click()
+  page.on('pageerror', (error) => issues.push(error.message))
+  await page.goto('/about')
+  const block = page.getByRole('region', {
+    name: 'Подборка керамической плитки',
+  })
+  const kitchen = block.getByRole('tab', { name: 'Для кухни' })
+  const bathroom = block.getByRole('tab', { name: /^Для ванной/ })
+  await expect(block.getByRole('tab')).toHaveCount(2)
+  await expect(kitchen).toHaveAttribute('aria-selected', 'true')
+  const panel = block.getByRole('tabpanel')
+  const cards = panel.locator('.product-card')
+  await expect(cards).toHaveCount(9)
+  await expect(cards.first()).toContainText(/1\s234,50\s₽/)
+  await expect(cards.first().locator('.card-price small')).toHaveText('/ м²')
+  await expect(panel.getByRole('img').first()).toHaveAttribute(
+    'alt',
+    'Поверхность материала',
+  )
+  await expect(panel.locator('.card-stock')).toHaveCount(0)
+  await expect(cards.first().getByRole('link').first()).toHaveAttribute(
+    'href',
+    '/products/product-1',
+  )
+  await expect(cards.first().locator('.card-meta')).toHaveText(
+    'Керамогранит · 600×600 мм',
+  )
+  await expect(cards.first().locator('.card-brand')).toHaveText(
+    'Тестовый бренд',
+  )
   await expect(
-    page.getByRole('heading', { name: 'Материалы на контентной странице' }),
+    cards.nth(1).getByRole('button', { name: 'В корзину +' }),
+  ).toBeDisabled()
+  await expect(cards.nth(1).getByRole('link')).toHaveCount(2)
+
+  for (const width of [320, 640, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true)
+    await page.evaluate(() => document.fonts.ready)
+    if (width > 520) {
+      const priceTops = await cards.evaluateAll((elements) =>
+        elements
+          .slice(0, 2)
+          .map(
+            (card) =>
+              card.querySelector('.card-price')!.getBoundingClientRect().top,
+          ),
+      )
+      expect(Math.abs(priceTops[0]! - priceTops[1]!)).toBeLessThan(1)
+    }
+    await block.screenshot({
+      path: testInfo.outputPath(`mini-catalog-${width}.png`),
+    })
+  }
+
+  await page.setViewportSize({ width: 320, height: 900 })
+  await kitchen.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(bathroom).toBeFocused()
+  await expect(bathroom).toHaveAttribute('aria-selected', 'true')
+  await expect(panel.getByRole('article')).toHaveCount(1)
+  await expect(
+    panel.getByRole('heading', { name: 'Камень для ванной' }),
   ).toBeVisible()
-  await expect(page.locator('.product-card')).toHaveCount(1)
-  await expect(page.locator('.standalone-catalog')).toHaveCount(0)
-  await expect(page.locator('.categories--sticky')).toHaveCount(0)
+  await expect(panel.getByText('Изображение пока не добавлено')).toBeVisible()
+  await page.keyboard.press('Home')
+  await expect(kitchen).toBeFocused()
+  const add = cards.first().getByRole('button', { name: 'В корзину +' })
+  await add.focus()
+  await page.keyboard.press('Enter')
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Товар добавлен в корзину.' }),
+  ).toBeVisible()
+  const stats = await (await request.get(`${mock}/__cart/stats`)).json()
+  expect(stats.items).toMatchObject([{ product_id: 1, quantity: 1 }])
+  await bathroom.click()
+  await expect(bathroom).toHaveAttribute('aria-selected', 'true')
+  expect(new URL(page.url()).pathname).toBe('/about')
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  expect(
+    await (await request.get(`${mock}/__ssr-performance`)).json(),
+  ).not.toContain('catalog')
+  expect(issues).toEqual([])
+  await kitchen.click()
+  await cards
+    .first()
+    .getByRole('link', { name: productName, exact: true })
+    .click()
+  await expect(page).toHaveURL(/\/products\/product-1$/)
+  await expect(
+    page.getByRole('heading', {
+      level: 1,
+      name: productName,
+    }),
+  ).toBeVisible()
+  await request.get(`${mock}/__scenario?name=mini-catalog-updated`)
+  await page.goto('/about')
+  await expect(cards.first().getByRole('heading')).toHaveText(
+    'Керамогранит после обновления',
+  )
+  await expect(cards.first().locator('.card-price')).toContainText(
+    /1\s799,00\s₽/,
+  )
+})
+
+test('an old catalog block without configured tabs adds no section or request', async ({
+  request,
+}) => {
+  const mock = 'http://127.0.0.1:8015'
+  await request.get(`${mock}/__scenario?name=mini-catalog-legacy`)
+  await request.get(`${mock}/__ssr-performance?reset`)
+  const response = await request.get('/about')
+  expect(response.status()).toBe(200)
+  expect(await response.text()).not.toContain('role="tablist"')
+  expect(
+    await (await request.get(`${mock}/__ssr-performance`)).json(),
+  ).not.toContain('catalog')
 })

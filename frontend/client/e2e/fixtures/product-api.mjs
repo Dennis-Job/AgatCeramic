@@ -25,7 +25,7 @@ const card = (id, name, unit = 'square_meter') => ({
   image_url: '/images/home/hero-porcelain.webp',
   image_alt: 'Поверхность материала',
 })
-const products = [
+export const products = [
   card(1, 'Керамогранит с длинным русским названием 1'),
   card(2, 'Керамогранит Светлый'),
   card(3, 'Тестовая затирка', 'kilogram'),

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Api;
 
+use App\Models\Attribute;
+use App\Models\Brand;
 use App\Models\Category;
 use App\Models\HomePage;
 use App\Models\Media;
@@ -17,6 +19,8 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
@@ -150,6 +154,186 @@ class PageBlockContentTest extends TestCase
         $this->getJson('/api/v1/catalog')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $product->id)
             ->assertJsonCount(1, 'categories')->assertJsonMissingPath('data.0.sku')->assertJsonMissingPath('data.0.stock_quantity')
             ->assertJsonPath('meta.per_page', 24);
+    }
+
+    public function test_content_picker_reads_primary_image_without_copying_into_media_library(): void
+    {
+        Storage::fake('public');
+        $actor = $this->manager();
+        $category = Category::factory()->create(['is_active' => true]);
+        $product = Product::factory()->create([
+            'category_id' => $category->id, 'name' => 'Wood tiles', 'sku' => 'WOOD-41',
+            'article_number' => 'DEMO-41', 'price' => '1490.50', 'is_active' => true,
+        ]);
+        $source = $product->images()->create([
+            'disk' => 'public', 'path' => 'product-images/wood.webp', 'mime_type' => 'image/webp',
+            'size' => 6, 'alt' => 'Фактура дерева', 'is_primary' => true, 'sort_order' => 0,
+        ]);
+        Storage::disk('public')->put($source->path, 'pixels');
+
+        $picker = '/api/v1/admin/content/catalog-products';
+        $mediaBefore = Media::query()->count();
+        $this->actingAs($actor)->getJson($picker.'?search=demo-41&per_page=1')
+            ->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.sku', $product->sku)
+            ->assertJsonPath('data.0.price', '1490.50')
+            ->assertJsonPath('data.0.image_url', Storage::disk('public')->url($source->path))
+            ->assertJsonPath('data.0.image_alt', 'Фактура дерева')
+            ->assertJsonMissingPath('data.0.image_media_id')
+            ->assertJsonMissingPath('data.0.stock_quantity')
+            ->assertJsonPath('meta.per_page', 1);
+        $this->getJson($picker.'?ids[]='.$product->id)->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $product->id)->assertJsonPath('meta.per_page', 100);
+        self::assertSame($mediaBefore, Media::query()->count());
+        self::assertSame([$source->path], Storage::disk('public')->allFiles());
+    }
+
+    public function test_content_picker_filters_public_scope_and_requires_content_access_and_search(): void
+    {
+        $category = Category::factory()->create(['is_active' => true]);
+        $inactiveCategory = Category::factory()->create(['is_active' => false]);
+        $active = Product::factory()->create(['name' => 'Tiles active', 'category_id' => $category->id, 'is_active' => true]);
+        $hidden = Product::factory()->create(['name' => 'Tiles inactive', 'category_id' => $category->id, 'is_active' => false]);
+        Product::factory()->create(['name' => 'Tiles category', 'category_id' => $inactiveCategory->id, 'is_active' => true]);
+        $picker = '/api/v1/admin/content/catalog-products';
+        $this->getJson($picker.'?search=tiles')->assertUnauthorized();
+        $this->actingAs($this->manager('analyst'))->getJson($picker.'?search=tiles')->assertForbidden();
+        $this->getJson($picker.'?ids[]='.$active->id)->assertForbidden();
+        $this->actingAs($this->manager())->getJson($picker.'?search=t')
+            ->assertUnprocessable()->assertJsonValidationErrors('search', 'error.details');
+        $this->getJson($picker.'?search=tiles')->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $active->id);
+        $this->getJson($picker.'?ids[]='.$hidden->id.'&ids[]='.$active->id)->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $active->id);
+        $this->getJson($picker.'?ids[]=0')->assertUnprocessable()
+            ->assertJsonValidationErrors('ids.0', 'error.details');
+        $this->getJson($picker.'?search=tiles&ids[]='.$active->id)->assertUnprocessable()
+            ->assertJsonValidationErrors('search', 'error.details');
+        $this->getJson($picker)->assertUnprocessable()->assertJsonValidationErrors('search', 'error.details');
+    }
+
+    public function test_mini_catalog_enforces_nine_cards_per_tab_and_validates_references(): void
+    {
+        $cards = array_map(fn (int $id): array => [
+            'id' => (string) Str::uuid(), 'product_id' => $id,
+        ], range(1, 10));
+        $page = Page::query()->where('slug', 'home')->sole();
+        $url = '/api/v1/admin/pages/'.$page->id;
+        $this->actingAs($this->manager())->patchJson($url, ['blocks' => [$this->miniCatalog($cards)]])
+            ->assertUnprocessable()->assertJsonValidationErrors('blocks.0.data.tabs.0.items', 'error.details');
+        $block = $this->miniCatalog(array_slice($cards, 0, 9));
+        $block['data']['tabs'][] = [
+            'id' => (string) Str::uuid(), 'title' => 'Другая подборка', 'items' => [$cards[9]],
+        ];
+        $this->patchJson($url, ['blocks' => [$block]])->assertOk()
+            ->assertJsonPath('data.blocks.0.data.tabs', $block['data']['tabs']);
+
+        $block['data']['tabs'][0]['items'][0]['product_id'] = -1;
+        $block['data']['tabs'][0]['items'][1]['image_url'] = 'javascript:alert(1)';
+        $this->patchJson($url, ['blocks' => [$block]])->assertUnprocessable()
+            ->assertJsonValidationErrors(['blocks.0.data.tabs.0.items.0.product_id', 'blocks.0.data.tabs.0.items.1.image_url'], 'error.details');
+    }
+
+    public function test_mini_catalog_renders_live_catalog_cards_and_preserves_saved_references(): void
+    {
+        $category = Category::factory()->create(['is_active' => true]);
+        $brand = Brand::factory()->create();
+        $size = Attribute::factory()->create(['slug' => 'razmer', 'type' => 'select', 'unit' => 'мм']);
+        $size->options()->create(['value' => 'square', 'label' => '300×300']);
+        $product = Product::factory()->create([
+            'category_id' => $category->id, 'brand_id' => $brand->id, 'slug' => 'live-tile', 'price' => '1290.00', 'old_price' => '1490.00',
+            'stock_quantity' => 4, 'is_active' => true, 'is_on_sale' => true,
+        ]);
+        $product->attributeValues()->create(['attribute_id' => $size->id, 'value' => 'square']);
+        $second = Product::factory()->create(['category_id' => $category->id, 'is_active' => true]);
+        $image = $product->images()->create([
+            'disk' => 'public', 'path' => 'product-images/wood.webp', 'mime_type' => 'image/webp',
+            'size' => 6, 'alt' => 'Фактура дерева', 'is_primary' => true, 'sort_order' => 0,
+        ]);
+        $card = [
+            'id' => (string) Str::uuid(), 'name' => 'Рекламное название', 'price' => 'Цена акции',
+            'image_url' => '/images/promo.webp', 'image_media_id' => null, 'image_alt' => '',
+        ];
+        $block = $this->miniCatalog([
+            ['id' => (string) Str::uuid(), 'product_id' => $second->id],
+            [...$card, 'product_id' => $product->id],
+            [...$card, 'id' => (string) Str::uuid()],
+            ['id' => (string) Str::uuid(), 'product_id' => 999999],
+            ['id' => (string) Str::uuid(), 'product_id' => $product->id],
+        ]);
+        $page = Page::query()->where('slug', 'about')->sole();
+        $url = '/api/v1/admin/pages/'.$page->id;
+        $this->actingAs($this->manager())->patchJson($url, ['blocks' => [$block]])->assertOk()
+            ->assertJsonPath('data.blocks.0.data.tabs.0.items', $block['data']['tabs'][0]['items']);
+        $items = 'data.blocks.0.data.tabs.0.items';
+        $this->getJson('/api/v1/admin/content-preview/about')->assertOk()
+            ->assertJsonPath('data.page.blocks.0.data.tabs.0.items.1.slug', 'live-tile');
+        $this->postJson($url.'/publish')->assertOk();
+        $this->getJson('/api/v1/pages/about')->assertOk()->assertJsonCount(2, $items)
+            ->assertJsonPath($items.'.0.id', $second->id)
+            ->assertJsonPath($items.'.1.id', $product->id)
+            ->assertJsonPath($items.'.1.name', $product->name)
+            ->assertJsonPath($items.'.1.price', '1290.00')
+            ->assertJsonPath($items.'.1.old_price', '1490.00')
+            ->assertJsonPath($items.'.1.image_url', Storage::disk('public')->url($image->path))
+            ->assertJsonPath($items.'.1.brand.name', $brand->name)
+            ->assertJsonPath($items.'.1.category.name', $category->name)
+            ->assertJsonPath($items.'.1.size', '300×300 мм')
+            ->assertJsonPath($items.'.1.in_stock', true)
+            ->assertJsonPath($items.'.1.is_on_sale', true)
+            ->assertJsonMissingPath($items.'.1.product_id');
+
+        $product->update(['slug' => 'moved-tile', 'name' => 'Новое название', 'price' => '1190.00', 'stock_quantity' => 0]);
+        $image->update(['path' => 'product-images/new.webp']);
+        $this->getJson('/api/v1/pages/about')->assertOk()
+            ->assertJsonPath($items.'.1.slug', 'moved-tile')
+            ->assertJsonPath($items.'.1.name', 'Новое название')
+            ->assertJsonPath($items.'.1.image_url', Storage::disk('public')->url($image->path))
+            ->assertJsonPath($items.'.1.price', '1190.00')
+            ->assertJsonPath($items.'.1.in_stock', false);
+        $category->update(['is_active' => false]);
+        $this->getJson('/api/v1/pages/about')->assertOk()->assertJsonCount(0, $items);
+        $product->delete();
+        $this->patchJson($url, ['blocks' => [$block]])->assertOk();
+        $this->getJson('/api/v1/pages/about')->assertOk()->assertJsonCount(0, $items);
+    }
+
+    public function test_home_mini_catalog_serializes_the_same_public_cards_in_page_list_and_preview(): void
+    {
+        $category = Category::factory()->create(['is_active' => true]);
+        $product = Product::factory()->create(['category_id' => $category->id, 'is_active' => true, 'price' => '2450.00']);
+        $block = $this->miniCatalog([['id' => (string) Str::uuid(), 'product_id' => $product->id]]);
+        $home = Page::query()->where('slug', 'home')->sole();
+        $url = '/api/v1/admin/pages/'.$home->id;
+        $this->actingAs($this->manager())->patchJson($url, ['blocks' => [$block]])->assertOk();
+        $this->postJson($url.'/publish')->assertOk();
+
+        $path = 'blocks.0.data.tabs.0.items.0';
+        $expected = $this->getJson('/api/v1/home-page')->assertOk()
+            ->assertJsonPath('data.'.$path.'.id', $product->id)
+            ->assertJsonPath('data.'.$path.'.price', '2450.00')
+            ->assertJsonMissingPath('data.'.$path.'.product_id')
+            ->assertJsonMissingPath('data.'.$path.'.sku')
+            ->json('data.'.$path);
+        $this->getJson('/api/v1/admin/content-preview/home')->assertOk()
+            ->assertJsonPath('data.page.'.$path, $expected);
+
+        $listed = collect($this->getJson('/api/v1/pages')->assertOk()->json('data'))->firstWhere('id', $home->id);
+        $this->assertSame($expected, data_get($listed, $path));
+    }
+
+    /** @param list<array<string, mixed>> $cards
+     * @return array<string, mixed>
+     */
+    private function miniCatalog(array $cards): array
+    {
+        return [
+            'id' => 'catalog', 'type' => 'catalog', 'enabled' => true,
+            'data' => [
+                'title' => 'Подборка', 'description' => '',
+                'tabs' => [['id' => (string) Str::uuid(), 'title' => 'Плитка', 'items' => $cards]],
+            ],
+        ];
     }
 
     public function test_draft_slug_does_not_move_the_published_url_or_release_it_for_other_pages(): void

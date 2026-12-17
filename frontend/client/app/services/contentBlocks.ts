@@ -1,3 +1,4 @@
+import { mapProductCard } from '~/features/product/services/products'
 import type {
   BannerItemDto,
   ContentBlock,
@@ -88,6 +89,25 @@ export function mapAbout(
   }
 }
 
+function mapMiniCatalog(
+  data: ContentBlockDataDto['catalog'],
+  apiBase: string,
+): ContentBlockData['catalog'] {
+  return {
+    title: data.title,
+    description: data.description,
+    tabs: (data.tabs ?? [])
+      .map((tab) => ({
+        id: tab.id,
+        title: tab.title,
+        items: tab.items
+          .filter(({ id }) => Number.isSafeInteger(id))
+          .map((item) => mapProductCard(item, apiBase)),
+      }))
+      .filter((tab) => tab.items.length > 0),
+  }
+}
+
 export function mapContentBlock(
   block: ContentBlockDto,
   apiBase: string,
@@ -135,6 +155,10 @@ export function mapContentBlock(
     case 'stores':
       return { ...common, type: 'stores', data: block.data }
     case 'catalog':
-      return { ...common, type: 'catalog', data: block.data }
+      return {
+        ...common,
+        type: 'catalog',
+        data: mapMiniCatalog(block.data, apiBase),
+      }
   }
 }

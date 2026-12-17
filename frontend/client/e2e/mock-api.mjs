@@ -1,6 +1,9 @@
 import { createServer } from 'node:http'
 import { handleCart } from './fixtures/cart-api.mjs'
-import { handleProducts } from './fixtures/product-api.mjs'
+import {
+  handleProducts,
+  products as storefrontProducts,
+} from './fixtures/product-api.mjs'
 import { handleCatalog } from './fixtures/catalog-api.mjs'
 import { handleBrands } from './fixtures/brand-api.mjs'
 import { handleCollections } from './fixtures/collection-api.mjs'
@@ -348,6 +351,62 @@ function bannerBlocks() {
   }
   return blocks
 }
+function miniCatalogBlock(draft = false) {
+  const primary = {
+    ...storefrontProducts[0],
+    size: '600×600 мм',
+    ...(scenario === 'mini-catalog-updated'
+      ? { name: 'Керамогранит после обновления', price: '1799.00' }
+      : {}),
+  }
+  const item = (id, name, imageUrl = null) => ({
+    ...storefrontProducts[0],
+    id,
+    slug: `product-${id}`,
+    name,
+    image_url: imageUrl,
+    image_alt: name,
+    in_stock: false,
+    is_on_sale: false,
+  })
+  return {
+    id: 'manager-catalog',
+    type: 'catalog',
+    enabled: true,
+    data: {
+      title: draft ? 'Черновая подборка' : 'Подборка керамической плитки',
+      description: 'Коллекции для кухни и ванной',
+      ...(scenario === 'mini-catalog-legacy'
+        ? {}
+        : {
+            tabs: [
+              { id: 'empty', title: 'Пустая вкладка', items: [] },
+              {
+                id: 'kitchen',
+                title: 'Для кухни',
+                items: [
+                  primary,
+                  ...Array.from({ length: 8 }, (_, index) =>
+                    item(
+                      index + 10,
+                      index === 0
+                        ? 'Керамогранит для кухни с длинным названием, которое должно помещаться на нескольких строках'
+                        : `Керамогранит для кухни ${index + 2}`,
+                      '/images/home/category-porcelain.webp',
+                    ),
+                  ),
+                ],
+              },
+              {
+                id: 'bath',
+                title: `Для ванной ${'ДлинноеНазвание'.repeat(7)}`,
+                items: [item(3, 'Камень для ванной')],
+              },
+            ],
+          }),
+    },
+  }
+}
 let ssrRequests = null
 const heldSsrRequests = new Map()
 createServer(async (request, response) => {
@@ -580,6 +639,9 @@ createServer(async (request, response) => {
           body: '',
           blocks: [
             ...blocks,
+            ...(scenario === 'mini-catalog' && slug === 'home'
+              ? [miniCatalogBlock(true)]
+              : []),
             {
               id: 'draft-text',
               type: 'text',
@@ -677,6 +739,10 @@ createServer(async (request, response) => {
     })
   }
   if (url.pathname === '/api/v1/home-page') {
+    if (scenario.startsWith('mini-catalog'))
+      return send({
+        data: { ...home, blocks: [...home.blocks, miniCatalogBlock()] },
+      })
     if (scenario.startsWith('home-brand-carousel'))
       return send({
         data: {
@@ -808,6 +874,8 @@ createServer(async (request, response) => {
                 data: { title: 'Скрытый блок', body: 'Невидимый текст' },
               },
             ]
+    if (slug === 'about' && scenario.startsWith('mini-catalog'))
+      blocks = [...blocks, miniCatalogBlock()]
     if (scenario === 'long-strings')
       blocks = [
         {

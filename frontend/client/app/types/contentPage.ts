@@ -1,3 +1,5 @@
+import type { ProductCard } from '~/features/product/types/product'
+
 export interface HomeSlide {
   id: string
   eyebrow: string
@@ -44,7 +46,11 @@ export interface ContentBlockData {
   }
   text: { title: string; body: string }
   stores: { title: string }
-  catalog: { title: string; description: string }
+  catalog: {
+    title: string
+    description: string
+    tabs: { id: string; title: string; items: ProductCard[] }[]
+  }
 }
 
 export interface SlideDto {
@@ -69,7 +75,7 @@ export interface BannerItemDto {
 
 export interface ContentBlockDataDto extends Pick<
   ContentBlockData,
-  'marquee' | 'guide' | 'text' | 'stores' | 'catalog'
+  'marquee' | 'guide' | 'text' | 'stores'
 > {
   hero: { slider_id: number | null; slides?: SlideDto[] }
   categories: Required<SectionIntro> & {
@@ -87,6 +93,8 @@ export interface ContentBlockDataDto extends Pick<
     image_url: string | null
     image_alt: string
   }
+  catalog: Omit<ContentBlockData['catalog'], 'tabs'> &
+    Partial<Pick<ContentBlockData['catalog'], 'tabs'>>
 }
 
 type Blocks<Data> = {

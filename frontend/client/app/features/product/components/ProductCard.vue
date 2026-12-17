@@ -11,8 +11,9 @@ const props = withDefaults(
     row?: boolean
     action?: boolean
     busy?: boolean
+    showStock?: boolean
   }>(),
-  { row: false, action: false, busy: false },
+  { row: false, action: false, busy: false, showStock: true },
 )
 defineEmits<{ add: [id: number] }>()
 const failed = ref(false)
@@ -32,7 +33,13 @@ const recommendationMeta = computed(() =>
 )
 </script>
 <template>
-  <article class="product-card" :class="{ 'product-card--row': row }">
+  <article
+    class="product-card"
+    :class="{
+      'product-card--row': row,
+      'product-card--hide-stock': !showStock,
+    }"
+  >
     <div class="card-media">
       <NuxtLink
         :to="productPath(product.slug)"
@@ -66,8 +73,10 @@ const recommendationMeta = computed(() =>
         <NuxtLink :to="productPath(product.slug)">{{ product.name }}</NuxtLink>
       </h3>
       <p v-if="row" class="availability">
-        {{ product.brand?.name || product.category.name }} ·
-        {{ product.in_stock ? 'В наличии' : 'Нет в наличии' }}
+        {{ product.brand?.name || product.category.name
+        }}<template v-if="showStock">
+          · {{ product.in_stock ? 'В наличии' : 'Нет в наличии' }}
+        </template>
       </p>
       <p v-else class="card-meta">{{ recommendationMeta }}</p>
     </div>
@@ -87,7 +96,7 @@ const recommendationMeta = computed(() =>
         >{{ formatMoney(product.old_price) }}</del
       >
       <p
-        v-if="!row"
+        v-if="!row && showStock"
         class="card-stock"
         :class="{ 'card-stock--available': product.in_stock }"
       >
@@ -172,6 +181,9 @@ const recommendationMeta = computed(() =>
   color: var(--color-muted);
   text-align: center;
   font-size: 12px;
+}
+.product-card--hide-stock .image-empty {
+  color: var(--color-ink-soft);
 }
 .card-info {
   margin-top: 18px;

@@ -152,6 +152,255 @@ async function fixture(
   }
 }
 
+test('a content manager adds and reorders existing products without copying data', async ({
+  page,
+}) => {
+  const state = await fixture(page, ['content.manage'])
+  const products = Array.from({ length: 10 }, (_, index) => ({
+    id: index + 10,
+    name: `Плитка ${index + 1}`,
+    sku: `TILE-${index + 1}`,
+    price: '1250.00',
+    unit: 'square_meter',
+    image_url: '/fixture-media.svg',
+    image_alt: 'Плитка в интерьере',
+  }))
+  const savedIdsLookups: number[][] = []
+  await page.route(
+    '**/api/v1/admin/content/catalog-products**',
+    async (route) => {
+      const url = new URL(route.request().url())
+      expect(route.request().method()).toBe('GET')
+      const ids = url.searchParams.getAll('ids[]').map(Number)
+      if (ids.length) savedIdsLookups.push(ids)
+      else {
+        expect(url.searchParams.get('search')).toBe('Плитка')
+      }
+      const data = ids.length
+        ? products.filter((p) => ids.includes(p.id))
+        : products
+      return route.fulfill({
+        json: {
+          data,
+          meta: {
+            current_page: 1,
+            last_page: 1,
+            per_page: ids.length ? 100 : 10,
+            total: data.length,
+          },
+        },
+      })
+    },
+  )
+
+  await page.goto('/content?page=7')
+  await page
+    .getByRole('button', { name: 'Тип нового блока', exact: true })
+    .click()
+  await page.getByRole('button', { name: 'Каталог', exact: true }).click()
+  await page.getByRole('button', { name: 'Добавить блок', exact: true }).click()
+  await page.getByLabel('Заголовок блока').fill('Летняя подборка')
+  await page.getByRole('button', { name: 'Добавить вкладку' }).click()
+  await expect(page.getByLabel('Название вкладки')).toBeFocused()
+  await page.getByLabel('Название вкладки').fill('Для кухни')
+  await page
+    .getByRole('button', { name: 'Выбрать товары', exact: true })
+    .click()
+  const picker = page.getByRole('dialog', { name: 'Выбрать товары' })
+  await picker.getByLabel('Название, артикул или SKU').fill('Плитка')
+  await picker.getByRole('button', { name: 'Найти' }).click()
+  await page.setViewportSize({ width: 320, height: 720 })
+  await expect(
+    picker.getByRole('button', { name: 'Добавить товар «Плитка 10»' }),
+  ).toBeVisible()
+  expect(await picker.evaluate((panel) => panel.scrollHeight)).toBeGreaterThan(
+    await picker.evaluate((panel) => panel.clientHeight),
+  )
+  for (let i = 1; i <= 9; i++) {
+    const button = picker.getByRole('button', {
+      name: `Добавить товар «Плитка ${i}»`,
+      exact: true,
+    })
+    await button.click()
+    const added = picker.getByRole('button', {
+      name: `Добавлен товар «Плитка ${i}»`,
+      exact: true,
+    })
+    await expect(added).toHaveText('Добавлен')
+    await expect(added).toBeDisabled()
+  }
+  await expect(
+    picker.getByRole('button', { name: 'Добавить товар «Плитка 10»' }),
+  ).toBeDisabled()
+  await picker.getByRole('button', { name: 'Готово' }).click()
+  await expect(page.getByLabel('Название вкладки')).toBeFocused()
+  await expect(
+    page.getByRole('heading', { name: 'Товары вкладки (9 из 9)' }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('textbox', { name: /^Название товара/ }),
+  ).toHaveCount(0)
+  await expect(page.getByLabel('Цена для витрины')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Переместить товар 2 выше' }).click()
+
+  await page.getByRole('button', { name: 'Добавить вкладку' }).click()
+  await page.getByLabel('Название вкладки').fill('Для ванной')
+  await page
+    .getByRole('button', { name: 'Выбрать товары', exact: true })
+    .click()
+  await picker.getByLabel('Название, артикул или SKU').fill('Плитка')
+  await picker.getByRole('button', { name: 'Найти' }).click()
+  await picker
+    .getByRole('button', { name: 'Добавить товар «Плитка 10»' })
+    .click()
+  await expect(
+    picker.getByRole('status').filter({ hasText: 'Добавлен товар' }),
+  ).toContainText('Плитка 10')
+  await picker.getByRole('button', { name: 'Готово' }).click()
+  const tabs = page.getByRole('tablist', { name: 'Вкладки мини-каталога' })
+  await tabs.getByRole('tab', { name: 'Для ванной' }).focus()
+  await page.keyboard.press('ArrowLeft')
+  await expect(tabs.getByRole('tab', { name: 'Для кухни' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  await expect(
+    page
+      .getByRole('tabpanel', { name: 'Для кухни' })
+      .getByRole('listitem')
+      .first(),
+  ).toContainText('Плитка 2')
+
+  const save = page.getByRole('button', {
+    name: 'Сохранить черновик блоков',
+    exact: true,
+  })
+  await save.click()
+  await expect.poll(() => state.writes.length).toBe(1)
+  const block = state.stored().blocks?.find(({ type }) => type === 'catalog')
+  if (block?.type !== 'catalog') throw new Error('Мини-каталог не сохранён')
+  expect(block.data.tabs?.map((tab) => tab.items.length)).toEqual([9, 1])
+  expect(block.data.tabs?.[0]?.items).toEqual(
+    [11, 10, 12, 13, 14, 15, 16, 17, 18].map((id) => ({
+      id: expect.any(String),
+      product_id: id,
+    })),
+  )
+  expect(block.data.tabs?.[1]?.items).toEqual([
+    { id: expect.any(String), product_id: 19 },
+  ])
+  expect(state.published()).not.toContain('Летняя подборка')
+  await page
+    .getByRole('button', { name: 'Опубликовать блоки страницы', exact: true })
+    .click()
+  await expect.poll(state.published).toContain('Летняя подборка')
+  products[0]!.name = 'Изменённый исходный товар'
+  await page.reload()
+  await expect(
+    page
+      .getByRole('tabpanel', { name: 'Для кухни' })
+      .getByText('Изменённый исходный товар'),
+  ).toBeVisible()
+  expect(savedIdsLookups).toEqual([products.map(({ id }) => id)])
+  for (const width of [320, 640, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width)
+  }
+})
+
+test('a content manager can replace a legacy card and see unavailable products', async ({
+  page,
+}) => {
+  const state = await fixture(page, ['content.manage'])
+  const displayCard = {
+    id: '90d5db40-02d7-4e8c-a05c-82ca9e26475c',
+    name: 'Плитка для фартука',
+    price: '1 100 ₽ за м²',
+    image_url: '/fixture-media.svg',
+    image_media_id: null,
+    image_alt: 'Настроенная фотография',
+  }
+  state.stored().blocks = [
+    {
+      id: 'catalog-legacy',
+      type: 'catalog',
+      enabled: true,
+      data: {
+        title: 'Летняя подборка',
+        description: '',
+        tabs: [
+          {
+            id: '53fb1496-dced-4f69-90d7-2b321884ed3e',
+            title: 'Для кухни',
+            items: [
+              displayCard,
+              { id: '90d5db40-02d7-4e8c-a05c-82ca9e26475d', product_id: 99 },
+            ],
+          },
+        ],
+      },
+    },
+  ]
+  await page.route('**/api/v1/admin/content/catalog-products**', (route) => {
+    expect(route.request().method()).toBe('GET')
+    const url = new URL(route.request().url())
+    if (url.searchParams.has('ids[]')) {
+      return route.fulfill({
+        json: {
+          data: [],
+          meta: { current_page: 1, last_page: 1, per_page: 100, total: 0 },
+        },
+      })
+    }
+    return route.fulfill({
+      json: {
+        data: [
+          {
+            id: 22,
+            name: 'Товар из каталога',
+            sku: 'TILE-22',
+            price: '2400.00',
+            unit: 'square_meter',
+            image_url: null,
+            image_alt: 'Фото товара из каталога',
+          },
+        ],
+        meta: { current_page: 1, last_page: 1, per_page: 10, total: 1 },
+      },
+    })
+  })
+
+  await page.goto('/content?page=7&block=catalog-legacy')
+  await expect(page.getByText('Товар недоступен на витрине')).toBeVisible()
+  await page
+    .getByRole('listitem')
+    .filter({ hasText: 'Плитка для фартука' })
+    .getByRole('button', { name: 'Выбрать товар', exact: true })
+    .click()
+  const picker = page.getByRole('dialog', { name: 'Выбрать товар' })
+  await picker.getByLabel('Название, артикул или SKU').fill('TILE-22')
+  await picker.getByRole('button', { name: 'Найти' }).click()
+  await picker
+    .getByRole('button', { name: 'Выбрать товар «Товар из каталога»' })
+    .click()
+  await expect(picker).toBeHidden()
+  await expect(
+    page.getByRole('listitem').filter({ hasText: 'Товар из каталога' }),
+  ).toBeFocused()
+  await page
+    .getByRole('button', { name: 'Сохранить черновик блоков', exact: true })
+    .click()
+  await expect.poll(() => state.writes.length).toBe(1)
+  const block = state.stored().blocks?.[0]
+  if (block?.type !== 'catalog') throw new Error('Мини-каталог не сохранён')
+  expect(block.data.tabs?.[0]?.items).toEqual([
+    { id: displayCard.id, product_id: 22 },
+    { id: '90d5db40-02d7-4e8c-a05c-82ca9e26475d', product_id: 99 },
+  ])
+})
+
 test('home blocks with nullable image URLs remain editable across repeated switches and reloads', async ({
   page,
 }) => {

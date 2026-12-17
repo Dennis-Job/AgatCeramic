@@ -1,6 +1,6 @@
 <script setup lang="ts">
 defineProps<{
-  eyebrow: string
+  eyebrow?: string
   title: string
   description?: string
   titleId?: string
@@ -9,7 +9,7 @@ defineProps<{
 
 <template>
   <div class="section-heading">
-    <span class="eyebrow">{{ eyebrow }}</span>
+    <span v-if="eyebrow" class="eyebrow">{{ eyebrow }}</span>
     <h2 :id="titleId">{{ title }}</h2>
     <p v-if="description">{{ description }}</p>
   </div>
@@ -28,6 +28,10 @@ h2 {
   font-weight: 500;
   letter-spacing: -0.01em;
   line-height: 1.18;
+}
+
+h2:first-child {
+  margin-top: 0;
 }
 
 p {

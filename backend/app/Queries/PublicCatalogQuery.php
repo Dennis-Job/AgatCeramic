@@ -57,13 +57,35 @@ class PublicCatalogQuery
             default => $query->orderBy('name'),
         };
 
-        return $query->with([
-            'category', 'brand', 'primaryImage',
-            'attributeValues' => fn (Relation $query) => $query->getQuery()->whereHas('attribute', fn ($attribute) => $attribute->where('slug', 'razmer')->where('is_visible_on_product_page', true)),
-            'attributeValues.attribute.options',
-        ])->withAggregate('seoMetadata as canonical_path', 'canonical_path')
+        return $query->with(['category', 'brand', 'primaryImage', ...$this->cardSizeRelations()])
+            ->withAggregate('seoMetadata as canonical_path', 'canonical_path')
             ->withAggregate('seoMetadata as robots', 'robots')
             ->orderBy('id')->paginate(24)->withQueryString();
+    }
+
+    /**
+     * @param  list<int>  $ids
+     * @return Collection<int, Product>
+     */
+    public function linkedCards(array $ids): Collection
+    {
+        if ($ids === []) {
+            return new Collection;
+        }
+
+        return $this->scope([])->whereKey($ids)
+            ->with(['category', 'brand', 'primaryImage', ...$this->cardSizeRelations()])
+            ->get(['id', 'name', 'slug', 'category_id', 'brand_id', 'price', 'old_price', 'unit', 'stock_quantity', 'is_on_sale'])
+            ->keyBy(fn (Product $product): int => $product->id);
+    }
+
+    /** @return array{attributeValues: \Closure(Relation<*, *, *>): mixed, 0: string} */
+    private function cardSizeRelations(): array
+    {
+        return [
+            'attributeValues' => fn (Relation $query) => $query->getQuery()->whereHas('attribute', fn ($attribute) => $attribute->where('slug', 'razmer')->where('is_visible_on_product_page', true)),
+            'attributeValues.attribute.options',
+        ];
     }
 
     /**

@@ -103,7 +103,7 @@ class ProductQuery
     }
 
     /** @param Builder<Product> $query */
-    private function applySearch(Builder $query, string $search): void
+    public function applySearch(Builder $query, string $search): void
     {
         $pattern = '%'.mb_strtolower($search).'%';
 

@@ -45,7 +45,7 @@ export function blankBlockData(): BlockData {
     guide: { eyebrow: '', title: '', items: [{ title: '', description: '' }] },
     text: { title: '', body: '' },
     stores: { title: '' },
-    catalog: { title: '', description: '' },
+    catalog: { title: '', description: '', tabs: [] },
   }
 }
 

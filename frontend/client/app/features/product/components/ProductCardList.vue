@@ -4,8 +4,12 @@ import type { ProductCard as ProductCardData } from '../types/product'
 import { useCart } from '~/features/cart/composables/useCart'
 
 const props = withDefaults(
-  defineProps<{ products: ProductCardData[]; row?: boolean }>(),
-  { row: false },
+  defineProps<{
+    products: ProductCardData[]
+    row?: boolean
+    showStock?: boolean
+  }>(),
+  { row: false, showStock: true },
 )
 const { addItem, busy, error } = useCart()
 const { showSuccess } = useSuccessNotification()
@@ -33,6 +37,7 @@ async function add(id: number) {
       :key="product.id"
       :product="product"
       :row="row"
+      :show-stock="showStock"
       action
       :busy="busy"
       @add="add"

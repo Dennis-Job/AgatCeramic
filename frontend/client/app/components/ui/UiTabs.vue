@@ -66,6 +66,8 @@ function keydown(event: KeyboardEvent, index: number) {
 }
 button {
   position: relative;
+  min-width: 44px;
+  max-width: 100%;
   min-height: 44px;
   padding: 10px 2px;
   border: 0;
@@ -77,6 +79,7 @@ button {
   letter-spacing: 0.18em;
   line-height: 1.6;
   text-transform: uppercase;
+  overflow-wrap: anywhere;
   transition: color 0.3s;
 }
 button[aria-selected='true'],

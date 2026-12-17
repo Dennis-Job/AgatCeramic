@@ -8,7 +8,7 @@ import HomePromo from '~/features/home/components/HomePromo.vue'
 import HomeAbout from '~/features/home/components/HomeAbout.vue'
 import HomeGuide from '~/features/home/components/HomeGuide.vue'
 import StoreContacts from './StoreContacts.vue'
-import CatalogListing from './CatalogListing.vue'
+import MiniCatalog from './MiniCatalog.vue'
 
 const props = defineProps<{
   blocks: ContentBlock[]
@@ -27,13 +27,12 @@ const blocks = computed(() =>
       case 'materials':
       case 'guide':
         return block.data.items.length > 0
+      case 'catalog':
+        return block.data.tabs.length > 0
       default:
         return true
     }
   }),
-)
-const firstCatalogIndex = computed(() =>
-  blocks.value.findIndex((block) => block.type === 'catalog'),
 )
 </script>
 
@@ -71,12 +70,7 @@ const firstCatalogIndex = computed(() =>
       v-else-if="block.type === 'stores'"
       :title="block.data.title"
     />
-    <CatalogListing
-      v-else-if="block.type === 'catalog'"
-      :title="block.data.title"
-      :description="block.data.description"
-      :silent-loading="index !== firstCatalogIndex"
-    />
+    <MiniCatalog v-else-if="block.type === 'catalog'" :content="block.data" />
   </template>
 </template>
 

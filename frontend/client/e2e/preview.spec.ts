@@ -55,6 +55,31 @@ test('preview HTML is private, contains no draft; unauthenticated preview is den
   await expect(page.getByText('Черновая шапка')).toHaveCount(0)
 })
 
+test('mini catalog preview shows the saved draft tabs instead of the published block', async ({
+  context,
+  page,
+  request,
+}) => {
+  await authenticate(context)
+  await request.get('http://127.0.0.1:8015/__scenario?name=mini-catalog')
+  const html = await (await request.get('/')).text()
+  expect(html).toContain('Подборка керамической плитки')
+  expect(html).not.toContain('Черновая подборка')
+  expect(await (await request.get('/preview/home')).text()).not.toContain(
+    'Черновая подборка',
+  )
+  await page.goto('/preview/home')
+  const block = page.getByRole('region', { name: 'Черновая подборка' })
+  await expect(block.getByRole('tab', { name: 'Для кухни' })).toBeVisible()
+  await block.getByRole('tab', { name: /^Для ванной/ }).click()
+  await expect(
+    block.getByRole('heading', { name: 'Камень для ванной' }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('region', { name: 'Подборка керамической плитки' }),
+  ).toHaveCount(0)
+})
+
 test('saved draft uses actual blocks and chrome; routes are responsive and accessible', async ({
   page,
   context,

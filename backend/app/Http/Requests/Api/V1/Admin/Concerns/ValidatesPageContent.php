@@ -23,6 +23,9 @@ trait ValidatesPageContent
                 $fields[] = 'blocks.'.$index.'.data.'.($type === 'text' ? 'body' : 'description');
             }
             $data = is_array($block) ? ($block['data'] ?? null) : null;
+            if ($type === 'catalog' && is_array($data)) {
+                $fields = [...$fields, ...$this->catalogCardTextPaths($index, $data['tabs'] ?? null)];
+            }
             if (in_array($type, ['materials', 'categories'], true) && is_array($data) && is_array($data['items'] ?? null)) {
                 $field = $type === 'materials' ? 'short_description' : 'description';
                 foreach (array_keys($data['items']) as $itemIndex) {
@@ -38,6 +41,23 @@ trait ValidatesPageContent
             }
         }
         $this->replace($input);
+    }
+
+    /** @return list<string> */
+    private function catalogCardTextPaths(int|string $block, mixed $tabs): array
+    {
+        $paths = [];
+        foreach (is_array($tabs) ? $tabs : [] as $tabIndex => $tab) {
+            $items = is_array($tab) ? ($tab['items'] ?? null) : null;
+            foreach (is_array($items) ? array_keys($items) : [] as $itemIndex) {
+                $prefix = 'blocks.'.$block.'.data.tabs.'.$tabIndex.'.items.'.$itemIndex;
+                foreach (['price', 'image_url', 'image_alt'] as $field) {
+                    $paths[] = $prefix.'.'.$field;
+                }
+            }
+        }
+
+        return $paths;
     }
 
     /** @return array<string, list<mixed>> */
@@ -77,14 +97,14 @@ trait ValidatesPageContent
             if ($type === 'hero') {
                 $rules[$prefix] = ['required', 'array:slider_id'];
                 $rules[$prefix.'.slider_id'] = ['present', 'nullable', 'integer', Rule::exists('sliders', 'id')];
-            } elseif (in_array($type, ['text', 'stores', 'catalog'], true)) {
-                $keys = match ($type) {
-                    'text' => 'title,body', 'stores' => 'title', 'catalog' => 'title,description'
-                };
+            } elseif ($type === 'catalog') {
+                $rules += $this->catalogRules($prefix);
+            } elseif (in_array($type, ['text', 'stores'], true)) {
+                $keys = $type === 'text' ? 'title,body' : 'title';
                 $rules[$prefix] = ['required', 'array:'.$keys];
                 $rules[$prefix.'.title'] = ['required', 'string', 'max:255'];
-                if ($type !== 'stores') {
-                    $rules[$prefix.'.'.($type === 'text' ? 'body' : 'description')] = ['present', 'string', 'max:100000'];
+                if ($type === 'text') {
+                    $rules[$prefix.'.body'] = ['present', 'string', 'max:100000'];
                 }
             } else {
                 foreach ($homeRules as $field => $fieldRules) {
@@ -101,6 +121,34 @@ trait ValidatesPageContent
         }
 
         return $rules;
+    }
+
+    /** @return array<string, list<mixed>> */
+    private function catalogRules(string $prefix): array
+    {
+        $tab = $prefix.'.tabs.*';
+        $card = $tab.'.items.*';
+        $id = ['required', 'uuid', 'distinct:strict'];
+        $requiredTitle = ['required', 'string', 'max:255'];
+
+        return [
+            $prefix => ['required', 'array:title,description,tabs'],
+            $prefix.'.title' => $requiredTitle,
+            $prefix.'.description' => ['present', 'string', 'max:100000'],
+            $prefix.'.tabs' => ['sometimes', 'array', 'list'],
+            $tab => ['required', 'array:id,title,items'],
+            $tab.'.id' => $id,
+            $tab.'.title' => $requiredTitle,
+            $tab.'.items' => ['present', 'array', 'list', 'max:9'],
+            $card => ['required', 'array:id,name,price,image_url,image_media_id,image_alt,product_id'],
+            $card.'.id' => $id,
+            $card.'.name' => ['required_without:'.$card.'.product_id', 'string', 'max:255'],
+            $card.'.price' => ['sometimes', 'string', 'max:255'],
+            $card.'.image_url' => ['sometimes', 'string', 'max:2048', new SafeSiteUrl],
+            $card.'.image_media_id' => ['sometimes', 'nullable', 'integer:strict', Rule::exists('media', 'id')->where('kind', 'image')->where('disk', 'public')],
+            $card.'.image_alt' => ['sometimes', 'string', 'max:1000'],
+            $card.'.product_id' => ['sometimes', 'nullable', 'integer:strict', 'min:1'],
+        ];
     }
 
     /** @return list<\Closure(Validator): void> */
