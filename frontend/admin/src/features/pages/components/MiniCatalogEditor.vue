@@ -43,13 +43,11 @@ const productLimit = 9
 const remaining = computed(
   () => productLimit - (active.value?.items.length ?? 0),
 )
-const selectedIds = computed(
-  () =>
-    new Set(
-      active.value?.items.flatMap((card) =>
-        card.product_id ? [card.product_id] : [],
-      ),
-    ),
+const selection = computed(() =>
+  (active.value?.items ?? []).map((card) => ({
+    card,
+    product: productFor(card),
+  })),
 )
 const productIds = computed(() =>
   [
@@ -142,7 +140,7 @@ function productFor(card: MiniCatalogCard) {
 
 async function selectProduct(product: MiniCatalogProduct) {
   const items = active.value?.items
-  if (!items || selectedIds.value.has(product.id)) return
+  if (!items || items.some((card) => card.product_id === product.id)) return
   products.value.set(product.id, product)
   if (replacingId.value) {
     const id = replacingId.value
@@ -379,10 +377,13 @@ async function removeCard(index: number) {
     </template>
     <MiniCatalogProductPicker
       :open="pickerOpen"
-      :remaining="remaining"
-      :selected-ids="selectedIds"
+      :tab-title="active?.title || 'Новая вкладка'"
+      :selection="selection"
+      :selection-error="loadError"
+      :limit="productLimit"
       :replacing="replacingId !== null"
       @close="closePicker"
+      @retry-selection="retry++"
       @select="selectProduct"
     />
     <ConfirmDialog

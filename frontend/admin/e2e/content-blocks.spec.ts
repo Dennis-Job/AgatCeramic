@@ -207,31 +207,39 @@ test('a content manager adds and reorders existing products without copying data
     .getByRole('button', { name: 'Выбрать товары', exact: true })
     .click()
   const picker = page.getByRole('dialog', { name: 'Выбрать товары' })
-  await picker.getByLabel('Название, артикул или SKU').fill('Плитка')
+  const search = picker.getByLabel('Название, артикул или SKU')
+  const selection = picker.getByRole('region', { name: 'Уже в подборке' })
+  const results = picker.getByRole('region', { name: 'Результаты поиска' })
+  await expect(search).toBeFocused()
+  await expect(selection).toContainText('В этой вкладке пока нет товаров.')
+  await expect(selection).toContainText('0 из 9')
+  await search.fill('Плитка')
   await picker.getByRole('button', { name: 'Найти' }).click()
   await page.setViewportSize({ width: 320, height: 720 })
   await expect(
     picker.getByRole('button', { name: 'Добавить товар «Плитка 10»' }),
   ).toBeVisible()
-  expect(await picker.evaluate((panel) => panel.scrollHeight)).toBeGreaterThan(
-    await picker.evaluate((panel) => panel.clientHeight),
-  )
+  await expect(picker.getByRole('button', { name: 'Готово' })).toBeInViewport()
   for (let i = 1; i <= 9; i++) {
     const button = picker.getByRole('button', {
       name: `Добавить товар «Плитка ${i}»`,
       exact: true,
     })
     await button.click()
-    const added = picker.getByRole('button', {
-      name: `Добавлен товар «Плитка ${i}»`,
-      exact: true,
+    const result = results.getByRole('listitem').filter({
+      has: page.getByText(`TILE-${i}`, { exact: true }),
     })
-    await expect(added).toHaveText('Добавлен')
-    await expect(added).toBeDisabled()
+    await expect(result.getByText('Добавлен', { exact: true })).toBeVisible()
+    await expect(result.getByRole('button')).toHaveCount(0)
+    await expect(selection.getByRole('listitem').nth(i - 1)).toContainText(
+      `Плитка ${i}`,
+    )
+    await expect(selection).toContainText(`${i} из 9`)
   }
   await expect(
     picker.getByRole('button', { name: 'Добавить товар «Плитка 10»' }),
   ).toBeDisabled()
+  await expect(picker.getByRole('button', { name: 'Готово' })).toBeFocused()
   await picker.getByRole('button', { name: 'Готово' }).click()
   await expect(page.getByLabel('Название вкладки')).toBeFocused()
   await expect(
@@ -302,12 +310,45 @@ test('a content manager adds and reorders existing products without copying data
       .getByText('Изменённый исходный товар'),
   ).toBeVisible()
   expect(savedIdsLookups).toEqual([products.map(({ id }) => id)])
+  await page.getByRole('tab', { name: 'Для ванной' }).click()
+  const openPicker = page.getByRole('button', {
+    name: 'Выбрать товары',
+    exact: true,
+  })
+  await openPicker.click()
+  await expect(selection.getByRole('listitem')).toHaveCount(1)
+  await expect(selection.getByRole('listitem')).toContainText('Плитка 10')
+  await expect(selection.getByRole('listitem')).toContainText('TILE-10')
+  await expect(selection.getByRole('listitem').locator('img')).toHaveAttribute(
+    'src',
+    '/fixture-media.svg',
+  )
+  await search.fill('Плитка')
+  await search.press('Enter')
+  await expect(results.getByText('Добавлен', { exact: true })).toHaveCount(1)
   for (const width of [320, 640, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 900 })
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(width)
+    expect(
+      await picker.evaluate((panel) => panel.scrollWidth),
+    ).toBeLessThanOrEqual(await picker.evaluate((panel) => panel.clientWidth))
+    await expect(
+      picker.getByRole('button', { name: 'Готово' }),
+    ).toBeInViewport()
   }
+  expect(
+    (await new AxeBuilder({ page }).include('[role="dialog"]').analyze())
+      .violations,
+  ).toEqual([])
+  await page.keyboard.press('Escape')
+  await expect(picker).toBeHidden()
+  await expect(openPicker).toBeFocused()
+  await openPicker.click()
+  await page.mouse.click(6, 6)
+  await expect(picker).toBeHidden()
+  await expect(openPicker).toBeFocused()
 })
 
 test('a content manager can replace a legacy card and see unavailable products', async ({
@@ -380,6 +421,11 @@ test('a content manager can replace a legacy card and see unavailable products',
     .getByRole('button', { name: 'Выбрать товар', exact: true })
     .click()
   const picker = page.getByRole('dialog', { name: 'Выбрать товар' })
+  const selection = picker.getByRole('region', { name: 'Уже в подборке' })
+  await expect(selection).toContainText('Плитка для фартука')
+  await expect(selection).toContainText('Карточка без привязки')
+  await expect(selection).toContainText('Товар № 99')
+  await expect(selection).toContainText('Товар недоступен на витрине')
   await picker.getByLabel('Название, артикул или SKU').fill('TILE-22')
   await picker.getByRole('button', { name: 'Найти' }).click()
   await picker
