@@ -137,6 +137,58 @@ test('filled and secondary buttons and selected checkbox keep a thin visible key
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 })
 
+test('the rich text editor uses the shared field focus and keeps toolbar focus separate', async ({
+  page,
+}) => {
+  await mockAdminBaseline(page)
+  await page.goto('/ui-kit')
+  const text = page.getByRole('textbox', {
+    name: 'Пример визуального редактора',
+    exact: true,
+  })
+  const frame = page.locator('.ui-rich-text').filter({ has: text })
+  const toolbar = frame.getByRole('toolbar')
+  const redo = toolbar.getByRole('button', { name: 'Повторить', exact: true })
+  const undo = toolbar.getByRole('button', { name: 'Отменить', exact: true })
+  await expect(redo).toBeDisabled()
+  await expect(undo).toBeDisabled()
+  for (const width of [320, 640, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    await text.click()
+    await expect(frame).toHaveCSS('border-color', edge)
+    await expect(frame).toHaveCSS('border-width', '1px')
+    await expect(frame).toHaveCSS(
+      'box-shadow',
+      /rgba\(100, 125, 209, 0.14\).*4px/,
+    )
+    await expect(text).toHaveCSS('outline-style', 'none')
+    await expect(text).toHaveCSS('box-shadow', 'none')
+    await text.press('Shift+Tab')
+    const link = toolbar.getByRole('button', {
+      name: 'Добавить или изменить ссылку',
+      exact: true,
+    })
+    await expect(link).toBeFocused()
+    await expect(frame).toHaveCSS('box-shadow', 'none')
+    await link.press('Tab')
+    await expect(text).toBeFocused()
+    await expect(frame).toHaveCSS('border-color', edge)
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true)
+    await frame.screenshot({
+      path: test.info().outputPath(`rich-text-focus-${width}.png`),
+    })
+  }
+  await page.emulateMedia({ forcedColors: 'active' })
+  await expect(frame).toHaveCSS('outline-style', 'solid')
+  await expect(frame).toHaveCSS('outline-width', '2px')
+  await expect(frame).toHaveCSS('box-shadow', 'none')
+  await expect(text).toHaveCSS('outline-style', 'none')
+})
+
 test('paint-contained tables keep the soft keyboard focus inside the scroll region', async ({
   page,
 }) => {

@@ -45,6 +45,7 @@ const emit = defineEmits<{
 const linkOpen = ref(false)
 const linkUrl = ref('')
 const linkError = ref('')
+const textFocused = ref(false)
 const editor = useEditor({
   content: props.modelValue ?? plainDocument(props.body),
   editable: !props.disabled && !props.readonly,
@@ -82,6 +83,8 @@ const editor = useEditor({
       ...(props.readonly ? { tabindex: '-1' } : {}),
     },
   },
+  onFocus: () => (textFocused.value = true),
+  onBlur: () => (textFocused.value = false),
   onUpdate: ({ editor }) => {
     emit('update:modelValue', documentContent(editor.getJSON()))
     emit('update:body', editor.getText({ blockSeparator: '\n' }))
@@ -179,7 +182,11 @@ function applyLink() {
 <template>
   <div
     class="ui-rich-text"
-    :class="{ 'ui-rich-text--readonly': readonly, 'opacity-50': disabled }"
+    :class="{
+      'admin-control-focus': textFocused && !readonly && !disabled,
+      'ui-rich-text--readonly': readonly,
+      'opacity-50': disabled,
+    }"
   >
     <template v-if="!readonly">
       <div
@@ -306,10 +313,6 @@ function applyLink() {
   white-space: pre-wrap;
   font-size: 0.875rem;
   line-height: 1.8;
-}
-.ui-rich-text :deep(.ui-rich-text__content:focus-visible) {
-  outline: 2px solid var(--admin-color-primary-500);
-  outline-offset: 2px;
 }
 .ui-rich-text :deep(p) {
   margin: 0 0 0.8em;
