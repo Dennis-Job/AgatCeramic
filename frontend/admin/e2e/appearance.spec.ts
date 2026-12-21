@@ -1111,12 +1111,16 @@ test('store working hours protect dirty edits and restore original hours after d
   })
   await openHours.click()
   const dialog = page.getByRole('dialog', { name: 'Часы работы', exact: true })
+  const opening = dialog.getByRole('textbox', {
+    name: 'Понедельник — открытие',
+    exact: true,
+  })
   await dialog.getByRole('checkbox', { name: 'Понедельник — выходной' }).focus()
   await page.keyboard.press('Space')
-  await dialog.getByLabel('Понедельник — открытие').fill('10:30')
+  await opening.fill('10:30')
   page.once('dialog', (confirmation) => confirmation.dismiss())
   await dialog.getByRole('button', { name: 'Отмена', exact: true }).click()
-  await expect(dialog.getByLabel('Понедельник — открытие')).toHaveValue('10:30')
+  await expect(opening).toHaveValue('10:30')
   page.once('dialog', (confirmation) => confirmation.accept())
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
@@ -1125,6 +1129,6 @@ test('store working hours protect dirty edits and restore original hours after d
   await expect(
     dialog.getByRole('checkbox', { name: 'Понедельник — выходной' }),
   ).toBeChecked()
-  await expect(dialog.getByLabel('Понедельник — открытие')).toHaveCount(0)
+  await expect(opening).toHaveCount(0)
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
 })

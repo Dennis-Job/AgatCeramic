@@ -262,6 +262,7 @@ function clear(): void {
       @blur="commitMoney"
       @keydown.enter="commitMoney"
     />
+    <slot name="actions" />
     <button
       v-if="hasValue && (!isReadonly || money || type === 'tel')"
       type="button"

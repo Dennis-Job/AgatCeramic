@@ -103,8 +103,12 @@ function handleKeydown(event: KeyboardEvent): void {
   if (props.suspended) return
   if (event.key === 'Escape') {
     if (
-      event.target instanceof Element &&
-      event.target.closest('[data-notification], [data-floating-select-menu]')
+      (globalThis.CSS?.supports?.('selector(:popover-open)') &&
+        panel.value?.querySelector(':popover-open')) ||
+      (event.target instanceof Element &&
+        event.target.closest(
+          '[data-notification], [data-floating-select-menu]',
+        ))
     )
       return
     event.preventDefault()

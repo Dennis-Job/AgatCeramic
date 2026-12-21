@@ -449,6 +449,7 @@ UI-kit в примере «Информационное сообщение.» р
 | `UiSelect`                                       | placeholder, search/no-results, clear, keyboard, teleport menu; disabled блокирует trigger/clear и закрывает открытое menu                |
 | `UiTextarea`                                     | default, focus, native disabled, error через `UiField`                                                                                    |
 | `UiDatePicker`                                   | input/calendar, Escape/focus return, responsive popup; disabled блокирует input/clear и закрывает открытый calendar                       |
+| `UiTimePicker`                                   | Ввод `ЧЧ:ММ` и выбор часов и минут по образцу календаря. «Применить» переносит выбор в поле, Escape закрывает панель.                     |
 | `UiMonthPicker`                                  | month grid и прямой ввод года, keyboard navigation, viewport clamp/flip, Escape/focus return; disabled не открывает календарь             |
 | `UiCheckbox`, `UiRadio`                          | boolean/array mode, selected/unselected, keyboard focus, disabled через native control                                                    |
 | `UiSegmentedControl`                             | выбор одного значения, обычная/компактная ширина, счётчики текстом, синяя нижняя линия, native radio, Home/End, disabled                  |

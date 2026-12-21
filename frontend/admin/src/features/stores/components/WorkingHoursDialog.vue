@@ -5,8 +5,7 @@ import UiButton from '../../../components/ui/UiButton.vue'
 import UiCheckbox from '../../../components/ui/UiCheckbox.vue'
 import UiDialog from '../../../components/ui/UiDialog.vue'
 import UiDialogFooter from '../../../components/ui/UiDialogFooter.vue'
-import UiField from '../../../components/ui/UiField.vue'
-import UiInput from '../../../components/ui/UiInput.vue'
+import UiTimePicker from '../../../components/ui/UiTimePicker.vue'
 import type { WorkingHour } from '../types/store.types'
 
 defineProps<{
@@ -91,26 +90,22 @@ function setClosed(day: WorkingHour, closed: boolean): void {
               v-if="!day.is_closed"
               class="grid gap-2 min-[400px]:grid-cols-2"
             >
-              <UiField label="Открытие" required>
-                <UiInput
-                  :model-value="day.opens_at ?? ''"
-                  type="time"
-                  required
-                  :disabled="busy"
-                  :aria-label="`${dayNames[day.weekday - 1]} — открытие`"
-                  @update:model-value="day.opens_at = $event"
-                />
-              </UiField>
-              <UiField label="Закрытие" required>
-                <UiInput
-                  :model-value="day.closes_at ?? ''"
-                  type="time"
-                  required
-                  :disabled="busy"
-                  :aria-label="`${dayNames[day.weekday - 1]} — закрытие`"
-                  @update:model-value="day.closes_at = $event"
-                />
-              </UiField>
+              <UiTimePicker
+                :model-value="day.opens_at ?? ''"
+                label="Открытие"
+                :accessible-name="`${dayNames[day.weekday - 1]} — открытие`"
+                required
+                :disabled="busy"
+                @update:model-value="day.opens_at = $event"
+              />
+              <UiTimePicker
+                :model-value="day.closes_at ?? ''"
+                label="Закрытие"
+                :accessible-name="`${dayNames[day.weekday - 1]} — закрытие`"
+                required
+                :disabled="busy"
+                @update:model-value="day.closes_at = $event"
+              />
             </div>
           </div>
         </div>

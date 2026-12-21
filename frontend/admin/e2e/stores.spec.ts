@@ -220,10 +220,39 @@ test('editor saves a store with photo and map embeds, sets its hours, publishes 
   await schedule
     .getByRole('checkbox', { name: 'Понедельник — выходной' })
     .press('Space')
-  await schedule.getByLabel('Понедельник — открытие').fill('09:00')
-  await schedule.getByLabel('Понедельник — закрытие').fill('18:00')
-  for (const width of [320, 640, 768, 1024, 1280]) {
-    await page.setViewportSize({ width, height: 800 })
+  const opening = schedule.getByRole('textbox', {
+    name: 'Понедельник — открытие',
+    exact: true,
+  })
+  const closing = schedule.getByRole('textbox', {
+    name: 'Понедельник — закрытие',
+    exact: true,
+  })
+  const timeTrigger = schedule.getByRole('button', {
+    name: 'Выбрать время: Понедельник — открытие',
+  })
+  const timePanel = schedule.getByRole('region', {
+    name: 'Выбор времени: Понедельник — открытие',
+  })
+  const hour = timePanel.getByRole('group', { name: 'Часы' })
+  const minute = timePanel.getByRole('group', { name: 'Минуты' })
+  await closing.fill('25:00')
+  expect(
+    await closing.evaluate(
+      (input: HTMLInputElement) => input.validity.patternMismatch,
+    ),
+  ).toBe(true)
+  await closing.fill('1843')
+  await closing.press('Tab')
+  await expect(closing).toHaveValue('18:43')
+  for (const [width, height] of [
+    [320, 400],
+    [640, 800],
+    [768, 800],
+    [1024, 800],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height })
     expect((await schedule.boundingBox())!.width).toBe(
       Math.min(672, width - 32),
     )
@@ -231,7 +260,48 @@ test('editor saves a store with photo and map embeds, sets its hours, publishes 
       await schedule.evaluate((el) => el.scrollWidth <= el.clientWidth),
     ).toBe(true)
     await expect(scheduleSave).toBeInViewport({ ratio: 1 })
+    await timeTrigger.click()
+    await expect(timePanel).toBeInViewport({ ratio: 1 })
+    await expect(
+      hour.getByRole('radio', { name: '09', exact: true }),
+    ).toBeInViewport({ ratio: 1 })
+    await expect(
+      hour.getByRole('radio', { name: '09', exact: true }),
+    ).toBeChecked()
+    await expect(
+      minute.getByRole('radio', { name: '00', exact: true }),
+    ).toBeChecked()
+    if (width === 320 || width === 1280)
+      await page.screenshot({
+        path: testInfo.outputPath(`store-time-panel-${width}.png`),
+      })
+    await timeTrigger.press('Escape')
+    await expect(timePanel).toBeHidden()
+    await expect(schedule).toBeVisible()
+    await expect(timeTrigger).toBeFocused()
   }
+  await timeTrigger.press('Enter')
+  await page.keyboard.press('Tab')
+  await expect(
+    hour.getByRole('radio', { name: '09', exact: true }),
+  ).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  const ten = hour.getByRole('radio', { name: '10', exact: true })
+  await expect(ten).toBeChecked()
+  await ten.press('Escape')
+  await expect(timePanel).toBeHidden()
+  await expect(timeTrigger).toBeFocused()
+  await timeTrigger.click()
+  await schedule.getByRole('heading', { name: 'Часы работы' }).click()
+  await expect(timePanel).toBeHidden()
+  await expect(opening).toHaveValue('09:00')
+  await timeTrigger.click()
+  await hour.getByRole('radio', { name: '10', exact: true }).check()
+  await minute.getByRole('radio', { name: '17', exact: true }).check()
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await timePanel.getByRole('button', { name: 'Применить' }).click()
+  await expect(timePanel).toBeHidden()
+  await expect(opening).toHaveValue('10:17')
   await schedule.screenshot({ path: testInfo.outputPath('store-hours.png') })
   await page.setViewportSize({ width: 320, height: 400 })
   const scheduleCloseTop = (await scheduleClose.boundingBox())!.y
@@ -257,8 +327,8 @@ test('editor saves a store with photo and map embeds, sets its hours, publishes 
   expect(submittedHours[0]).toEqual({
     weekday: 1,
     is_closed: false,
-    opens_at: '09:00',
-    closes_at: '18:00',
+    opens_at: '10:17',
+    closes_at: '18:43',
   })
 
   await page
