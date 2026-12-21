@@ -121,7 +121,8 @@ test('editor saves a store with photo and map embeds, sets its hours, publishes 
   await page.getByRole('button', { name: 'Магазины' }).click()
   await expect(page.getByText('Магазинов пока нет.')).toBeVisible()
   await page.getByRole('button', { name: 'Добавить магазин' }).click()
-  await page.getByLabel('Название').fill('Тёплый дом')
+  const storeName = `Тёплый дом — ${'керамическая плитка '.repeat(12)}`.trim()
+  await page.getByLabel('Название').fill(storeName)
   await page.getByLabel('Адрес').fill('Москва, ул. Ленина, 1')
   const phone = page.getByRole('textbox', { name: /^Телефон/ })
   await expect(phone).toHaveValue('+7')
@@ -129,6 +130,7 @@ test('editor saves a store with photo and map embeds, sets its hours, publishes 
   await expect(phone).toHaveValue('+7 (495) 120-45-67')
   const editor = page.getByRole('dialog', { name: 'Новый магазин' })
   const save = editor.getByRole('button', { name: 'Сохранить', exact: true })
+  const cancel = editor.getByRole('button', { name: 'Отмена', exact: true })
   await editor.getByLabel('Загрузить файл — Фото магазина').setInputFiles({
     name: 'store.png',
     mimeType: 'image/png',
@@ -158,9 +160,28 @@ test('editor saves a store with photo and map embeds, sets its hours, publishes 
     expect(
       await editor.evaluate((el) => el.scrollWidth <= el.clientWidth),
     ).toBe(true)
+    expect((await editor.boundingBox())!.width).toBe(Math.min(768, width - 32))
+    await expect(save).toBeInViewport({ ratio: 1 })
+    await expect(cancel).toBeInViewport({ ratio: 1 })
   }
   await editor.screenshot({ path: testInfo.outputPath('store-editor.png') })
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await page.setViewportSize({ width: 320, height: 400 })
+  const close = editor.getByRole('button', { name: 'Закрыть окно магазина' })
+  const closeTop = (await close.boundingBox())!.y
+  const saveTop = (await save.boundingBox())!.y
+  const publish = editor.getByText('Опубликовать магазин', { exact: true })
+  await publish.scrollIntoViewIfNeeded()
+  await expect(close).toBeInViewport({ ratio: 1 })
+  await expect(save).toBeInViewport({ ratio: 1 })
+  await expect(cancel).toBeInViewport({ ratio: 1 })
+  expect((await close.boundingBox())!.y).toBe(closeTop)
+  expect((await save.boundingBox())!.y).toBe(saveTop)
+  expect((await publish.boundingBox())!.y).toBeLessThan(
+    (await editor.locator('footer').boundingBox())!.y,
+  )
+  expect((await cancel.boundingBox())!.y).toBe(saveTop)
+  await editor.screenshot({ path: testInfo.outputPath('store-editor-320.png') })
   const createRequest = page.waitForRequest(
     (request) =>
       request.method() === 'POST' && request.url().endsWith('/admin/stores'),
@@ -171,11 +192,12 @@ test('editor saves a store with photo and map embeds, sets its hours, publishes 
     image_media_id: photo.id,
     map_embeds: maps,
   })
-  await expect(page.getByText('Тёплый дом')).toBeVisible()
+  await expect(page.getByText(storeName, { exact: true })).toBeVisible()
   await expect(
     page.getByText('+7 (495) 120-45-67', { exact: true }),
   ).toBeVisible()
   await expect(page.getByText('Черновик')).toBeVisible()
+  await page.getByRole('button', { name: 'Закрыть уведомление' }).click()
   for (const width of [320, 640, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 800 })
     expect(
@@ -184,16 +206,52 @@ test('editor saves a store with photo and map embeds, sets its hours, publishes 
   }
 
   await page
-    .getByRole('button', { name: 'Часы работы магазина Тёплый дом' })
+    .getByRole('button', { name: `Часы работы магазина ${storeName}` })
     .click()
-  await page.setViewportSize({ width: 320, height: 800 })
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth),
-  ).toBeLessThanOrEqual(320)
-  await page.getByText('Выходной', { exact: true }).first().click()
-  await page.getByLabel('Понедельник — открытие').fill('09:00')
-  await page.getByLabel('Понедельник — закрытие').fill('18:00')
-  await page.getByRole('button', { name: 'Сохранить часы работы' }).click()
+  const schedule = page.getByRole('dialog', { name: 'Часы работы' })
+  await expect(schedule).toHaveAccessibleDescription(storeName)
+  const scheduleClose = schedule.getByRole('button', {
+    name: 'Закрыть часы работы',
+  })
+  const scheduleSave = schedule.getByRole('button', {
+    name: 'Сохранить часы работы',
+  })
+  const scheduleCancel = schedule.getByRole('button', { name: 'Отмена' })
+  await schedule
+    .getByRole('checkbox', { name: 'Понедельник — выходной' })
+    .press('Space')
+  await schedule.getByLabel('Понедельник — открытие').fill('09:00')
+  await schedule.getByLabel('Понедельник — закрытие').fill('18:00')
+  for (const width of [320, 640, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect((await schedule.boundingBox())!.width).toBe(
+      Math.min(672, width - 32),
+    )
+    expect(
+      await schedule.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true)
+    await expect(scheduleSave).toBeInViewport({ ratio: 1 })
+  }
+  await schedule.screenshot({ path: testInfo.outputPath('store-hours.png') })
+  await page.setViewportSize({ width: 320, height: 400 })
+  const scheduleCloseTop = (await scheduleClose.boundingBox())!.y
+  const scheduleSaveTop = (await scheduleSave.boundingBox())!.y
+  const sunday = schedule.locator('label').filter({
+    has: page.getByRole('checkbox', { name: 'Воскресенье — выходной' }),
+  })
+  await sunday.scrollIntoViewIfNeeded()
+  await expect(sunday).toBeInViewport({ ratio: 1 })
+  await expect(scheduleClose).toBeInViewport({ ratio: 1 })
+  await expect(scheduleSave).toBeInViewport({ ratio: 1 })
+  await expect(scheduleCancel).toBeInViewport({ ratio: 1 })
+  expect((await scheduleClose.boundingBox())!.y).toBe(scheduleCloseTop)
+  expect((await scheduleSave.boundingBox())!.y).toBe(scheduleSaveTop)
+  expect((await scheduleCancel.boundingBox())!.y).toBe(scheduleSaveTop)
+  await schedule.screenshot({
+    path: testInfo.outputPath('store-hours-320.png'),
+  })
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+  await scheduleSave.click()
   await expect(page.getByText('Часы работы сохранены.')).toBeVisible()
   expect(submittedHours).toHaveLength(7)
   expect(submittedHours[0]).toEqual({
@@ -204,7 +262,7 @@ test('editor saves a store with photo and map embeds, sets its hours, publishes 
   })
 
   await page
-    .getByRole('button', { name: 'Редактировать магазин Тёплый дом' })
+    .getByRole('button', { name: `Редактировать магазин ${storeName}` })
     .click()
   await expect(page.getByLabel('Яндекс Карты')).toHaveValue(maps.yandex)
   await expect(page.getByLabel('2ГИС')).toHaveValue(maps.two_gis)
@@ -212,7 +270,9 @@ test('editor saves a store with photo and map embeds, sets its hours, publishes 
   await page.getByText('Опубликовать магазин', { exact: true }).click()
   await page.getByRole('button', { name: 'Сохранить' }).click()
   await expect(page.getByText('Опубликован')).toBeVisible()
-  await page.getByRole('button', { name: 'Удалить магазин Тёплый дом' }).click()
+  await page
+    .getByRole('button', { name: `Удалить магазин ${storeName}` })
+    .click()
   await page
     .getByRole('dialog', { name: 'Удалить магазин?' })
     .getByRole('button', { name: 'Удалить' })
