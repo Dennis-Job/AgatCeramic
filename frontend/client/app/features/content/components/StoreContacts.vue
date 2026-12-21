@@ -2,6 +2,7 @@
 import type { VNode } from 'vue'
 import { fetchStores } from '~/services/contentPages'
 import { useSellerContacts } from '~/composables/useSellerContacts'
+import MediaSplit from '~/components/shared/MediaSplit.vue'
 import PageState from '~/components/shared/PageState.vue'
 import SectionHeading from '~/components/shared/SectionHeading.vue'
 import { formatPhone, normalizePhoneInput } from '~/utils/phone'
@@ -83,8 +84,9 @@ function hideFailedPhoto(vnode: VNode) {
       <p v-else class="empty-note" role="status">
         Контакты продавца пока не опубликованы.
       </p>
+    </div>
+    <div v-if="error || status === 'pending'" class="container">
       <PageState
-        v-if="error || status === 'pending'"
         title="Магазины"
         :message="
           error
@@ -95,39 +97,48 @@ function hideFailedPhoto(vnode: VNode) {
         :loading="status === 'pending'"
         @retry="refresh()"
       />
-      <div v-else-if="stores?.length" class="stores">
-        <article v-for="store in stores" :key="store.id" class="store">
-          <div class="store-details">
-            <h3>{{ store.name }}</h3>
-            <p>{{ store.address }}</p>
-            <a v-if="store.phone" :href="phoneUrl(store.phone)">{{
-              formatPhone(store.phone)
-            }}</a>
-            <dl aria-label="Часы работы" class="hours">
-              <div
-                v-for="day in [...store.working_hours].sort(
-                  (a, b) => a.weekday - b.weekday,
-                )"
-                :key="day.weekday"
-              >
-                <dt>{{ weekdays[day.weekday - 1] }}</dt>
-                <dd>
-                  {{
-                    day.is_closed
-                      ? 'Выходной'
-                      : `${day.opens_at}–${day.closes_at}`
-                  }}
-                </dd>
-              </div>
-            </dl>
-            <StoreMaps
-              v-if="store.map_embeds"
-              :store-name="store.name"
-              :embeds="store.map_embeds"
-            />
-          </div>
+    </div>
+    <div v-else-if="stores?.length" class="container stores">
+      <MediaSplit
+        v-for="store in stores"
+        :key="store.id"
+        as="article"
+        equal-columns
+      >
+        <div class="store-details">
+          <h3 class="media-split__title">{{ store.name }}</h3>
+          <p class="store-address">{{ store.address }}</p>
+          <a v-if="store.phone" :href="phoneUrl(store.phone)">{{
+            formatPhone(store.phone)
+          }}</a>
+          <dl aria-label="Часы работы" class="hours">
+            <div
+              v-for="day in [...store.working_hours].sort(
+                (a, b) => a.weekday - b.weekday,
+              )"
+              :key="day.weekday"
+            >
+              <dt>{{ weekdays[day.weekday - 1] }}</dt>
+              <dd>
+                {{
+                  day.is_closed
+                    ? 'Выходной'
+                    : `${day.opens_at}–${day.closes_at}`
+                }}
+              </dd>
+            </div>
+          </dl>
+          <StoreMaps
+            v-if="store.map_embeds"
+            :store-name="store.name"
+            :embeds="store.map_embeds"
+          />
+        </div>
+        <template
+          v-if="store.image_url && !failedPhotos.has(store.image_url)"
+          #media
+        >
           <img
-            v-if="store.image_url && !failedPhotos.has(store.image_url)"
             :src="store.image_url"
             :alt="store.image_alt || `Магазин «${store.name}»`"
             class="store-photo"
@@ -136,12 +147,12 @@ function hideFailedPhoto(vnode: VNode) {
             @vue:mounted="hideFailedPhoto"
             @error="failedPhotos.add(store.image_url)"
           />
-        </article>
-      </div>
-      <p v-else class="empty-note" role="status">
-        Адреса магазинов и часы работы пока не опубликованы.
-      </p>
+        </template>
+      </MediaSplit>
     </div>
+    <p v-else class="container empty-note" role="status">
+      Адреса магазинов и часы работы пока не опубликованы.
+    </p>
   </section>
 </template>
 
@@ -152,12 +163,12 @@ function hideFailedPhoto(vnode: VNode) {
   margin: 0 auto 64px;
   text-align: center;
 }
-h3 {
+.seller h3 {
   margin: 0 0 16px;
   font-size: 22px;
   font-weight: 500;
 }
-p {
+.seller p {
   color: var(--color-muted);
   line-height: 1.8;
 }
@@ -178,20 +189,18 @@ a {
   grid-template-columns: minmax(0, 1fr);
   gap: 48px;
 }
-.store {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: 24px 48px;
-  border-top: 1px solid var(--color-line);
-  padding-top: 32px;
-  overflow-wrap: anywhere;
+.store-details {
+  width: min(100%, 480px);
+}
+.store-address {
+  margin: 0;
+  color: var(--color-ink-soft);
+  font-size: 14px;
+  line-height: 1.9;
 }
 .store-photo {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
+  position: absolute;
+  inset: 0;
 }
 .hours {
   margin: 28px 0 0;
@@ -210,10 +219,5 @@ dd {
 }
 .empty-note {
   text-align: center;
-}
-@media (width > 640px) {
-  .store:has(> .store-photo) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 </style>

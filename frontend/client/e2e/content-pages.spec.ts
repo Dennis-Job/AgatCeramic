@@ -40,9 +40,6 @@ test('contacts show the store photo and hours in SSR and open one map on demand'
   const firstStore = page.getByRole('article').filter({
     has: page.getByRole('heading', { name: 'Магазин 1' }),
   })
-  const secondStore = page.getByRole('article').filter({
-    has: page.getByRole('heading', { name: 'Магазин 2' }),
-  })
   await expect(
     page.getByRole('group', { name: 'Карты магазина «Магазин 2»' }),
   ).toHaveCount(0)
@@ -61,26 +58,62 @@ test('contacts show the store photo and hours in SSR and open one map on demand'
     await expect(frames).toHaveAttribute('title', `${label} — Магазин 1`)
     await expect.poll(() => mapRequests.at(-1)).toBe(host)
   }
-  for (const width of [320, 640, 768, 1024, 1280]) {
+  for (const width of [320, 640, 768, 900, 901, 1024, 1224, 1280, 1920, 2560]) {
     await page.setViewportSize({ width, height: 900 })
-    const first = (await firstStore.boundingBox())!
-    const second = (await secondStore.boundingBox())!
-    const details = (await firstStore.locator('.store-details').boundingBox())!
-    const secondDetails = (await secondStore
-      .locator('.store-details')
-      .boundingBox())!
-    const picture = (await photo.boundingBox())!
+    const {
+      first,
+      second,
+      details,
+      secondDetails,
+      contents,
+      containerContent,
+      picture,
+    } = await page.locator('.stores').evaluate(async (stores) => {
+      await new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      )
+      const [first, second] = stores.querySelectorAll('article')
+      const container = stores.parentElement!.querySelector('.container')!
+      const containerBox = container.getBoundingClientRect()
+      const containerStyle = getComputedStyle(container)
+      const bounds = (element: Element) => {
+        const { x, y, width, height } = element.getBoundingClientRect()
+        return { x, y, width, height }
+      }
+      return {
+        first: bounds(first),
+        second: bounds(second),
+        details: bounds(first.querySelector('.media-split__copy')!),
+        secondDetails: bounds(second.querySelector('.media-split__copy')!),
+        contents: [...stores.querySelectorAll('.store-details')].map(bounds),
+        containerContent: {
+          left: containerBox.left + parseFloat(containerStyle.paddingLeft),
+          right: containerBox.right - parseFloat(containerStyle.paddingRight),
+        },
+        picture: bounds(first.querySelector('img')!),
+      }
+    })
     expect(second.y).toBeGreaterThan(first.y + first.height)
     expect(second.x).toBe(first.x)
     expect(second.width).toBe(first.width)
     expect(secondDetails.width).toBe(second.width)
-    if (width <= 640) {
+    expect(first.x).toBeCloseTo(containerContent.left)
+    expect(first.x + first.width).toBeCloseTo(containerContent.right)
+    for (const content of contents) {
+      expect(content.width).toBeLessThanOrEqual(480)
+    }
+    if (width >= 1920) {
+      expect(contents[1].width).toBe(480)
+    }
+    if (width <= 900) {
       expect(picture.x).toBe(details.x)
       expect(picture.width).toBe(details.width)
-      expect(picture.y).toBeGreaterThan(details.y + details.height)
+      expect(picture.y).toBeCloseTo(details.y + details.height)
     } else {
       expect(picture.y).toBe(details.y)
-      expect(picture.x).toBeGreaterThan(details.x + details.width)
+      expect(picture.x).toBeCloseTo(details.x + details.width)
+      expect(picture.width).toBeCloseTo(details.width)
+      expect(picture.height).toBe(details.height)
     }
     expect(
       await page.evaluate(
@@ -108,7 +141,7 @@ test('contacts show the store photo and hours in SSR and open one map on demand'
   await firstStore.scrollIntoViewIfNeeded()
   await expect(photo).toHaveCount(0)
   expect(
-    (await firstStore.locator('.store-details').boundingBox())!.width,
+    (await firstStore.locator('.media-split__copy').boundingBox())!.width,
   ).toBe((await firstStore.boundingBox())!.width)
   expect(issues).toEqual([])
 })
