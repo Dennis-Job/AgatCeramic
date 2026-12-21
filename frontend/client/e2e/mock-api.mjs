@@ -1083,6 +1083,17 @@ createServer(async (request, response) => {
                 address:
                   'Очень длинный адрес магазина для проверки адаптивности и переносов строк',
                 phone: null,
+                ...(scenario === 'store-maps' && page === 1
+                  ? {
+                      image_url: '/images/home/category-porcelain.webp',
+                      image_alt: 'Вход в магазин',
+                      map_embeds: {
+                        yandex: 'https://api-maps.yandex.ru/frame/v1/-/Example',
+                        two_gis: 'https://platform.2gis.ru/api/map-constructor/widget?data=example',
+                        google: 'https://www.google.com/maps/embed?pb=example',
+                      },
+                    }
+                  : {}),
                 working_hours: Array.from({ length: 7 }, (_, index) => ({
                   weekday: index + 1,
                   is_closed: index > 4,

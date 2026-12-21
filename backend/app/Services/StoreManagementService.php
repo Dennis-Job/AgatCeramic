@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\Media;
 use App\Models\Store;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class StoreManagementService
 {
@@ -14,6 +16,7 @@ class StoreManagementService
     public function create(User $actor, array $attributes): Store
     {
         return DB::transaction(function () use ($actor, $attributes): Store {
+            $this->lockPublicImage($attributes['image_media_id'] ?? null);
             $store = Store::query()->create($attributes);
             $store->workingHours()->createMany(array_map(
                 static fn (int $weekday): array => ['weekday' => $weekday, 'is_closed' => true],
@@ -21,7 +24,7 @@ class StoreManagementService
             ));
             $this->auditLogService->record($actor, 'store.created', $store);
 
-            return $store->refresh()->load('workingHours');
+            return $store->refresh()->load(['workingHours', 'image']);
         });
     }
 
@@ -29,10 +32,11 @@ class StoreManagementService
     public function update(User $actor, Store $store, array $attributes): Store
     {
         return DB::transaction(function () use ($actor, $store, $attributes): Store {
+            $this->lockPublicImage($attributes['image_media_id'] ?? null);
             $store->fill($attributes)->save();
             $this->auditLogService->record($actor, 'store.updated', $store);
 
-            return $store->load('workingHours');
+            return $store->refresh()->load(['workingHours', 'image']);
         });
     }
 
@@ -57,7 +61,21 @@ class StoreManagementService
             ], $hours));
             $this->auditLogService->record($actor, 'store.working-hours-updated', $store);
 
-            return $store->load('workingHours');
+            return $store->refresh()->load(['workingHours', 'image']);
         });
+    }
+
+    private function lockPublicImage(mixed $value): void
+    {
+        if ($value === null) {
+            return;
+        }
+
+        $id = filter_var($value, FILTER_VALIDATE_INT);
+        if ($id === false || Media::query()->publicImages()->lockForUpdate()->find($id) === null) {
+            throw ValidationException::withMessages([
+                'image_media_id' => 'Выберите публичное изображение из медиатеки.',
+            ]);
+        }
     }
 }

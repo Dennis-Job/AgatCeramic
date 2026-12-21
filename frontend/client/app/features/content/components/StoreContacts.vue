@@ -4,12 +4,13 @@ import { useSellerContacts } from '~/composables/useSellerContacts'
 import PageState from '~/components/shared/PageState.vue'
 import SectionHeading from '~/components/shared/SectionHeading.vue'
 import { formatPhone, normalizePhoneInput } from '~/utils/phone'
+import StoreMaps from './StoreMaps.vue'
 
 defineProps<{ title: string }>()
-const { requestBase } = usePublicApiConfig()
+const { requestBase, publicBase } = usePublicApiConfig()
 const sellerContacts = useSellerContacts()
 const publishedStores = useAsyncData('published-stores', () =>
-  fetchStores(requestBase),
+  fetchStores(requestBase, publicBase),
 )
 const {
   data: seller,
@@ -19,6 +20,7 @@ const {
 } = sellerContacts
 const { data: stores, status, error, refresh } = publishedStores
 await Promise.all([sellerContacts, publishedStores])
+const failedPhotos = reactive(new Set<string>())
 const weekdays = [
   'Понедельник',
   'Вторник',
@@ -88,6 +90,15 @@ function phoneUrl(phone: string) {
       <div v-else-if="stores?.length" class="stores">
         <article v-for="store in stores" :key="store.id" class="store">
           <h3>{{ store.name }}</h3>
+          <img
+            v-if="store.image_url && !failedPhotos.has(store.image_url)"
+            :src="store.image_url"
+            :alt="store.image_alt || `Магазин «${store.name}»`"
+            class="store-photo"
+            loading="lazy"
+            decoding="async"
+            @error="failedPhotos.add(store.image_url)"
+          />
           <p>{{ store.address }}</p>
           <a v-if="store.phone" :href="phoneUrl(store.phone)">{{
             formatPhone(store.phone)
@@ -109,6 +120,11 @@ function phoneUrl(phone: string) {
               </dd>
             </div>
           </dl>
+          <StoreMaps
+            v-if="store.map_embeds"
+            :store-name="store.name"
+            :embeds="store.map_embeds"
+          />
         </article>
       </div>
       <p v-else class="empty-note" role="status">
@@ -155,6 +171,13 @@ a {
   border-top: 1px solid var(--color-line);
   padding-top: 32px;
   overflow-wrap: anywhere;
+}
+.store-photo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 16px;
+  object-fit: cover;
 }
 .hours {
   margin: 28px 0 0;

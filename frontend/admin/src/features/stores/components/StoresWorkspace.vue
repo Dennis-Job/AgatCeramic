@@ -137,10 +137,14 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
       :open="stores.editorOpen.value"
       :editing="Boolean(stores.editing.value)"
       :busy="stores.busy.value"
+      :photo-pending="stores.photoPending.value"
+      :photo-uploading="stores.photoUploading.value"
       :error="stores.formError.value"
       :form="stores.form.value"
       @close="stores.closeEditor"
       @submit="stores.submit"
+      @photo-pending="stores.photoPending.value = $event"
+      @photo-uploading="stores.photoUploading.value = $event"
     />
     <WorkingHoursDialog
       :open="Boolean(stores.hoursStore.value)"

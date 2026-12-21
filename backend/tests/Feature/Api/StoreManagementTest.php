@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Api;
 
+use App\Models\Media;
 use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class StoreManagementTest extends TestCase
@@ -72,6 +74,72 @@ class StoreManagementTest extends TestCase
         $this->assertDatabaseCount('store_working_hours', 7);
         $this->actingAs($manager)->getJson("/api/v1/admin/stores/{$id}")->assertOk()
             ->assertJsonPath('data.working_hours.0.is_closed', true);
+    }
+
+    public function test_store_photo_and_maps_are_published_and_can_be_removed(): void
+    {
+        Storage::fake('public');
+        $manager = $this->userWithRole('content-manager');
+        $photo = Media::query()->create([
+            'kind' => 'image', 'disk' => 'public', 'path' => 'media/store.webp',
+            'mime_type' => 'image/webp', 'size' => 100, 'title' => 'Фасад', 'alt' => 'Вход в магазин',
+        ]);
+        $maps = [
+            'yandex' => 'https://api-maps.yandex.ru/frame/v1/-/CVh7YBYg?',
+            'two_gis' => 'https://platform.2gis.ru/api/map-constructor/widget?data='.str_repeat('a', 4500),
+            'google' => 'https://www.google.com/maps/embed?pb=!1m1!2m1',
+        ];
+        $id = $this->actingAs($manager)->postJson('/api/v1/admin/stores', [
+            'name' => 'Магазин', 'address' => 'Москва', 'image_media_id' => $photo->id, 'map_embeds' => $maps,
+        ])->assertCreated()
+            ->assertJsonPath('data.image_url', Storage::disk('public')->url($photo->path))
+            ->assertJsonPath('data.image_alt', $photo->alt)
+            ->assertJsonPath('data.map_embeds.two_gis', $maps['two_gis'])
+            ->json('data.id');
+
+        $this->getJson('/api/v1/stores')->assertJsonCount(0, 'data');
+        $this->deleteJson("/api/v1/admin/media/{$photo->id}")->assertUnprocessable();
+        $this->patchJson("/api/v1/admin/stores/{$id}", ['is_published' => true])->assertOk();
+        $this->getJson('/api/v1/stores')->assertJsonPath('data.0.image_media_id', $photo->id)
+            ->assertJsonPath('data.0.map_embeds.yandex', $maps['yandex'])
+            ->assertJsonPath('data.0.map_embeds.google', $maps['google'])
+            ->assertJsonCount(7, 'data.0.working_hours');
+
+        $this->patchJson("/api/v1/admin/stores/{$id}", ['image_media_id' => null, 'map_embeds' => null])
+            ->assertOk()->assertJsonPath('data.image_url', null)->assertJsonCount(0, 'data.map_embeds');
+        $this->getJson('/api/v1/stores')->assertJsonPath('data.0.image_alt', null)
+            ->assertJsonCount(0, 'data.0.map_embeds');
+        $this->deleteJson("/api/v1/admin/media/{$photo->id}")->assertNoContent();
+    }
+
+    public function test_store_rejects_photos_and_maps_outside_the_contract(): void
+    {
+        $manager = $this->userWithRole('content-manager');
+        $document = Media::query()->create([
+            'kind' => 'document', 'disk' => 'public', 'path' => 'media/store.pdf',
+            'mime_type' => 'application/pdf', 'size' => 100, 'title' => 'Документ',
+        ]);
+        $this->actingAs($manager)->postJson('/api/v1/admin/stores', [
+            'name' => 'Магазин', 'address' => 'Москва', 'image_media_id' => $document->id,
+        ])->assertUnprocessable()->assertJsonStructure(['error' => ['details' => ['image_media_id']]]);
+
+        $id = $this->postJson('/api/v1/admin/stores', ['name' => 'Магазин', 'address' => 'Москва'])
+            ->assertCreated()->json('data.id');
+        foreach ([
+            ['yandex' => 'http://api-maps.yandex.ru/frame/v1/-/Example'],
+            ['yandex' => 'https://api-maps.yandex.ru.evil.example/frame/v1/-/Example'],
+            ['two_gis' => 'https://platform.2gis.ru/ru/my-maps'],
+            ['google' => 'https://www.google.com/maps'],
+            ['google' => 'https://www.google.com:444/maps/embed?pb=1'],
+            ['google' => 'https://user@www.google.com/maps/embed?pb=1'],
+            ['google' => 'https://widgets.2gis.com/widget?type=firmsonmap'],
+            ['google' => '<iframe src="https://www.google.com/maps/embed?pb=1"></iframe>'],
+            ['other' => 'https://www.google.com/maps/embed?pb=1'],
+        ] as $invalid) {
+            $this->patchJson("/api/v1/admin/stores/{$id}", ['map_embeds' => $invalid])->assertUnprocessable();
+        }
+        $this->assertDatabaseCount('stores', 1);
+        $this->getJson("/api/v1/admin/stores/{$id}")->assertJsonCount(0, 'data.map_embeds');
     }
 
     private function userWithRole(string $slug): User

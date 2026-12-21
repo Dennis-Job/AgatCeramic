@@ -151,11 +151,18 @@ export interface ContentPage {
   seo: ContentSeo
 }
 
+export type StoreMapEmbeds = Partial<
+  Record<'yandex' | 'two_gis' | 'google', string | null>
+>
+
 export interface PublicStore {
   id: number
   name: string
   address: string
   phone: string | null
+  image_url?: string | null
+  image_alt?: string | null
+  map_embeds?: StoreMapEmbeds
   working_hours: {
     weekday: number
     is_closed: boolean

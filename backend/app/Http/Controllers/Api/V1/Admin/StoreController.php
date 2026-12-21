@@ -23,7 +23,7 @@ class StoreController extends Controller
     {
         Gate::authorize('viewAny', Store::class);
 
-        return StoreResource::collection(Store::query()->with('workingHours')->orderBy('id')->paginate(25));
+        return StoreResource::collection(Store::query()->with(['workingHours', 'image'])->orderBy('id')->paginate(25));
     }
 
     public function store(StoreStoreRequest $request): JsonResponse
@@ -38,7 +38,7 @@ class StoreController extends Controller
     {
         Gate::authorize('view', $store);
 
-        return new StoreResource($store->load('workingHours'));
+        return new StoreResource($store->load(['workingHours', 'image']));
     }
 
     public function update(UpdateStoreRequest $request, Store $store): StoreResource

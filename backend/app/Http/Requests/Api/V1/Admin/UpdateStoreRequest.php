@@ -2,11 +2,9 @@
 
 namespace App\Http\Requests\Api\V1\Admin;
 
-use App\Support\RussianPhoneNumber;
-use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 
-class UpdateStoreRequest extends FormRequest
+class UpdateStoreRequest extends StoreDetailsRequest
 {
     public function authorize(): bool
     {
@@ -14,21 +12,13 @@ class UpdateStoreRequest extends FormRequest
     }
 
     /** @return array<string, list<mixed>> */
+    #[\Override]
     public function rules(): array
     {
-        return [
-            'name' => ['sometimes', 'required', 'string', 'max:255'],
-            'address' => ['sometimes', 'required', 'string', 'max:255'],
-            'phone' => ['sometimes', 'nullable', 'string', 'regex:'.RussianPhoneNumber::PATTERN],
-            'is_published' => ['sometimes', 'boolean'],
-        ];
-    }
+        $rules = parent::rules();
+        array_unshift($rules['name'], 'sometimes');
+        array_unshift($rules['address'], 'sometimes');
 
-    #[\Override]
-    protected function prepareForValidation(): void
-    {
-        if ($this->has('phone')) {
-            $this->merge(['phone' => RussianPhoneNumber::normalize($this->input('phone')) ?? $this->input('phone')]);
-        }
+        return $rules;
     }
 }

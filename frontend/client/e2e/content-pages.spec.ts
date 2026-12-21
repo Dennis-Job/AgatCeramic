@@ -5,6 +5,79 @@ test.beforeEach(async ({ request }) => {
   await request.get('http://127.0.0.1:8015/__scenario?name=default')
 })
 
+test('contacts show the store photo and hours in SSR and open one map on demand', async ({
+  page,
+  request,
+}, testInfo) => {
+  await request.get('http://127.0.0.1:8015/__scenario?name=store-maps')
+  const html = await (await request.get('/contacts')).text()
+  expect(html).toContain('Вход в магазин')
+  expect(html).toContain('09:00–18:00')
+  expect(html).not.toContain('<iframe')
+  const mapRequests: string[] = []
+  await page.route(
+    /^https:\/\/(api-maps\.yandex\.ru|platform\.2gis\.ru|www\.google\.com)\//,
+    (route) => {
+      mapRequests.push(new URL(route.request().url()).hostname)
+      return route.fulfill({
+        body: '<!doctype html><html lang="ru"><head><title>Карта</title></head><body><main><h1>Карта</h1></main></body></html>',
+        contentType: 'text/html; charset=utf-8',
+      })
+    },
+  )
+  const issues: string[] = []
+  page.on('console', (message) => {
+    if (/hydration/i.test(message.text())) issues.push(message.text())
+  })
+  page.on('pageerror', (error) => issues.push(error.message))
+  await page.goto('/contacts')
+  const photo = page.getByRole('img', { name: 'Вход в магазин' })
+  await expect(photo).toBeVisible()
+  await expect
+    .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0)
+  const group = page.getByRole('group', { name: 'Карты магазина «Магазин 1»' })
+  await expect(
+    page.getByRole('group', { name: 'Карты магазина «Магазин 2»' }),
+  ).toHaveCount(0)
+  expect(mapRequests).toEqual([])
+  for (const [label, host] of [
+    ['Яндекс Карты', 'api-maps.yandex.ru'],
+    ['2ГИС', 'platform.2gis.ru'],
+    ['Google Maps', 'www.google.com'],
+  ] as const) {
+    const option = group.getByRole('button', { name: label })
+    await option.focus()
+    await option.press('Enter')
+    await expect(option).toHaveAttribute('aria-pressed', 'true')
+    const frames = page.locator('.store-map-frame')
+    await expect(frames).toHaveCount(1)
+    await expect(frames).toHaveAttribute('title', `${label} — Магазин 1`)
+    await expect.poll(() => mapRequests.at(-1)).toBe(host)
+  }
+  for (const width of [320, 640, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true)
+    if (width === 320 || width === 1280) {
+      await group
+        .locator('..')
+        .screenshot({ path: testInfo.outputPath(`store-map-${width}.png`) })
+    }
+  }
+  expect(
+    (await new AxeBuilder({ page }).exclude('.store-map-frame').analyze())
+      .violations,
+  ).toEqual([])
+  await group.getByRole('button', { name: 'Google Maps' }).click()
+  await expect(page.locator('.store-map-frame')).toHaveCount(0)
+  expect(mapRequests).toHaveLength(3)
+  expect(issues).toEqual([])
+})
+
 test('published content and SEO are in SSR HTML; blocks preserve order and escape HTML', async ({
   page,
   request,

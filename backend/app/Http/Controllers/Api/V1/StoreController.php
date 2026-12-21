@@ -11,7 +11,7 @@ class StoreController extends Controller
 {
     public function index(): AnonymousResourceCollection
     {
-        return StoreResource::collection(Store::query()->with('workingHours')
+        return StoreResource::collection(Store::query()->with(['workingHours', 'image'])
             ->where('is_published', true)->orderBy('id')->paginate(25));
     }
 }

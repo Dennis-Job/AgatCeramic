@@ -1,6 +1,23 @@
+import AxeBuilder from './approvedAccessibility'
 import { expect, test } from './fixtures'
 
 const timestamp = '2026-09-26T10:00:00Z'
+const pixel =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg=='
+const photo = {
+  id: 77,
+  kind: 'image',
+  url: pixel,
+  thumbnail_url: pixel,
+  title: 'Фото входа',
+  alt: 'Вход в магазин',
+}
+const maps = {
+  yandex:
+    'https://api-maps.yandex.ru/frame/v1/-/Example?lang=ru_RU&scroll=true',
+  two_gis: 'https://platform.2gis.ru/api/map-constructor/widget?data=example',
+  google: 'https://www.google.com/maps/embed?pb=!1m1!2m1',
+}
 
 type WorkingHour = {
   weekday: number
@@ -9,9 +26,9 @@ type WorkingHour = {
   closes_at: string | null
 }
 
-test('content editor creates a store, sets its hours, publishes and deletes it', async ({
+test('editor saves a store with photo and map embeds, sets its hours, publishes and deletes it', async ({
   page,
-}) => {
+}, testInfo) => {
   let store: {
     id: number
     name: string
@@ -38,10 +55,14 @@ test('content editor creates a store, sets its hours, publishes and deletes it',
             name: 'Редактор',
             email: 'editor@example.test',
             status: 'active',
-            permissions: ['content.manage'],
+            permissions: ['content.manage', 'media.manage'],
           },
         },
       })
+    if (path === '/admin/media' && method === 'POST')
+      return route.fulfill({ status: 201, json: { data: photo } })
+    if (path === '/admin/media/77' && method === 'GET')
+      return route.fulfill({ json: { data: photo } })
     if (path === '/admin/pages' && method === 'GET')
       return route.fulfill({
         json: {
@@ -106,12 +127,50 @@ test('content editor creates a store, sets its hours, publishes and deletes it',
   await expect(phone).toHaveValue('+7')
   await phone.fill('8 (495) 120-45-67')
   await expect(phone).toHaveValue('+7 (495) 120-45-67')
+  const editor = page.getByRole('dialog', { name: 'Новый магазин' })
+  const save = editor.getByRole('button', { name: 'Сохранить', exact: true })
+  await editor.getByLabel('Загрузить файл — Фото магазина').setInputFiles({
+    name: 'store.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(pixel.split(',')[1]!, 'base64'),
+  })
+  await expect(save).toBeDisabled()
+  await editor.getByLabel('Описание загружаемого изображения').fill(photo.alt)
+  await editor.getByRole('button', { name: 'Загрузить и выбрать' }).click()
+  const preview = editor.getByRole('button', {
+    name: 'Увеличить фото магазина',
+  })
+  await preview.click()
+  const viewer = page.getByRole('dialog', { name: 'Просмотр изображения' })
+  await expect(viewer).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(viewer).toBeHidden()
+  await expect(preview).toBeFocused()
+  await editor
+    .getByLabel('Яндекс Карты')
+    .fill(
+      `<iframe src="${maps.yandex.replace('&', '&amp;')}" width="600"></iframe>`,
+    )
+  await editor.getByLabel('2ГИС').fill(maps.two_gis)
+  await editor.getByLabel('Google Maps').fill(maps.google)
+  for (const width of [320, 640, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 800 })
+    expect(
+      await editor.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true)
+  }
+  await editor.screenshot({ path: testInfo.outputPath('store-editor.png') })
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   const createRequest = page.waitForRequest(
     (request) =>
       request.method() === 'POST' && request.url().endsWith('/admin/stores'),
   )
-  await page.getByRole('button', { name: 'Сохранить' }).click()
-  expect((await createRequest).postDataJSON().phone).toBe('+74951204567')
+  await save.click()
+  expect((await createRequest).postDataJSON()).toMatchObject({
+    phone: '+74951204567',
+    image_media_id: photo.id,
+    map_embeds: maps,
+  })
   await expect(page.getByText('Тёплый дом')).toBeVisible()
   await expect(
     page.getByText('+7 (495) 120-45-67', { exact: true }),
@@ -147,6 +206,9 @@ test('content editor creates a store, sets its hours, publishes and deletes it',
   await page
     .getByRole('button', { name: 'Редактировать магазин Тёплый дом' })
     .click()
+  await expect(page.getByLabel('Яндекс Карты')).toHaveValue(maps.yandex)
+  await expect(page.getByLabel('2ГИС')).toHaveValue(maps.two_gis)
+  await expect(page.getByLabel('Google Maps')).toHaveValue(maps.google)
   await page.getByText('Опубликовать магазин', { exact: true }).click()
   await page.getByRole('button', { name: 'Сохранить' }).click()
   await expect(page.getByText('Опубликован')).toBeVisible()

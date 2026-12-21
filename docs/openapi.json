@@ -2,7 +2,7 @@
     "openapi": "3.1.1",
     "info": {
         "title": "AgatCeramic API",
-        "version": "v35.0",
+        "version": "v36.0",
         "description": "Р С™Р С•Р Р…РЎвЂљРЎР‚Р В°Р С”РЎвЂљ Р С—РЎС“Р В±Р В»Р С‘РЎвЂЎР Р…Р С•Р С–Р С• Р С‘ Р В°Р Т‘Р СР С‘Р Р…Р С‘РЎРѓРЎвЂљРЎР‚Р В°РЎвЂљР С‘Р Р†Р Р…Р С•Р С–Р С• API AgatCeramic. Р вЂ™ РЎРѓР С—Р ВµРЎвЂ Р С‘РЎвЂћР С‘Р С”Р В°РЎвЂ Р С‘РЎР‹ Р Р†Р С”Р В»РЎР‹РЎвЂЎР В°РЎР‹РЎвЂљРЎРѓРЎРЏ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎР‚Р ВµР В°Р В»Р С‘Р В·Р С•Р Р†Р В°Р Р…Р Р…РЎвЂ№Р Вµ Р СР В°РЎР‚РЎв‚¬РЎР‚РЎС“РЎвЂљРЎвЂ№. All Admin API responses under /admin include the private and no-store Cache-Control directives, including errors."
     },
     "servers": [
@@ -8546,6 +8546,31 @@
                 },
                 "additionalProperties": false
             },
+            "StoreMapEmbeds": {
+                "type": "object",
+                "description": "Widget URLs copied from a provider's embed code. Store writes replace the whole object when supplied.",
+                "properties": {
+                    "yandex": {
+                        "type": ["string", "null"],
+                        "format": "uri",
+                        "maxLength": 16384,
+                        "description": "HTTPS embed URL on api-maps.yandex.ru (frame/v1) or yandex.ru (map-widget/v1)."
+                    },
+                    "two_gis": {
+                        "type": ["string", "null"],
+                        "format": "uri",
+                        "maxLength": 16384,
+                        "description": "HTTPS map widget URL from the 2GIS constructor or its organization widget."
+                    },
+                    "google": {
+                        "type": ["string", "null"],
+                        "format": "uri",
+                        "maxLength": 16384,
+                        "description": "HTTPS Google Maps embed URL on www.google.com."
+                    }
+                },
+                "additionalProperties": false
+            },
             "Store": {
                 "type": "object",
                 "required": [
@@ -8592,6 +8617,21 @@
                         "items": {
                             "$ref": "#/components/schemas/StoreWorkingHour"
                         }
+                    },
+                    "image_media_id": {
+                        "type": ["integer", "null"],
+                        "minimum": 1
+                    },
+                    "image_url": {
+                        "type": ["string", "null"],
+                        "description": "URL of the selected public photo."
+                    },
+                    "image_alt": {
+                        "type": ["string", "null"],
+                        "description": "Alternative text from the media library."
+                    },
+                    "map_embeds": {
+                        "$ref": "#/components/schemas/StoreMapEmbeds"
                     },
                     "created_at": {
                         "type": [
@@ -8674,6 +8714,17 @@
                     },
                     "is_published": {
                         "type": "boolean"
+                    },
+                    "image_media_id": {
+                        "type": ["integer", "null"],
+                        "minimum": 1,
+                        "description": "ID of a public image from the media library."
+                    },
+                    "map_embeds": {
+                        "anyOf": [
+                            { "$ref": "#/components/schemas/StoreMapEmbeds" },
+                            { "type": "null" }
+                        ]
                     }
                 },
                 "additionalProperties": false
@@ -8703,6 +8754,18 @@
                     },
                     "is_published": {
                         "type": "boolean"
+                    },
+                    "image_media_id": {
+                        "type": ["integer", "null"],
+                        "minimum": 1,
+                        "description": "ID of a public image from the media library. Null removes the photo."
+                    },
+                    "map_embeds": {
+                        "description": "Replaces all map embeds when supplied. Null removes all embeds.",
+                        "anyOf": [
+                            { "$ref": "#/components/schemas/StoreMapEmbeds" },
+                            { "type": "null" }
+                        ]
                     }
                 },
                 "additionalProperties": false

@@ -48,7 +48,10 @@ function apiUrl(path: string, base: string): string {
   return new URL(path, base.endsWith('/') ? base : `${base}/`).toString()
 }
 
-export async function fetchStores(base: string): Promise<PublicStore[]> {
+export async function fetchStores(
+  base: string,
+  publicBase: string,
+): Promise<PublicStore[]> {
   // The stores API is paginated. Contacts must include every published store.
   const stores: PublicStore[] = []
   let page = 1
@@ -58,7 +61,12 @@ export async function fetchStores(base: string): Promise<PublicStore[]> {
       data: PublicStore[]
       meta: { last_page: number }
     }>(apiUrl('stores', base), { query: { page } })
-    stores.push(...response.data)
+    stores.push(
+      ...response.data.map((store) => ({
+        ...store,
+        image_url: imageUrl(store.image_url, publicBase),
+      })),
+    )
     lastPage = response.meta.last_page
     page++
   } while (page <= lastPage)

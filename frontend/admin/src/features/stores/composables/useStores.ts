@@ -6,23 +6,27 @@ import {
   saveStore,
   saveWorkingHours,
 } from '../services/stores'
-import type { Store, StorePayload, WorkingHour } from '../types/store.types'
+import type { Store, StoreForm, WorkingHour } from '../types/store.types'
 
-const blankForm = (): StorePayload => ({
+const blankForm = (): StoreForm => ({
   name: '',
   address: '',
   phone: null,
   is_published: false,
+  image_media_id: null,
+  map_embeds: { yandex: '', two_gis: '', google: '' },
 })
 
 export function useStores() {
   const list = usePaginatedCollection<Store>('Не удалось загрузить магазины.')
   const editing = ref<Store | null>(null)
   const hoursStore = ref<Store | null>(null)
-  const form = ref<StorePayload>(blankForm())
+  const form = ref<StoreForm>(blankForm())
   const hours = ref<WorkingHour[]>([])
   const editorOpen = ref(false)
   const busy = ref(false)
+  const photoPending = ref(false)
+  const photoUploading = ref(false)
   const formError = ref('')
   const hoursError = ref('')
   const deleteError = ref('')
@@ -31,13 +35,16 @@ export function useStores() {
   const initialHours = ref('')
   const dirty = computed(
     () =>
-      (editorOpen.value && JSON.stringify(form.value) !== initialForm.value) ||
+      (editorOpen.value &&
+        (photoPending.value ||
+          JSON.stringify(form.value) !== initialForm.value)) ||
       (hoursStore.value !== null &&
         JSON.stringify(hours.value) !== initialHours.value),
   )
   function confirmDiscard(): boolean {
     return (
       !busy.value &&
+      !photoUploading.value &&
       (!dirty.value ||
         window.confirm('Есть несохранённые изменения магазина. Отменить их?'))
     )
@@ -57,6 +64,12 @@ export function useStores() {
           address: store.address,
           phone: store.phone,
           is_published: store.is_published,
+          image_media_id: store.image_media_id ?? null,
+          map_embeds: {
+            yandex: store.map_embeds?.yandex ?? '',
+            two_gis: store.map_embeds?.two_gis ?? '',
+            google: store.map_embeds?.google ?? '',
+          },
         }
       : blankForm()
     formError.value = ''
@@ -72,6 +85,7 @@ export function useStores() {
   }
 
   async function submit(): Promise<void> {
+    if (busy.value || photoPending.value || photoUploading.value) return
     busy.value = true
     formError.value = ''
     success.value = ''
@@ -137,6 +151,8 @@ export function useStores() {
     hours,
     editorOpen,
     busy,
+    photoPending,
+    photoUploading,
     formError,
     hoursError,
     deleteError,

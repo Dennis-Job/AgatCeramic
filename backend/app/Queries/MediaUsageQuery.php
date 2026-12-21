@@ -16,6 +16,7 @@ class MediaUsageQuery
 
         return $this->isReferencedByCatalog($mediaId)
             || DB::table('banners')->where('image_media_id', $mediaId)->exists()
+            || DB::table('stores')->where('image_media_id', $mediaId)->exists()
             || DB::table('page_media')->where('media_id', $mediaId)->exists()
             || DB::table('seo_metadata')->where('og_image_media_id', $mediaId)->exists()
             || ($homePage !== null && in_array($mediaId, $homePage->referencedMediaIds(), true))

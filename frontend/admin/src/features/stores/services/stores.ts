@@ -4,7 +4,8 @@ import {
   type PageRequest,
   type PaginatedResponse,
 } from '../../../services/pagination'
-import type { Store, StorePayload, WorkingHour } from '../types/store.types'
+import type { Store, StoreForm, WorkingHour } from '../types/store.types'
+import { normalizeStoreMaps } from '../validation/storeMaps'
 
 export async function getStores(
   request: PageRequest = {},
@@ -19,14 +20,17 @@ export async function getStores(
 
 export async function saveStore(
   id: number | null,
-  payload: StorePayload,
+  form: StoreForm,
 ): Promise<Store> {
   const response = await apiFetch(
     id === null ? '/admin/stores' : `/admin/stores/${id}`,
     {
       method: id === null ? 'POST' : 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        ...form,
+        map_embeds: normalizeStoreMaps(form.map_embeds),
+      }),
     },
   )
   return ((await response.json()) as { data: Store }).data
