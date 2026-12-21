@@ -46,6 +46,7 @@
   и workspace tokens; списки, заказы и обращения используют `list`.
   TASK-A061 подключает контент к `editor`, dashboard и магазины к `overview`,
   профиль и настройки к `form`; неиспользуемая `.admin-page` удалена.
+  TASK-C013 переводит вкладку «Магазины» на общий `editor` раздела «Контент».
 - `src/styles/tokens.css`, `typography.css`, `index.css` и `components/ui/` —
   общие точки переноса стиля без копирования CSS по features.
 - Таблица товаров в `features/products/components/ProductEditor.vue` уже

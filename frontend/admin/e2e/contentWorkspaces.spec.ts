@@ -9,7 +9,7 @@ for (const [path, title, mode, maxWidth, editor] of [
   ['/', 'Обзор магазина', 'overview', 1280, ''],
   ['/profile', 'Мой профиль', 'form', 1280, ''],
   ['/settings', 'Настройки сайта', 'form', 1280, ''],
-  ['/content?section=stores', 'Магазины', 'overview', 1280, ''],
+  ['/content?section=stores', 'Магазины', 'editor', Infinity, 'stores'],
   ['/content?page=home', 'Главная страница', 'editor', Infinity, 'navigation'],
   [
     '/content?page=2',
@@ -37,7 +37,8 @@ for (const [path, title, mode, maxWidth, editor] of [
     await expect(
       page.getByRole('status').filter({ hasText: 'Загрузка' }),
     ).toHaveCount(0)
-    if (editor) await expect(page.locator('iframe')).toBeVisible()
+    const hasPreview = editor === 'navigation' || editor === 'appearance'
+    if (hasPreview) await expect(page.locator('iframe')).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
     for (const width of widths) {
       await page.setViewportSize({ width, height: 900 })
@@ -72,12 +73,14 @@ for (const [path, title, mode, maxWidth, editor] of [
         const sections = (await page
           .getByRole('navigation', { name: 'Разделы контента' })
           .boundingBox())!
-        const save = (await page
+        const action = (await page
           .getByRole('button', {
             name:
               editor === 'appearance'
                 ? 'Сохранить черновик раздела'
-                : 'Сохранить черновик блоков',
+                : editor === 'stores'
+                  ? 'Добавить магазин'
+                  : 'Сохранить черновик блоков',
             exact: true,
           })
           .boundingBox())!
@@ -85,10 +88,23 @@ for (const [path, title, mode, maxWidth, editor] of [
         expect(toolbar.x).toBe((width - 1280) / 2)
         expect(sections.x).toBeGreaterThanOrEqual(toolbar.x)
         expect(
-          Math.abs(sections.y + sections.height / 2 - save.y - save.height / 2),
+          Math.abs(
+            sections.y + sections.height / 2 - action.y - action.height / 2,
+          ),
         ).toBeLessThan(1)
       }
-      if (editor) {
+      if (editor === 'stores') {
+        const toolbar = (await page
+          .locator('.admin-editor-toolbar')
+          .boundingBox())!
+        const list = (await page
+          .getByRole('region', { name: 'Список магазинов' })
+          .boundingBox())!
+        expect(list.x).toBe(toolbar.x)
+        expect(list.width).toBe(toolbar.width)
+        await expect(page.locator('.admin-editor-grid')).toHaveCount(0)
+      }
+      if (hasPreview) {
         const zones = await page
           .locator('.admin-editor-grid > div')
           .evaluateAll((elements) =>

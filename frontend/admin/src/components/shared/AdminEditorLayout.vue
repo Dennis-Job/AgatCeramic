@@ -14,16 +14,18 @@
         <slot name="toolbar" />
       </div>
     </header>
-    <div
-      class="admin-editor-grid"
-      :class="{ 'admin-editor-grid--navigation': $slots.navigation }"
-    >
-      <div v-if="$slots.navigation" class="admin-editor-navigation min-w-0">
-        <slot name="navigation" />
+    <slot>
+      <div
+        class="admin-editor-grid"
+        :class="{ 'admin-editor-grid--navigation': $slots.navigation }"
+      >
+        <div v-if="$slots.navigation" class="admin-editor-navigation min-w-0">
+          <slot name="navigation" />
+        </div>
+        <div class="admin-editor-inspector min-w-0"><slot name="editor" /></div>
+        <div class="admin-editor-preview min-w-0"><slot name="preview" /></div>
       </div>
-      <div class="admin-editor-inspector min-w-0"><slot name="editor" /></div>
-      <div class="admin-editor-preview min-w-0"><slot name="preview" /></div>
-    </div>
+    </slot>
   </div>
 </template>
 

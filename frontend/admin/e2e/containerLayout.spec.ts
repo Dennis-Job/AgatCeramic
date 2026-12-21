@@ -60,15 +60,14 @@ for (const path of routes) {
         expect(menu!.width).toBe(40)
         await expect(page.getByRole('banner')).toHaveCSS('height', '65px')
       }
-      const header =
-        path === '/content' || path === '/content?section=appearance'
-          ? await page.locator('.admin-editor-toolbar').boundingBox()
-          : await page
-              .getByRole('heading', { level: 1 })
-              .first()
-              .locator('..')
-              .locator('..')
-              .boundingBox()
+      const header = path.startsWith('/content')
+        ? await page.locator('.admin-editor-toolbar').boundingBox()
+        : await page
+            .getByRole('heading', { level: 1 })
+            .first()
+            .locator('..')
+            .locator('..')
+            .boundingBox()
       const titleWidth = expectedWidth
       const titleLeft = (width - titleWidth) / 2
       expect(header!.x, `${path} title left at ${width}`).toBe(titleLeft)

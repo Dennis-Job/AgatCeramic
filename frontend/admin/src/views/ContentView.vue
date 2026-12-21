@@ -41,7 +41,7 @@ watch(
 </script>
 
 <template>
-  <AdminWorkspace :mode="section === 'stores' ? 'overview' : 'editor'">
+  <AdminWorkspace mode="editor">
     <div
       role="region"
       :aria-label="
