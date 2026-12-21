@@ -93,7 +93,11 @@ watchPostEffect((cleanup) => {
 </script>
 
 <template>
-  <nav v-if="brands.length" class="brand-carousel" aria-label="Бренды">
+  <nav
+    v-if="brands.length"
+    class="brand-carousel section--soft"
+    aria-label="Бренды"
+  >
     <div
       :id="viewportId"
       ref="viewport"
@@ -154,8 +158,6 @@ watchPostEffect((cleanup) => {
 .brand-carousel {
   display: flex;
   align-items: center;
-  border-block: 1px solid var(--color-line);
-  background: var(--color-bg-soft);
 }
 .brand-carousel__viewport {
   display: flex;

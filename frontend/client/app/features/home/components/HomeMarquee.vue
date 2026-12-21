@@ -3,7 +3,7 @@ defineProps<{ topics: readonly string[] }>()
 </script>
 
 <template>
-  <div class="marquee" :aria-label="topics.join(', ')">
+  <div class="marquee section--soft" :aria-label="topics.join(', ')">
     <div class="marquee__track" aria-hidden="true">
       <div v-for="copy in 2" :key="copy" class="marquee__set">
         <span v-for="topic in topics" :key="topic"
@@ -17,9 +17,7 @@ defineProps<{ topics: readonly string[] }>()
 <style scoped>
 .marquee {
   overflow: hidden;
-  border-block: 1px solid var(--color-line);
   padding: 20px 0;
-  background: var(--color-bg-soft);
 }
 .marquee__track {
   display: flex;
