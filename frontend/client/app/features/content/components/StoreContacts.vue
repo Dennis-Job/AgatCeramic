@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { VNode } from 'vue'
 import { fetchStores } from '~/services/contentPages'
 import { useSellerContacts } from '~/composables/useSellerContacts'
 import PageState from '~/components/shared/PageState.vue'
@@ -43,6 +44,13 @@ function phoneUrl(phone: string) {
   return normalized && /^\+7\d{10}$/.test(normalized)
     ? `tel:${normalized}`
     : undefined
+}
+function hideFailedPhoto(vnode: VNode) {
+  const image = vnode.el as HTMLImageElement
+  const source = image.getAttribute('src')
+  if (source && image.complete && image.naturalWidth === 0) {
+    failedPhotos.add(source)
+  }
 }
 </script>
 
@@ -89,7 +97,35 @@ function phoneUrl(phone: string) {
       />
       <div v-else-if="stores?.length" class="stores">
         <article v-for="store in stores" :key="store.id" class="store">
-          <h3>{{ store.name }}</h3>
+          <div class="store-details">
+            <h3>{{ store.name }}</h3>
+            <p>{{ store.address }}</p>
+            <a v-if="store.phone" :href="phoneUrl(store.phone)">{{
+              formatPhone(store.phone)
+            }}</a>
+            <dl aria-label="Часы работы" class="hours">
+              <div
+                v-for="day in [...store.working_hours].sort(
+                  (a, b) => a.weekday - b.weekday,
+                )"
+                :key="day.weekday"
+              >
+                <dt>{{ weekdays[day.weekday - 1] }}</dt>
+                <dd>
+                  {{
+                    day.is_closed
+                      ? 'Выходной'
+                      : `${day.opens_at}–${day.closes_at}`
+                  }}
+                </dd>
+              </div>
+            </dl>
+            <StoreMaps
+              v-if="store.map_embeds"
+              :store-name="store.name"
+              :embeds="store.map_embeds"
+            />
+          </div>
           <img
             v-if="store.image_url && !failedPhotos.has(store.image_url)"
             :src="store.image_url"
@@ -97,33 +133,8 @@ function phoneUrl(phone: string) {
             class="store-photo"
             loading="lazy"
             decoding="async"
+            @vue:mounted="hideFailedPhoto"
             @error="failedPhotos.add(store.image_url)"
-          />
-          <p>{{ store.address }}</p>
-          <a v-if="store.phone" :href="phoneUrl(store.phone)">{{
-            formatPhone(store.phone)
-          }}</a>
-          <dl aria-label="Часы работы" class="hours">
-            <div
-              v-for="day in [...store.working_hours].sort(
-                (a, b) => a.weekday - b.weekday,
-              )"
-              :key="day.weekday"
-            >
-              <dt>{{ weekdays[day.weekday - 1] }}</dt>
-              <dd>
-                {{
-                  day.is_closed
-                    ? 'Выходной'
-                    : `${day.opens_at}–${day.closes_at}`
-                }}
-              </dd>
-            </div>
-          </dl>
-          <StoreMaps
-            v-if="store.map_embeds"
-            :store-name="store.name"
-            :embeds="store.map_embeds"
           />
         </article>
       </div>
@@ -164,10 +175,14 @@ a {
 }
 .stores {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 48px;
 }
 .store {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 24px 48px;
   border-top: 1px solid var(--color-line);
   padding-top: 32px;
   overflow-wrap: anywhere;
@@ -176,7 +191,6 @@ a {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
-  margin-bottom: 16px;
   object-fit: cover;
 }
 .hours {
@@ -197,9 +211,9 @@ dd {
 .empty-note {
   text-align: center;
 }
-@media (max-width: 640px) {
-  .stores {
-    grid-template-columns: 1fr;
+@media (width > 640px) {
+  .store:has(> .store-photo) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 </style>

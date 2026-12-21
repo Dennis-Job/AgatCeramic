@@ -37,6 +37,12 @@ test('contacts show the store photo and hours in SSR and open one map on demand'
     .poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBeGreaterThan(0)
   const group = page.getByRole('group', { name: 'Карты магазина «Магазин 1»' })
+  const firstStore = page.getByRole('article').filter({
+    has: page.getByRole('heading', { name: 'Магазин 1' }),
+  })
+  const secondStore = page.getByRole('article').filter({
+    has: page.getByRole('heading', { name: 'Магазин 2' }),
+  })
   await expect(
     page.getByRole('group', { name: 'Карты магазина «Магазин 2»' }),
   ).toHaveCount(0)
@@ -57,15 +63,34 @@ test('contacts show the store photo and hours in SSR and open one map on demand'
   }
   for (const width of [320, 640, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 900 })
+    const first = (await firstStore.boundingBox())!
+    const second = (await secondStore.boundingBox())!
+    const details = (await firstStore.locator('.store-details').boundingBox())!
+    const secondDetails = (await secondStore
+      .locator('.store-details')
+      .boundingBox())!
+    const picture = (await photo.boundingBox())!
+    expect(second.y).toBeGreaterThan(first.y + first.height)
+    expect(second.x).toBe(first.x)
+    expect(second.width).toBe(first.width)
+    expect(secondDetails.width).toBe(second.width)
+    if (width <= 640) {
+      expect(picture.x).toBe(details.x)
+      expect(picture.width).toBe(details.width)
+      expect(picture.y).toBeGreaterThan(details.y + details.height)
+    } else {
+      expect(picture.y).toBe(details.y)
+      expect(picture.x).toBeGreaterThan(details.x + details.width)
+    }
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true)
     if (width === 320 || width === 1280) {
-      await group
-        .locator('..')
-        .screenshot({ path: testInfo.outputPath(`store-map-${width}.png`) })
+      await firstStore.screenshot({
+        path: testInfo.outputPath(`store-map-${width}.png`),
+      })
     }
   }
   expect(
@@ -75,6 +100,16 @@ test('contacts show the store photo and hours in SSR and open one map on demand'
   await group.getByRole('button', { name: 'Google Maps' }).click()
   await expect(page.locator('.store-map-frame')).toHaveCount(0)
   expect(mapRequests).toHaveLength(3)
+
+  await page.route('**/images/home/category-porcelain.webp', (route) =>
+    route.abort(),
+  )
+  await page.reload()
+  await firstStore.scrollIntoViewIfNeeded()
+  await expect(photo).toHaveCount(0)
+  expect(
+    (await firstStore.locator('.store-details').boundingBox())!.width,
+  ).toBe((await firstStore.boundingBox())!.width)
   expect(issues).toEqual([])
 })
 
