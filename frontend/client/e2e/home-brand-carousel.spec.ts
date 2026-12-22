@@ -8,6 +8,47 @@ test.beforeEach(async ({ request }) => {
   await request.get(scenarioUrl, { params: { name: 'home-brand-carousel' } })
 })
 
+test('the first slide fills the available screen before the brands', async ({
+  page,
+}) => {
+  const hero = page.getByRole('region', { name: 'Главный экран' })
+  const brands = page.getByRole('navigation', {
+    name: carouselName,
+    exact: true,
+  })
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 1920, height: 1080 },
+    { width: 768, height: 1180 },
+    { width: 390, height: 1000 },
+  ]) {
+    await page.setViewportSize(viewport)
+    await expect
+      .poll(() =>
+        hero.evaluate((element) => element.getBoundingClientRect().bottom),
+      )
+      .toBeCloseTo(viewport.height, 0)
+    await expect(brands).not.toBeInViewport()
+  }
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.locator('.topbar__inner').evaluate((element) => {
+    element.style.minHeight = '78px'
+  })
+  await expect
+    .poll(() =>
+      hero.evaluate((element) => element.getBoundingClientRect().bottom),
+    )
+    .toBeCloseTo(900, 0)
+  await expect(brands).not.toBeInViewport()
+  await brands.scrollIntoViewIfNeeded()
+  await expect(brands).toBeInViewport()
+})
+
 test('SSR includes the logo link and reduced motion keeps one keyboard-accessible copy', async ({
   page,
   request,

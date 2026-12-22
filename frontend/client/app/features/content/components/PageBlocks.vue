@@ -17,6 +17,7 @@ const props = defineProps<{
   title: string
   description?: string
   heroHeadingTag?: 'h1' | 'h2'
+  fillFirstScreen?: boolean
 }>()
 const slots = defineSlots<{ marquee?: () => unknown }>()
 const blocks = computed(() =>
@@ -47,6 +48,7 @@ const blocks = computed(() =>
       :empty-description="description || ''"
       :heading-tag="heroHeadingTag"
       :leading="index === 0 && heroHeadingTag !== 'h2'"
+      :fill-first-screen="fillFirstScreen && index === 0"
     />
     <slot v-else-if="block.type === 'marquee'" name="marquee">
       <HomeMarquee :topics="block.data.topics" />

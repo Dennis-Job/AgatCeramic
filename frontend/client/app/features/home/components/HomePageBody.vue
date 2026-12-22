@@ -22,6 +22,7 @@ defineProps<{ content: Pick<ContentPage, 'blocks' | 'seo'> }>()
     :blocks="content.blocks"
     :title="content.seo.title"
     :description="content.seo.description"
+    fill-first-screen
   >
     <template #marquee><HomeBrandCarousel /></template>
   </PageBlocks>

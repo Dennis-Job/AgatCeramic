@@ -24,6 +24,7 @@ const props = withDefaults(
     emptyDescription: string
     headingTag?: 'h1' | 'h2'
     leading: boolean
+    fillFirstScreen?: boolean
   }>(),
   { headingTag: 'h1' },
 )
@@ -35,6 +36,10 @@ const isPageVisible = ref(true)
 const isReducedMotion = ref(false)
 const progressFill = ref<HTMLElement | null>(null)
 const activeSlide = computed(() => props.slides[activeIndex.value])
+const headerAreaHeight = useSiteHeaderAreaHeight()
+const fillsFirstScreen = computed(
+  () => props.fillFirstScreen && Boolean(activeSlide.value),
+)
 const isBundledImage = computed(() => activeSlide.value?.image === bundledImage)
 const canPlay = computed(
   () =>
@@ -172,7 +177,15 @@ onUnmounted(() => {
   <section
     id="home"
     class="hero"
-    :class="{ 'hero--empty': !activeSlide }"
+    :class="{
+      'hero--empty': !activeSlide,
+      'hero--first-screen': fillsFirstScreen,
+    }"
+    :style="
+      fillsFirstScreen
+        ? { '--site-header-area-height': `${headerAreaHeight}px` }
+        : undefined
+    "
     aria-label="Главный экран"
     @pointerenter="onPointerEnter"
     @pointerleave="onPointerLeave"
@@ -597,6 +610,23 @@ onUnmounted(() => {
   }
   .hero__controls {
     bottom: 28px;
+  }
+}
+.hero--first-screen {
+  display: grid;
+  min-height: calc(100dvh - var(--site-header-area-height));
+  height: auto;
+}
+.hero--first-screen .hero__slide {
+  height: auto;
+}
+.hero--first-screen .hero__image img {
+  position: absolute;
+  inset: 0;
+}
+@media (max-width: 900px) {
+  .hero--first-screen .hero__slide {
+    grid-template-rows: auto 1fr;
   }
 }
 </style>

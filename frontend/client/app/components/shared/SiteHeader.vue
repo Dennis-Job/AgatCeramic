@@ -35,9 +35,11 @@ let pendingCartEvent: MouseEvent | null = null
 const menuPanel = ref<HTMLElement | null>(null)
 const searchPanel = ref<HTMLElement | null>(null)
 const searchInput = ref<HTMLInputElement | null>(null)
+const topbar = ref<HTMLElement | null>(null)
 const header = ref<HTMLElement | null>(null)
 const headerBottom = ref(0)
 const headerHeight = useSiteHeaderHeight()
+const headerAreaHeight = useSiteHeaderAreaHeight()
 const scrolled = ref(false)
 const backdropPanel = ref<Exclude<Panel, null>>('menu')
 const searchPosition = computed(() => ({
@@ -53,6 +55,12 @@ function updateHeaderBottom() {
     headerBottom.value = bounds.bottom
     headerHeight.value = bounds.height
   }
+}
+
+function measureHeaderArea() {
+  updateHeaderBottom()
+  headerAreaHeight.value =
+    headerHeight.value + (topbar.value?.getBoundingClientRect().height ?? 0)
 }
 
 function onResize() {
@@ -182,12 +190,13 @@ watch(
 )
 
 onMounted(() => {
-  updateHeaderBottom()
+  measureHeaderArea()
   document.addEventListener('keydown', onKeydown)
   window.addEventListener('resize', onResize)
   window.addEventListener('scroll', updateHeaderBottom, { passive: true })
-  headerObserver = new ResizeObserver(updateHeaderBottom)
-  if (header.value) headerObserver.observe(header.value)
+  headerObserver = new ResizeObserver(measureHeaderArea)
+  if (header.value) headerObserver.observe(header.value, { box: 'border-box' })
+  if (topbar.value) headerObserver.observe(topbar.value, { box: 'border-box' })
 })
 onUnmounted(() => {
   document.removeEventListener('keydown', onKeydown)
@@ -201,6 +210,7 @@ onUnmounted(() => {
 <template>
   <div
     v-if="$slots['topbar-right'] || content?.topbarRight"
+    ref="topbar"
     class="topbar"
     :inert="panel === 'search'"
     role="region"
