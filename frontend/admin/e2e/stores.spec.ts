@@ -197,7 +197,12 @@ test('editor saves a store with photo and map embeds, sets its hours, publishes 
     page.getByText('+7 (495) 120-45-67', { exact: true }),
   ).toBeVisible()
   await expect(page.getByText('Черновик')).toBeVisible()
-  await page.getByRole('button', { name: 'Закрыть уведомление' }).click()
+  const closeNotice = page.getByRole('button', {
+    name: 'Закрыть уведомление',
+  })
+  await closeNotice.click()
+  await page.getByRole('heading', { name: 'Список магазинов' }).hover()
+  await expect(closeNotice).toBeHidden()
   for (const width of [320, 640, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 800 })
     expect(
@@ -217,9 +222,10 @@ test('editor saves a store with photo and map embeds, sets its hours, publishes 
     name: 'Сохранить часы работы',
   })
   const scheduleCancel = schedule.getByRole('button', { name: 'Отмена' })
-  await schedule
-    .getByRole('checkbox', { name: 'Понедельник — выходной' })
-    .press('Space')
+  const dayOff = schedule.getByRole('checkbox', {
+    name: 'Понедельник — выходной',
+  })
+  await dayOff.press('Space')
   const opening = schedule.getByRole('textbox', {
     name: 'Понедельник — открытие',
     exact: true,
@@ -250,6 +256,7 @@ test('editor saves a store with photo and map embeds, sets its hours, publishes 
     [640, 800],
     [768, 800],
     [1024, 800],
+    [1224, 900],
     [1280, 800],
   ] as const) {
     await page.setViewportSize({ width, height })
@@ -260,6 +267,19 @@ test('editor saves a store with photo and map embeds, sets its hours, publishes 
       await schedule.evaluate((el) => el.scrollWidth <= el.clientWidth),
     ).toBe(true)
     await expect(scheduleSave).toBeInViewport({ ratio: 1 })
+    const [dayOffBox, openingBox, closingBox] = await Promise.all(
+      [dayOff, opening, closing].map((control) =>
+        control.locator('..').boundingBox(),
+      ),
+    )
+    if (width >= 640) {
+      const { y, height } = dayOffBox!
+      expect(openingBox).toMatchObject({ y, height })
+      expect(closingBox).toMatchObject({ y, height })
+    } else {
+      expect(openingBox!.y).toBeGreaterThan(dayOffBox!.y + dayOffBox!.height)
+      expect(closingBox!.y).toBeGreaterThan(openingBox!.y + openingBox!.height)
+    }
     await timeTrigger.click()
     await expect(timePanel).toBeInViewport({ ratio: 1 })
     await expect(
@@ -281,6 +301,7 @@ test('editor saves a store with photo and map embeds, sets its hours, publishes 
     await expect(timeTrigger).toBeFocused()
   }
   await timeTrigger.press('Enter')
+  await expect(timePanel).toBeVisible()
   await page.keyboard.press('Tab')
   await expect(
     hour.getByRole('radio', { name: '09', exact: true }),
@@ -298,6 +319,14 @@ test('editor saves a store with photo and map embeds, sets its hours, publishes 
   await timeTrigger.click()
   await hour.getByRole('radio', { name: '10', exact: true }).check()
   await minute.getByRole('radio', { name: '17', exact: true }).check()
+  await timePanel.evaluate(async (panel) => {
+    // Measure contrast after the selected colors finish transitioning.
+    await Promise.all(
+      panel
+        .getAnimations({ subtree: true })
+        .map((animation) => animation.finished),
+    )
+  })
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
   await timePanel.getByRole('button', { name: 'Применить' }).click()
   await expect(timePanel).toBeHidden()
