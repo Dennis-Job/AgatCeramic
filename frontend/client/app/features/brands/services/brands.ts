@@ -9,6 +9,8 @@ interface PublicBrandDto {
   description: string | null
   logo_url: string | null
   logo_alt: string
+  cover_url?: string | null
+  cover_alt?: string | null
   seo?: ManagedSeoDto | null
 }
 
@@ -57,6 +59,8 @@ export async function fetchPublicBrand(
     description: response.data.description,
     logoUrl: imageUrl(response.data.logo_url, publicBase) || null,
     logoAlt: response.data.logo_alt || response.data.name,
+    coverUrl: imageUrl(response.data.cover_url, publicBase) || null,
+    coverAlt: response.data.cover_alt?.trim() || response.data.name,
     seo: mapManagedSeo(response.data.seo, publicBase),
   }
 }

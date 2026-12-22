@@ -94,6 +94,8 @@ export async function mockAdminBaseline(
       country_code: 'RU',
       logo_id: null,
       logo: null,
+      cover_id: null,
+      cover: null,
       documents: [],
       is_active: true,
       show_in_catalog_menu: false,

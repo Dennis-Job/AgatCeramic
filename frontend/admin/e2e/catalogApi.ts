@@ -28,6 +28,8 @@ export const brand = {
   description: 'Российский бренд',
   logo_id: null,
   logo: null,
+  cover_id: null,
+  cover: null,
   documents: [],
   country_code: 'RU',
   is_active: true,

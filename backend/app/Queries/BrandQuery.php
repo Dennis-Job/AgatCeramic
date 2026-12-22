@@ -18,7 +18,7 @@ class BrandQuery
     /** @return LengthAwarePaginator<int, Brand> */
     public function paginate(string $search, int $page): LengthAwarePaginator
     {
-        $query = Brand::query()->with(['logo', 'documents']);
+        $query = Brand::query()->with(['logo', 'cover', 'documents']);
 
         if ($search !== '') {
             $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($search)).'%';

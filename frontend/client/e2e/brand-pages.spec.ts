@@ -9,15 +9,22 @@ test.beforeEach(async ({ request, page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
 })
 
-test('the brand intro uses the collection layout and keeps the entire logo visible', async ({
+test('a brand cover uses the collection layout with a small inset logo', async ({
   page,
   request,
-}) => {
+}, testInfo) => {
   await request.get(
     'http://127.0.0.1:8015/__scenario?name=standalone-collection-scope',
   )
   const intro = page.locator('main > section').first()
   const heading = intro.getByRole('heading', { level: 1 })
+  const html = await (await request.get('/brand/atlas')).text()
+  expect(html).toContain('alt="Обложка Atlas в интерьере"')
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (/hydration/i.test(message.text())) errors.push(message.text())
+  })
 
   for (const width of [320, 640, 768, 900, 901, 1024, 1280]) {
     await page.setViewportSize({ width, height: 900 })
@@ -28,17 +35,36 @@ test('the brand intro uses the collection layout and keeps the entire logo visib
     await page.goto('/brand/atlas')
     await expect(heading).toHaveText('Atlas')
     const logo = intro.getByRole('img', { name: 'Изображение бренда Atlas' })
-    await expect(logo).toHaveCSS('object-fit', 'contain')
+    const cover = intro.getByRole('img', { name: 'Обложка Atlas в интерьере' })
+    await expect(cover).toHaveCSS('object-fit', 'cover')
+    await expect(logo).toHaveCSS('object-fit', 'scale-down')
     expect(await bannerStyles()).toEqual(collectionStyles)
 
-    const textBox = (await heading.locator('..').boundingBox())!
+    const textBox = (await intro.locator('.split-banner__text').boundingBox())!
+    const photo = (await cover.boundingBox())!
     const logoBox = (await logo.boundingBox())!
+    expect(logoBox.width).toBeLessThanOrEqual(160)
+    expect(logoBox.height).toBeLessThanOrEqual(64)
+    expect(logoBox.x).toBeGreaterThan(photo.x)
+    expect(logoBox.y).toBeGreaterThan(photo.y)
+    const right = photo.x + photo.width - logoBox.x - logoBox.width
+    const bottom = photo.y + photo.height - logoBox.y - logoBox.height
+    expect(Math.min(right, bottom)).toBeGreaterThan(0)
+    expect(Math.max(right, bottom)).toBeLessThan(60)
     if (width <= 900) {
-      expect(logoBox.y).toBeGreaterThanOrEqual(textBox.y + textBox.height - 1)
+      expect(photo.y).toBeGreaterThanOrEqual(textBox.y + textBox.height - 1)
     } else {
-      expect(logoBox.x).toBeGreaterThanOrEqual(textBox.x + textBox.width - 1)
+      expect(photo.x).toBeGreaterThanOrEqual(textBox.x + textBox.width - 1)
     }
+    await intro.screenshot({
+      path: testInfo.outputPath('brand-cover-' + width + '.png'),
+    })
   }
+  expect(errors).toEqual([])
+  expect(
+    (await new AxeBuilder({ page }).include('.split-banner').analyze())
+      .violations,
+  ).toEqual([])
 
   async function bannerStyles() {
     return intro.evaluate((section) => {
@@ -46,11 +72,74 @@ test('the brand intro uses the collection layout and keeps the entire logo visib
       return {
         background: getComputedStyle(section).backgroundColor,
         columns: getComputedStyle(section).gridTemplateColumns,
-        padding: getComputedStyle(title.parentElement!).padding,
+        padding: getComputedStyle(section.querySelector('.split-banner__text')!)
+          .padding,
         titleFont: getComputedStyle(title).font,
       }
     })
   }
+})
+
+test('the compact intro keeps a small logo at natural size below the name', async ({
+  page,
+}, testInfo) => {
+  await page.route('**/images/page-intro/catalog-wide.webp', (route) =>
+    route.fulfill({ path: 'public/favicon.ico' }),
+  )
+  await page.goto('/brand/atlas')
+  const intro = page.getByRole('region', { name: 'Atlas', exact: true })
+  const logo = intro.getByRole('img', { name: 'Изображение бренда Atlas' })
+  const original = await logo.evaluate(async (img: HTMLImageElement) => {
+    await img.decode()
+    return { width: img.naturalWidth, height: img.naturalHeight }
+  })
+  await expect(intro.locator('.split-banner__media')).toHaveCount(0)
+  for (const width of [320, 640, 768, 900, 901, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect(intro.locator('.split-banner__text')).toHaveCSS(
+      'flex-direction',
+      width <= 900 ? 'column' : 'row',
+    )
+    const title = (await intro.getByRole('heading').boundingBox())!
+    const mark = (await logo.boundingBox())!
+    const text = (await intro
+      .locator('.split-banner__description')
+      .boundingBox())!
+    expect(mark.width).toBe(original.width)
+    expect(mark.height).toBe(original.height)
+    expect(mark.x).toBeCloseTo(title.x, 0)
+    expect(mark.y).toBeGreaterThan(title.y + title.height)
+    if (width <= 900) expect(text.y).toBeGreaterThan(mark.y + mark.height)
+    else expect(text.x).toBeGreaterThan(title.x + title.width)
+    await intro.screenshot({
+      path: testInfo.outputPath('brand-compact-' + width + '.png'),
+    })
+  }
+})
+
+test('cover and logo errors only remove the failed asset', async ({
+  page,
+  request,
+}) => {
+  await request.get(
+    'http://127.0.0.1:8015/__scenario?name=standalone-collection-scope',
+  )
+  const intro = page.getByRole('region', { name: 'Atlas', exact: true })
+  const brokenCover = '**/images/home/materials.webp'
+  await page.route(brokenCover, (route) => route.abort())
+  await page.goto('/brand/atlas')
+  await expect(intro.locator('.split-banner__media')).toHaveCount(0)
+  await expect(intro.locator('.split-banner__text img')).toBeVisible()
+  await page.unroute(brokenCover)
+  await page.route('**/images/page-intro/catalog-wide.webp', (route) =>
+    route.abort(),
+  )
+  await page.reload()
+  await expect(
+    intro.getByRole('img', { name: 'Обложка Atlas в интерьере' }),
+  ).toBeVisible()
+  await expect(intro.locator('.split-banner__media > *')).toHaveCount(1)
+  await expect(intro.getByRole('img')).toHaveCount(1)
 })
 
 test('brand menu opens a clean brand page with its own intro and scoped categories', async ({

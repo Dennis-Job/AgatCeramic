@@ -63,6 +63,14 @@ export function handleBrands(request, response, url, scenario) {
             logo_alt: '',
           }
         : brands.find((item) => item.slug === slug)
+    if (brand && slug === 'atlas' && scenario === 'standalone-collection-scope')
+      return send({
+        data: {
+          ...brand,
+          cover_url: '/images/home/materials.webp',
+          cover_alt: 'Обложка Atlas в интерьере',
+        },
+      })
     if (brand && scenario === 'standalone-managed-robots')
       return send({
         data: { ...brand, seo: { robots: robotsOverrides[slug] } },

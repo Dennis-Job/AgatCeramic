@@ -10,6 +10,8 @@ export type Brand = {
   country_code: string | null
   logo_id: number | null
   logo: Media | null
+  cover_id: number | null
+  cover: Media | null
   documents: Media[]
   is_active: boolean
   show_in_catalog_menu: boolean
@@ -19,5 +21,5 @@ export type Brand = {
 
 export type BrandPayload = Omit<
   Brand,
-  'id' | 'created_at' | 'updated_at' | 'logo' | 'documents'
+  'id' | 'created_at' | 'updated_at' | 'logo' | 'cover' | 'documents'
 > & { document_ids: number[] }

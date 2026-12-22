@@ -18,6 +18,8 @@ const brand: Brand = {
   country_code: null,
   logo_id: null,
   logo: null,
+  cover_id: null,
+  cover: null,
   documents: [],
   is_active: true,
   show_in_catalog_menu: false,

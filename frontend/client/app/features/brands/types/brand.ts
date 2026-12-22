@@ -14,5 +14,7 @@ export interface PublicBrand {
   description: string | null
   logoUrl: string | null
   logoAlt: string
+  coverUrl: string | null
+  coverAlt: string
   seo?: ManagedSeo
 }

@@ -20,5 +20,21 @@ class OpenApiPublicBrandContractTest extends TestCase
         self::assertSame('#/components/schemas/CanonicalPathOverride', $schema['properties']['canonical_path']['$ref']);
         self::assertSame('#/components/schemas/SeoRobotsOverride', $schema['properties']['robots']['$ref']);
         self::assertFalse($schema['additionalProperties']);
+
+        $schemas = $spec['components']['schemas'];
+        $detail = $schemas['PublicBrandDetail'];
+        foreach (['cover_url', 'cover_alt'] as $field) {
+            self::assertContains($field, $detail['required']);
+            self::assertSame(['string', 'null'], $detail['properties'][$field]['type']);
+        }
+        self::assertArrayNotHasKey('cover_id', $detail['properties']);
+        foreach (['StoreBrandRequest', 'UpdateBrandRequest', 'Brand'] as $name) {
+            self::assertSame(['integer', 'null'], $schemas[$name]['properties']['cover_id']['type']);
+        }
+        foreach (['cover_id', 'cover'] as $field) {
+            self::assertContains($field, $schemas['Brand']['required']);
+            self::assertArrayNotHasKey($field, $schemas['EmbeddedBrand']['properties']);
+        }
+        self::assertSame('#/components/schemas/Media', $schemas['Brand']['properties']['cover']['anyOf'][0]['$ref']);
     }
 }

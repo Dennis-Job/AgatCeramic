@@ -6,6 +6,7 @@ export function emptyBrand(): BrandPayload {
     description: '',
     country_code: null,
     logo_id: null,
+    cover_id: null,
     document_ids: [],
     is_active: true,
     show_in_catalog_menu: false,

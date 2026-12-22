@@ -21,6 +21,8 @@ const brand: Brand = {
   country_code: 'DE',
   logo_id: null,
   logo: null,
+  cover_id: null,
+  cover: null,
   documents: [],
   is_active: true,
   show_in_catalog_menu: false,

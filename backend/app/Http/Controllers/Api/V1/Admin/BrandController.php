@@ -44,7 +44,7 @@ class BrandController extends Controller
     {
         Gate::authorize('view', $brand);
 
-        return new BrandResource($brand->load(['logo', 'documents']));
+        return new BrandResource($brand->load(['logo', 'cover', 'documents']));
     }
 
     public function update(UpdateBrandRequest $request, Brand $brand): BrandResource

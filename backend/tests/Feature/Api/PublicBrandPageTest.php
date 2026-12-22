@@ -35,12 +35,25 @@ class PublicBrandPageTest extends TestCase
     public function test_public_brand_profile_uses_the_slug_and_existing_description_and_image(): void
     {
         $image = $this->image();
-        $brand = Brand::factory()->create(['name' => 'Kerama Marazzi', 'slug' => 'kerama-marazzi', 'description' => 'Описание бренда', 'logo_id' => $image->id, 'show_in_catalog_menu' => false]);
+        $cover = $this->image(['alt' => 'Плитка на кухне']);
+        $brand = Brand::factory()->create(['name' => 'Kerama Marazzi', 'slug' => 'kerama-marazzi', 'description' => 'Описание бренда', 'logo_id' => $image->id, 'cover_id' => $cover->id, 'show_in_catalog_menu' => false]);
         $this->getJson('/api/v1/brands/kerama-marazzi')->assertOk()->assertExactJson(['data' => [
             'id' => $brand->id, 'name' => 'Kerama Marazzi', 'slug' => 'kerama-marazzi',
             'description' => 'Описание бренда', 'logo_url' => Storage::disk('public')->url($image->path), 'logo_alt' => 'Логотип бренда',
+            'cover_url' => Storage::disk('public')->url($cover->path), 'cover_alt' => 'Плитка на кухне',
             'seo' => ['title' => null, 'description' => null, 'og_title' => null, 'og_description' => null, 'og_image_url' => null, 'canonical_path' => null, 'robots' => null],
         ]]);
+    }
+
+    public function test_cover_is_independent_of_the_logo_and_only_included_on_the_detail_page(): void
+    {
+        $cover = $this->image(['alt' => null]);
+        $brand = Brand::factory()->create(['cover_id' => $cover->id, 'logo_id' => null]);
+        $this->getJson('/api/v1/brands/'.$brand->slug)->assertOk()
+            ->assertJsonPath('data.logo_url', null)
+            ->assertJsonPath('data.cover_url', Storage::disk('public')->url($cover->path))
+            ->assertJsonPath('data.cover_alt', $brand->name);
+        $this->getJson('/api/v1/brands')->assertOk()->assertJsonMissingPath('data.0.cover_url')->assertJsonMissingPath('data.0.cover_alt');
     }
 
     public function test_unknown_and_inactive_brands_are_not_public(): void
@@ -55,10 +68,14 @@ class PublicBrandPageTest extends TestCase
     {
         $brand = Brand::factory()->create(['description' => null, 'logo_id' => null]);
         $this->getJson('/api/v1/brands/'.$brand->slug)->assertOk()
+            ->assertJsonPath('data.cover_url', null)->assertJsonPath('data.cover_alt', null)
             ->assertJsonPath('data.description', null)->assertJsonPath('data.logo_url', null)->assertJsonPath('data.logo_alt', $brand->name);
         foreach ([['disk' => 'local'], ['kind' => 'document', 'mime_type' => 'application/pdf'], ['mime_type' => 'text/html']] as $overrides) {
-            $brand->update(['logo_id' => $this->image($overrides)->id]);
+            $media = $this->image($overrides);
+            $brand->update(['logo_id' => $media->id, 'cover_id' => $media->id]);
             $this->getJson('/api/v1/brands/'.$brand->slug)->assertOk()
+                ->assertJsonPath('data.cover_url', null)->assertJsonPath('data.cover_alt', null)
+                ->assertJsonMissingPath('data.cover_id')->assertJsonMissingPath('data.cover')
                 ->assertJsonPath('data.logo_url', null)->assertJsonPath('data.logo_alt', $brand->name)
                 ->assertJsonMissingPath('data.logo_id')->assertJsonMissingPath('data.logo');
         }

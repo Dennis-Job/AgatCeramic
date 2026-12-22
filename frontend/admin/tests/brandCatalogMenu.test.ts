@@ -12,6 +12,8 @@ const brand: Brand = {
   country_code: null,
   logo_id: null,
   logo: null,
+  cover_id: null,
+  cover: null,
   documents: [],
   is_active: false,
   show_in_catalog_menu: true,
@@ -54,6 +56,7 @@ test('catalog menu switch updates the create payload and is disabled while savin
   const wrapper = mount(BrandFormDialog, {
     props: {
       open: true,
+      editing: null,
       title: 'Новый бренд',
       busy: false,
       mediaPending: false,

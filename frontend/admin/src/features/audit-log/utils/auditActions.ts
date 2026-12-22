@@ -102,6 +102,7 @@ export const auditFieldLabels: Record<string, string> = {
   is_parent: 'Родительская категория',
   image_id: 'Изображение (ID)',
   logo_id: 'Логотип (ID)',
+  cover_id: 'Обложка бренда (ID)',
   country_code: 'Страна',
   documents: 'Документы',
   status: 'Статус',

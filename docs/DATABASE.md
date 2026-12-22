@@ -138,14 +138,12 @@ assignment to have a valid product value.
 
 ### brands
 
-Бренды. TASK-035 хранит уникальные `name` и `slug`, необязательное описание,
-двухбуквенный ISO 3166-1 alpha-2 `country_code` страны происхождения, будущую ссылку
-`logo_id` и флаг `is_active`.
-
-`logo_id` is a nullable foreign key to managed `media` (`kind=image`). The Media Library migration
-refuses any pre-existing non-null placeholder. Ordered brand documents use
-`brand_media_documents`; `logo_id` is never used as a document association. Brand SEO columns are intentionally
-absent; `TASK-100` (Phase 8) owns brand metadata through the separate `seo_metadata` layer.
+Бренды хранят уникальные `name` и `slug`, необязательное описание, двухбуквенный
+код страны `country_code` по ISO 3166-1 alpha-2, флаги `is_active` и `show_in_catalog_menu`.
+`logo_id` и `cover_id` независимо ссылаются на изображения в `media` и допускают `null`.
+Индекс `cover_id` используется при проверке привязок медиа. Для существующих
+брендов обложка по умолчанию отсутствует. Упорядоченные документы хранятся
+в `brand_media_documents`, SEO-метаданные — в `seo_metadata`.
 
 ### products
 
@@ -530,11 +528,12 @@ Admin-only append-only решения по ADR-014: роль согласующ�
 `TASK-096` хранит тип (`image`/`document`), случайный storage path на public disk, MIME, размер,
 название, необязательный alt и размеры изображения. Для каждого изображения создаётся WebP
 thumbnail до 320×320; обе storage paths удаляются через durable cleanup после удаления записи.
-Допустимы JPEG/PNG/WebP до 10 MiB и PDF до 20 MiB. `categories.image_id`, `brands.logo_id` и
+Допустимы JPEG/PNG/WebP до 10 MiB и PDF до 20 MiB. `categories.image_id`, `brands.logo_id`, `brands.cover_id` и
 `banners.image_media_id` — nullable FK с `RESTRICT ON DELETE`. Связанные документы имеют отдельные
 таблицы `category_media_documents` и `brand_media_documents` с порядком и FK. Удаление медиа,
-на которое есть ссылки, возвращает validation error; при замене ссылки старый файл остаётся в
-библиотеке для повторного использования. Старые внешние banner URL сохраняются до явной замены.
+на которое есть ссылки, возвращает ошибку валидации. После смены логотипа или обложки
+бренда неиспользуемое изображение может быть [удалено автоматически](API.md#бренды).
+Старые внешние banner URL сохраняются до явной замены.
 
 ## SEO
 

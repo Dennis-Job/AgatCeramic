@@ -30,6 +30,7 @@ export function useBrandForm(
           description: brand.description ?? '',
           country_code: brand.country_code,
           logo_id: brand.logo_id,
+          cover_id: brand.cover_id ?? null,
           document_ids: brand.documents.map((item) => item.id),
           is_active: brand.is_active,
           show_in_catalog_menu: brand.show_in_catalog_menu,

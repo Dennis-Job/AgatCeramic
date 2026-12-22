@@ -20,6 +20,7 @@ class StoreBrandRequest extends FormRequest
             'slug' => ['required', 'string', 'max:255', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/', 'unique:brands,slug'],
             'description' => ['nullable', 'string', 'max:10000'],
             'logo_id' => ['nullable', 'integer', Rule::exists('media', 'id')->where('kind', 'image')],
+            'cover_id' => ['nullable', 'integer', 'min:1'],
             'document_ids' => ['sometimes', 'array', 'max:50'],
             'document_ids.*' => ['integer', 'distinct', Rule::exists('media', 'id')->where('kind', 'document')],
             'country_code' => ['nullable', 'string', 'size:2', 'regex:/^[A-Z]{2}$/'],

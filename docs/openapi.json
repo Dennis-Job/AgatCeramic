@@ -2,7 +2,7 @@
     "openapi": "3.1.1",
     "info": {
         "title": "AgatCeramic API",
-        "version": "v36.0",
+        "version": "v37.0",
         "description": "Р С™Р С•Р Р…РЎвЂљРЎР‚Р В°Р С”РЎвЂљ Р С—РЎС“Р В±Р В»Р С‘РЎвЂЎР Р…Р С•Р С–Р С• Р С‘ Р В°Р Т‘Р СР С‘Р Р…Р С‘РЎРѓРЎвЂљРЎР‚Р В°РЎвЂљР С‘Р Р†Р Р…Р С•Р С–Р С• API AgatCeramic. Р вЂ™ РЎРѓР С—Р ВµРЎвЂ Р С‘РЎвЂћР С‘Р С”Р В°РЎвЂ Р С‘РЎР‹ Р Р†Р С”Р В»РЎР‹РЎвЂЎР В°РЎР‹РЎвЂљРЎРѓРЎРЏ РЎвЂљР С•Р В»РЎРЉР С”Р С• РЎР‚Р ВµР В°Р В»Р С‘Р В·Р С•Р Р†Р В°Р Р…Р Р…РЎвЂ№Р Вµ Р СР В°РЎР‚РЎв‚¬РЎР‚РЎС“РЎвЂљРЎвЂ№. All Admin API responses under /admin include the private and no-store Cache-Control directives, including errors."
     },
     "servers": [
@@ -4264,7 +4264,7 @@
             "patch": {
                 "operationId": "updateBrand",
                 "summary": "Update a brand",
-                "description": "Clearing or replacing logo_id removes the previous media if unused and the actor may delete media. Original and thumbnail files are cleaned through durable jobs after commit; shared references are preserved.",
+                "description": "Clearing or replacing logo_id or cover_id removes the previous media if unused and the actor may delete media. Durable jobs clean original and thumbnail files after commit. Shared references are preserved.",
                 "security": [
                     {
                         "sanctumSession": []
@@ -4308,7 +4308,7 @@
             "delete": {
                 "operationId": "deleteBrand",
                 "summary": "Delete a brand",
-                "description": "Deletes the brand and removes its previous logo media if unused and the actor may delete media. Original and thumbnail files are cleaned through durable jobs after commit; shared references are preserved.",
+                "description": "Deletes the brand and removes its previous logo and cover if unused and the actor may delete media. Durable jobs clean original and thumbnail files after commit. Shared references are preserved.",
                 "security": [
                     {
                         "sanctumSession": []
@@ -4335,7 +4335,7 @@
             "put": {
                 "operationId": "putUpdateBrand",
                 "summary": "Replace: Update a brand",
-                "description": "Clearing or replacing logo_id removes the previous media if unused and the actor may delete media. Original and thumbnail files are cleaned through durable jobs after commit; shared references are preserved.",
+                "description": "Clearing or replacing logo_id or cover_id removes the previous media if unused and the actor may delete media. Durable jobs clean original and thumbnail files after commit. Shared references are preserved.",
                 "security": [
                     {
                         "sanctumSession": []
@@ -10687,6 +10687,11 @@
                         ],
                         "minimum": 1
                     },
+                    "cover_id": {
+                        "type": ["integer", "null"],
+                        "minimum": 1,
+                        "description": "Optional brand cover. Must reference a public image from the media library."
+                    },
                     "document_ids": {
                         "type": "array",
                         "maxItems": 50,
@@ -10729,6 +10734,11 @@
                             "null"
                         ],
                         "minimum": 1
+                    },
+                    "cover_id": {
+                        "type": ["integer", "null"],
+                        "minimum": 1,
+                        "description": "Public image from the media library. Omit to keep the current cover or send null to clear it."
                     },
                     "document_ids": {
                         "type": "array",
@@ -12352,6 +12362,8 @@
                     "updated_at",
                     "logo_id",
                     "logo",
+                    "cover_id",
+                    "cover",
                     "documents",
                     "show_in_catalog_menu"
                 ],
@@ -12412,6 +12424,15 @@
                             }
                         ]
                     },
+                    "cover_id": {
+                        "type": ["integer", "null"],
+                        "minimum": 1,
+                        "description": "Included by brand management endpoints. Omitted on embedded brands."
+                    },
+                    "cover": {
+                        "anyOf": [{"$ref": "#/components/schemas/Media"}, {"type": "null"}],
+                        "description": "Included by brand management endpoints. Omitted on embedded brands."
+                    },
                     "documents": {
                         "type": "array",
                         "items": {
@@ -12423,6 +12444,26 @@
                         "description": "Opt-in alphabet navigation flag. Publication also requires is_active=true."
                     }
                 },
+                "additionalProperties": false
+            },
+            "EmbeddedBrand": {
+                "type": "object",
+                "description": "Existing brand projection embedded in products and collections. Does not include the brand page cover.",
+                "properties": {
+                    "id": {"$ref": "#/components/schemas/Brand/properties/id"},
+                    "name": {"$ref": "#/components/schemas/Brand/properties/name"},
+                    "slug": {"$ref": "#/components/schemas/Brand/properties/slug"},
+                    "description": {"$ref": "#/components/schemas/Brand/properties/description"},
+                    "country_code": {"$ref": "#/components/schemas/Brand/properties/country_code"},
+                    "is_active": {"$ref": "#/components/schemas/Brand/properties/is_active"},
+                    "created_at": {"$ref": "#/components/schemas/Brand/properties/created_at"},
+                    "updated_at": {"$ref": "#/components/schemas/Brand/properties/updated_at"},
+                    "logo_id": {"$ref": "#/components/schemas/Brand/properties/logo_id"},
+                    "logo": {"$ref": "#/components/schemas/Brand/properties/logo"},
+                    "documents": {"$ref": "#/components/schemas/Brand/properties/documents"},
+                    "show_in_catalog_menu": {"$ref": "#/components/schemas/Brand/properties/show_in_catalog_menu"}
+                },
+                "required": ["id", "name", "slug", "description", "country_code", "is_active", "created_at", "updated_at", "logo_id", "logo", "documents", "show_in_catalog_menu"],
                 "additionalProperties": false
             },
             "BrandResponse": {
@@ -12704,7 +12745,7 @@
                         "$ref": "#/components/schemas/Category"
                     },
                     "brand": {
-                        "$ref": "#/components/schemas/Brand"
+                        "$ref": "#/components/schemas/EmbeddedBrand"
                     },
                     "created_at": {
                         "type": [
@@ -16997,9 +17038,18 @@
                     "logo_alt": {
                         "type": "string",
                         "description": "Public image alt, falling back to the brand name. Without a public image only the brand name is returned."
+                    },
+                    "cover_url": {
+                        "type": ["string", "null"],
+                        "format": "uri-reference",
+                        "description": "Brand cover URL, only for public image media with an image MIME type."
+                    },
+                    "cover_alt": {
+                        "type": ["string", "null"],
+                        "description": "Image alt or the brand name. Null when no public cover is available."
                     }
                 },
-                "required": ["id", "name", "slug", "description", "logo_url", "logo_alt", "seo"],
+                "required": ["id", "name", "slug", "description", "logo_url", "logo_alt", "cover_url", "cover_alt", "seo"],
                 "additionalProperties": false
             },
             "PublicBrandResponse": {
@@ -17974,7 +18024,7 @@
                         "type": "boolean"
                     },
                     "brand": {
-                        "$ref": "#/components/schemas/Brand"
+                        "$ref": "#/components/schemas/EmbeddedBrand"
                     },
                     "image": {
                         "anyOf": [

@@ -1,49 +1,48 @@
 <script setup lang="ts">
+import { useImageFailure } from '~/composables/useImageFailure'
+
 const props = defineProps<{
   title: string
   description?: string | null
   caption?: string
   image?: { url: string; alt: string }
-  imageFit?: 'contain'
+  compactWithoutImage?: boolean
   standalone?: boolean
 }>()
 
 const headingId = useId()
-const imageElement = useTemplateRef<HTMLImageElement>('imageElement')
-const failedImage = ref(false)
+const failedImage = useImageFailure(
+  useTemplateRef<HTMLImageElement>('imageElement'),
+  () => props.image?.url,
+)
 const hasImage = computed(() => !!props.image?.url && !failedImage.value)
 const hasDescription = computed(() => !!props.description?.trim())
-
-watch(
-  () => props.image?.url,
-  () => {
-    failedImage.value = false
-  },
-)
-// A cached or failed SSR image can finish before hydration attaches @error.
-watch(imageElement, (image) => {
-  if (image?.complete && image.naturalWidth === 0) failedImage.value = true
-})
 </script>
 
 <template>
   <section
     v-if="standalone || (hasDescription && hasImage)"
     class="split-banner"
-    :class="{ 'split-banner--without-image': !hasImage }"
+    :class="{
+      'split-banner--without-image': !hasImage,
+      'split-banner--compact': !hasImage && compactWithoutImage,
+    }"
     :aria-labelledby="headingId"
   >
     <div class="split-banner__text">
-      <p v-if="$slots.eyebrow" class="split-banner__eyebrow eyebrow">
-        <slot name="eyebrow" />
-      </p>
-      <component
-        :is="standalone ? 'h1' : 'h2'"
-        :id="headingId"
-        class="split-banner__heading"
-        >{{ title }}</component
-      >
-      <p v-if="caption" class="split-banner__caption">{{ caption }}</p>
+      <div class="split-banner__identity">
+        <p v-if="$slots.eyebrow" class="split-banner__eyebrow eyebrow">
+          <slot name="eyebrow" />
+        </p>
+        <component
+          :is="standalone ? 'h1' : 'h2'"
+          :id="headingId"
+          class="split-banner__heading"
+          >{{ title }}</component
+        >
+        <p v-if="caption" class="split-banner__caption">{{ caption }}</p>
+        <slot v-if="!hasImage" name="mark" :overlay="false" />
+      </div>
       <p v-if="hasDescription" class="split-banner__description">
         {{ description }}
       </p>
@@ -53,7 +52,7 @@ watch(imageElement, (image) => {
       <img
         ref="imageElement"
         :key="image.url"
-        :class="{ 'split-banner__image--contain': imageFit === 'contain' }"
+        class="split-banner__image"
         :src="image.url"
         :alt="image.alt"
         width="960"
@@ -64,6 +63,7 @@ watch(imageElement, (image) => {
         decoding="async"
         @error="failedImage = true"
       />
+      <slot name="mark" :overlay="true" />
     </div>
   </section>
 </template>
@@ -119,16 +119,58 @@ watch(imageElement, (image) => {
   min-height: 480px;
   overflow: hidden;
 }
-.split-banner__media img {
+.split-banner__image {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
-.split-banner__media .split-banner__image--contain {
-  padding: var(--page-gutter);
-  object-fit: contain;
+.split-banner__identity {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.split-banner--compact .split-banner__text {
+  width: min(100%, var(--content-width));
+  margin-inline: auto;
+  gap: 24px;
+}
+.split-banner--compact .split-banner__eyebrow,
+.split-banner--compact .split-banner__description {
+  margin: 0;
+}
+.split-banner--compact .split-banner__heading:last-child {
+  margin-bottom: 0;
+}
+.split-banner--compact .split-banner__description {
+  max-width: none;
+}
+@media (min-width: 901px) {
+  .split-banner--compact .split-banner__text {
+    --column-gap: clamp(28px, 4vw, 56px);
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: var(--column-gap);
+    padding: clamp(60px, 9vw, 116px) clamp(48px, 7vw, 88px);
+  }
+  .split-banner--compact .split-banner__identity:not(:only-child) {
+    flex: 0 0 33%;
+  }
+  .split-banner--compact .split-banner__heading {
+    margin-top: 24px;
+  }
+  .split-banner--compact .split-banner__description {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    flex: 1;
+    min-width: 0;
+    padding-left: var(--column-gap);
+    border-left: 1px solid var(--color-line-strong);
+    font-size: 15px;
+  }
 }
 @media (max-width: 900px) {
   .split-banner {

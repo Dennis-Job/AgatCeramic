@@ -56,6 +56,12 @@ test('hover reaches panel, click after hover keeps it open and brand links reset
     'text-decoration-line',
     'none',
   )
+  // Keep the upward-opening case independent of the height of the brand intro.
+  const alphabet = (await menu.boundingBox())!
+  await page.setViewportSize({
+    width: 1280,
+    height: Math.ceil(alphabet.y + alphabet.height + 40),
+  })
   await letter.click()
   await expect(atlas).toHaveAttribute('aria-current', 'true')
   const panel = page.locator(`#${await letter.getAttribute('aria-controls')}`)

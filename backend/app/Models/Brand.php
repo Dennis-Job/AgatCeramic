@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['name', 'slug', 'description', 'country_code', 'logo_id', 'is_active', 'show_in_catalog_menu'])]
+#[Fillable(['name', 'slug', 'description', 'country_code', 'logo_id', 'cover_id', 'is_active', 'show_in_catalog_menu'])]
 class Brand extends Model
 {
     /** @use HasFactory<BrandFactory> */
@@ -27,6 +27,12 @@ class Brand extends Model
     public function logo(): BelongsTo
     {
         return $this->belongsTo(Media::class, 'logo_id');
+    }
+
+    /** @return BelongsTo<Media, $this> */
+    public function cover(): BelongsTo
+    {
+        return $this->belongsTo(Media::class, 'cover_id');
     }
 
     /** @return BelongsToMany<Media, $this> */

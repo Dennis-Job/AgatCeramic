@@ -37,17 +37,22 @@ const emit = defineEmits<{
 }>()
 const uploads = reactive({
   logoPending: false,
+  coverPending: false,
   documentPending: false,
   logoUploading: false,
+  coverUploading: false,
   documentUploading: false,
 })
 watch(
-  () => uploads.logoPending || uploads.documentPending,
+  () => uploads.logoPending || uploads.coverPending || uploads.documentPending,
   (value) => emit('mediaPending', value),
   { flush: 'sync' },
 )
 watch(
-  () => uploads.logoUploading || uploads.documentUploading,
+  () =>
+    uploads.logoUploading ||
+    uploads.coverUploading ||
+    uploads.documentUploading,
   (value) => emit('mediaUploading', value),
   { flush: 'sync' },
 )
@@ -119,18 +124,46 @@ watch(
               class="mt-1.5 font-normal"
           /></label>
           <MediaImageEditor
+            role="group"
+            aria-label="Логотип бренда"
             label="Логотип бренда"
             :initial-file="editing?.logo"
             preview-label="Увеличить логотип бренда"
             remove-label="Убрать логотип бренда"
+            empty-selection-label="Без логотипа"
             upload-success-message="Логотип загружен и выбран. Сохраните бренд, чтобы применить его."
-            :disabled="busy || uploads.documentUploading"
+            :disabled="busy || mediaUploading"
             :model-value="form.logo_id"
             @pending="uploads.logoPending = $event"
             @uploading="uploads.logoUploading = $event"
             @preview-open="imagePreviewOpen = $event"
             @update:model-value="form.logo_id = $event"
           />
+          <MediaImageEditor
+            role="group"
+            aria-label="Обложка бренда"
+            aria-describedby="brand-cover-description"
+            label="Обложка бренда"
+            :initial-file="editing?.cover"
+            preview-label="Увеличить обложку бренда"
+            remove-label="Убрать обложку бренда"
+            empty-selection-label="Без обложки"
+            upload-label="Выберите или перетащите фото для обложки"
+            upload-success-message="Обложка загружена и выбрана. Сохраните бренд, чтобы применить её."
+            :disabled="busy || mediaUploading"
+            :model-value="form.cover_id"
+            @pending="uploads.coverPending = $event"
+            @uploading="uploads.coverUploading = $event"
+            @preview-open="imagePreviewOpen = $event"
+            @update:model-value="form.cover_id = $event"
+          >
+            <template #details>
+              <p id="brand-cover-description" class="text-xs text-gray-500">
+                Рекомендуемый размер фото — 1600 × 1200 px. Без обложки на
+                странице бренда появится компактный блок.
+              </p>
+            </template>
+          </MediaImageEditor>
           <label class="text-sm font-medium text-gray-500"
             >Страна<UiSelect
               :model-value="form.country_code ?? ''"
@@ -198,7 +231,7 @@ watch(
               ? 'Файлы загружаются…'
               : mediaPending
                 ? 'Загрузите выбранные файлы или отмените их выбор перед сохранением.'
-                : 'Настройте название, логотип и информацию о бренде.'
+                : 'Настройте логотип, обложку и информацию о бренде.'
           }}</span></template
         >
         <div class="flex shrink-0 items-center gap-3">

@@ -20,6 +20,12 @@ const logo = {
   created_at: brand.created_at,
   updated_at: brand.updated_at,
 }
+const cover = {
+  ...logo,
+  id: 79,
+  title: 'Обложка',
+  alt: 'Интерьер с керамической плиткой',
+}
 const document = {
   ...logo,
   id: 78,
@@ -38,6 +44,8 @@ async function mockBrands(page: Page, longText = false) {
     ...brand,
     logo_id: 77,
     logo,
+    cover_id: cover.id,
+    cover,
     documents: [document],
     name: longText ? 'ДлинноеНазваниеБрендаБезПробелов'.repeat(8) : brand.name,
     description: longText
@@ -71,16 +79,22 @@ async function mockBrands(page: Page, longText = false) {
   await page.route('**/api/v1/admin/media**', async (route) => {
     if (route.request().method() === 'POST') {
       await deferred.wait('upload')
-      return route.fulfill({ status: 201, json: { data: logo } })
+      const data = route.request().postData()?.includes('cover.png')
+        ? cover
+        : logo
+      return route.fulfill({ status: 201, json: { data } })
     }
+    const kind = new URL(route.request().url()).searchParams.get('kind')
+    const data = [logo, cover, document].filter((media) => media.kind === kind)
     return route.fulfill({
       json: {
-        data: [logo, document].filter(
-          (media) =>
-            media.kind ===
-            new URL(route.request().url()).searchParams.get('kind'),
-        ),
-        meta: { current_page: 1, last_page: 1, per_page: 100, total: 1 },
+        data,
+        meta: {
+          current_page: 1,
+          last_page: 1,
+          per_page: 100,
+          total: data.length,
+        },
       },
     })
   })
@@ -186,10 +200,126 @@ for (const mode of ['create', 'edit'] as const) {
     expect(api.saves[0]).toMatchObject({
       name: 'Новый бренд плитки',
       logo_id: 77,
+      cover_id: mode === 'create' ? null : cover.id,
       document_ids: mode === 'create' ? [] : [78],
     })
   })
 }
+
+test('brand creation validates and uploads an optional cover independently of the logo', async ({
+  page,
+}) => {
+  const api = await mockBrands(page)
+  await page.goto('/brands')
+  await page.getByRole('button', { name: 'Добавить бренд' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Новый бренд' })
+  await dialog.getByRole('textbox', { name: /^Название/ }).fill('Керамика')
+  const editor = dialog.getByRole('group', { name: 'Обложка бренда' })
+  const save = dialog.getByRole('button', { name: 'Сохранить', exact: true })
+  await expect(
+    editor.getByRole('checkbox', { name: 'Без обложки' }),
+  ).toBeChecked()
+  await editor.getByLabel('Загрузить файл — Обложка бренда').setInputFiles({
+    name: 'cover.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(pixel.split(',')[1]!, 'base64'),
+  })
+  await expect(save).toBeDisabled()
+  const upload = editor.getByRole('button', { name: 'Загрузить и выбрать' })
+  await upload.click()
+  await expect(dialog.getByRole('alert')).toContainText(
+    'Укажите название и описание изображения.',
+  )
+  await editor
+    .getByRole('textbox', { name: 'Описание загружаемого изображения' })
+    .fill(cover.alt)
+  const request = api.deferred.defer('upload')
+  await upload.click()
+  await request.requested
+  await expect(
+    dialog.getByLabel('Загрузить файл — Логотип бренда'),
+  ).toBeDisabled()
+  await expect(
+    dialog.getByLabel('Загрузить файл — Документы бренда'),
+  ).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeVisible()
+  request.release()
+  const preview = editor.getByRole('button', {
+    name: 'Увеличить обложку бренда',
+  })
+  await preview.click()
+  await expect(
+    page
+      .getByRole('dialog', { name: 'Просмотр изображения' })
+      .getByRole('img', { name: cover.alt }),
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(preview).toBeFocused()
+  await save.click()
+  await expect(dialog).toBeHidden()
+  expect(api.saves[0]).toMatchObject({ cover_id: cover.id, logo_id: null })
+})
+
+test('editing can remove a saved cover and keep the logo and documents', async ({
+  page,
+}) => {
+  const api = await mockBrands(page)
+  await page.goto('/brands')
+  await page
+    .getByRole('button', { name: `Редактировать бренд ${brand.name}` })
+    .click()
+  const dialog = page.getByRole('dialog', { name: 'Редактирование бренда' })
+  const editor = dialog.getByRole('group', { name: 'Обложка бренда' })
+  const preview = editor.getByRole('img', { name: cover.alt })
+  await preview.hover()
+  await editor.getByRole('button', { name: 'Убрать обложку бренда' }).click()
+  await expect(preview).toBeHidden()
+  await expect(
+    editor.getByRole('checkbox', { name: 'Без обложки' }),
+  ).toBeFocused()
+  await dialog.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  expect(api.saves[0]).toMatchObject({
+    cover_id: null,
+    logo_id: logo.id,
+    document_ids: [document.id],
+  })
+})
+
+test('catalog editors can select an existing brand cover without upload permission', async ({
+  page,
+}) => {
+  const api = await mockBrands(page)
+  await page.route('**/api/v1/admin/auth/me', (route) =>
+    route.fulfill({
+      json: {
+        data: {
+          id: 1,
+          name: 'Каталог',
+          email: 'catalog@example.test',
+          status: 'active',
+          permissions: ['catalog.manage'],
+        },
+      },
+    }),
+  )
+  await page.goto('/brands')
+  await page.getByRole('button', { name: 'Добавить бренд' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Новый бренд' })
+  await dialog.getByRole('textbox', { name: /^Название/ }).fill('Керамика')
+  const editor = dialog.getByRole('group', { name: 'Обложка бренда' })
+  await expect(
+    editor.getByLabel('Загрузить файл — Обложка бренда'),
+  ).toHaveCount(0)
+  await editor.getByRole('button', { name: 'Выбрать из загруженных' }).click()
+  await editor.getByRole('button', { name: 'Обложка бренда' }).click()
+  await page.getByRole('button', { name: 'Обложка (#79)' }).click()
+  await expect(editor.getByRole('img', { name: cover.alt })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  expect(api.saves[0]).toMatchObject({ cover_id: cover.id, logo_id: null })
+})
 
 test('brand list and editor fit narrow screens with long content and reachable footer', async ({
   page,
@@ -227,6 +357,17 @@ test('brand list and editor fit narrow screens with long content and reachable f
         path: `../../.tmp/brands-ui-review/brand-editor-${width}.png`,
       })
     }
+    const editor = dialog.getByRole('group', { name: 'Обложка бренда' })
+    await expect(editor).toContainText('1600 × 1200 px')
+    await editor.evaluate((el) => el.scrollIntoView({ block: 'start' }))
+    await expect(editor.getByRole('img', { name: cover.alt })).toBeInViewport()
+    expect(
+      await editor.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true)
+    await page.screenshot({
+      path: `../../.tmp/brand-cover-admin/editor-${width}.png`,
+      animations: 'disabled',
+    })
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
   }

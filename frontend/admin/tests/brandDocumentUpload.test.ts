@@ -37,10 +37,11 @@ describe('PDF upload validation', () => {
   })
 })
 
-test('brand media guards stay active until both logo and PDF finish', async () => {
+test('brand guards stay active until the logo, cover and PDF all finish', async () => {
   const wrapper = mount(BrandFormDialog, {
     props: {
       open: true,
+      editing: null,
       title: 'Новый бренд',
       busy: false,
       mediaPending: false,
@@ -57,22 +58,30 @@ test('brand media guards stay active until both logo and PDF finish', async () =
       },
     },
   })
-  const logo = wrapper.findComponent({ name: 'MediaImageEditor' })
+  const [logo, cover] = wrapper.findAllComponents({ name: 'MediaImageEditor' })
   const pdf = wrapper.findComponent({ name: 'MediaReferenceField' })
   logo.vm.$emit('pending', true)
+  cover.vm.$emit('pending', true)
   pdf.vm.$emit('pending', true)
   logo.vm.$emit('pending', false)
   await wrapper.vm.$nextTick()
   expect(wrapper.emitted('mediaPending')?.at(-1)).toEqual([true])
   pdf.vm.$emit('pending', false)
   await wrapper.vm.$nextTick()
+  expect(wrapper.emitted('mediaPending')?.at(-1)).toEqual([true])
+  cover.vm.$emit('pending', false)
+  await wrapper.vm.$nextTick()
   expect(wrapper.emitted('mediaPending')?.at(-1)).toEqual([false])
   logo.vm.$emit('uploading', true)
+  cover.vm.$emit('uploading', true)
   pdf.vm.$emit('uploading', true)
   logo.vm.$emit('uploading', false)
   await wrapper.vm.$nextTick()
   expect(wrapper.emitted('mediaUploading')?.at(-1)).toEqual([true])
   pdf.vm.$emit('uploading', false)
+  await wrapper.vm.$nextTick()
+  expect(wrapper.emitted('mediaUploading')?.at(-1)).toEqual([true])
+  cover.vm.$emit('uploading', false)
   await wrapper.vm.$nextTick()
   expect(wrapper.emitted('mediaUploading')?.at(-1)).toEqual([false])
   wrapper.unmount()
