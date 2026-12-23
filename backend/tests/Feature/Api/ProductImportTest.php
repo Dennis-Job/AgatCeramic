@@ -10,10 +10,13 @@ use App\Models\ImportDispatchTask;
 use App\Models\Permission;
 use App\Models\Product;
 use App\Models\ProductAttributeValue;
+use App\Models\ProductCollection;
 use App\Models\ProductGroup;
 use App\Models\ProductImport;
+use App\Models\ProductImportItem;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\GenericProductImportService;
 use App\Services\ProductExportService;
 use App\Services\ProductImportService;
 use App\Services\ProductManagementService;
@@ -22,12 +25,14 @@ use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Reader\XLSX\Reader;
 use OpenSpout\Writer\XLSX\Writer;
+use RuntimeException;
 use Tests\TestCase;
 
 class ProductImportTest extends TestCase
@@ -323,6 +328,174 @@ class ProductImportTest extends TestCase
             ->assertOk()->assertJsonPath('data.has_error_file', true)->assertJsonCount(2, 'data.row_errors');
         $this->actingAs($actor)->get("/api/v1/admin/product-imports/{$import->id}/errors")
             ->assertOk()->assertHeader('content-disposition', "attachment; filename=product-import-{$import->id}-errors.xlsx");
+    }
+
+    public function test_generic_import_rolls_back_a_failed_category_change_and_keeps_the_next_row(): void
+    {
+        Storage::fake('local');
+        $actor = $this->userWithPermission('imports.manage');
+        $source = Category::factory()->create(['uses_collections' => true]);
+        $target = Category::factory()->create(['uses_collections' => false, 'sku_prefix' => '8']);
+        $collection = ProductCollection::factory()->create();
+        $color = Attribute::factory()->create(['slug' => 'color', 'type' => 'text']);
+        $source->attributes()->attach($color, ['is_required' => true]);
+        $product = Product::factory()->create([
+            'category_id' => $source->id,
+            'brand_id' => $collection->brand_id,
+            'collection_id' => $collection->id,
+            'slug' => 'original-tile',
+            'is_active' => true,
+        ]);
+        $attribute = $product->attributeValues()->create(['attribute_id' => $color->id, 'value' => 'white']);
+        DB::table('seo_redirect_aliases')->insert(['product_id' => $product->id, 'source_path' => '/products/older-tile']);
+        $before = $product->refresh()->getRawOriginal();
+        $productAudit = DB::table('audit_logs')->where('action', 'like', 'product.%');
+        $auditCount = $productAudit->count();
+
+        $headers = ProductWorkbookSchema::REQUIRED_IMPORT_HEADERS;
+        $targetValues = ['category_id' => $target->id, 'unit' => 'piece', 'price' => 10, 'stock_quantity' => 1, 'is_active' => true, 'is_on_sale' => false];
+        $import = $this->storedImport($actor, $this->workbook([$headers], [
+            $this->row($headers, ['id' => $product->id, 'name' => 'Moved tile', 'slug' => 'moved-tile', 'brand_id' => $collection->brand_id, ...$targetValues]),
+            $this->row($headers, ['name' => 'Next tile', 'slug' => 'next-tile', ...$targetValues]),
+        ]));
+
+        $this->app->call([new ProcessProductImport($import->id), 'handle']);
+
+        $this->assertSame($before, $product->refresh()->getRawOriginal());
+        $this->assertSame('white', $attribute->refresh()->value);
+        $this->assertSame(['/products/older-tile'], DB::table('seo_redirect_aliases')->where('product_id', $product->id)->pluck('source_path')->all());
+        $next = Product::query()->where('slug', 'next-tile')->sole();
+        $this->assertTrue($next->is_active);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'product.created', 'entity_id' => $next->id]);
+        $this->assertSame($auditCount + 1, $productAudit->count());
+        $error = $import->rowErrors()->sole();
+        $this->assertSame(2, $error->row_number);
+        $this->assertStringContainsString('category does not support collections', $error->messages[0]);
+        $this->assertSame(['failed', 'completed'], $import->items()->orderBy('row_number')->pluck('status')->all());
+
+        $this->app->call([new ProcessProductImport($import->id), 'handle']);
+
+        $this->assertSame(1, $import->rowErrors()->count());
+        $this->assertSame(1, Product::query()->where('slug', 'next-tile')->count());
+        $this->assertSame($auditCount + 1, $productAudit->count());
+        $this->assertSame([
+            'status' => 'completed', 'processed_rows' => 2, 'created_rows' => 1,
+            'updated_rows' => 0, 'failed_rows' => 1, 'last_processed_row' => 3,
+        ], $import->refresh()->only(['status', 'processed_rows', 'created_rows', 'updated_rows', 'failed_rows', 'last_processed_row']));
+    }
+
+    public function test_generic_import_rolls_back_a_category_change_on_a_unique_conflict_at_write_time(): void
+    {
+        Storage::fake('local');
+        $actor = $this->userWithPermission('imports.manage');
+        $product = Product::factory()->create(['is_active' => true]);
+        $target = Category::factory()->create();
+        $barcode = '0012345678901';
+        $headers = [...ProductWorkbookSchema::REQUIRED_IMPORT_HEADERS, 'barcode'];
+        $before = $product->refresh()->getRawOriginal();
+        $import = $this->storedImport($actor, $this->workbook([$headers], [
+            $this->row($headers, [
+                'id' => $product->id, 'name' => 'Moved tile', 'slug' => 'moved-tile', 'barcode' => $barcode,
+                'category_id' => $target->id, 'unit' => 'piece', 'price' => 10, 'stock_quantity' => 1,
+                'is_active' => true, 'is_on_sale' => false,
+            ]),
+        ]));
+        $this->assertFalse($this->app->make(GenericProductImportService::class)
+            ->initialize($import, Storage::disk('local')->path($import->path)));
+        $other = Product::factory()->create(['barcode' => $barcode]);
+        $productAudit = DB::table('audit_logs')->where('action', 'like', 'product.%');
+        $auditCount = $productAudit->count();
+
+        $this->app->call([new ProcessProductImport($import->id), 'handle']);
+
+        $this->assertSame($before, $product->refresh()->getRawOriginal());
+        $this->assertSame($barcode, $other->refresh()->barcode);
+        $this->assertDatabaseMissing('seo_redirect_aliases', ['product_id' => $product->id]);
+        $this->assertSame($auditCount, $productAudit->count());
+        $this->assertStringContainsString('Значение больше не уникально', $import->rowErrors()->sole()->messages[0]);
+        $this->assertSame('failed', $import->items()->sole()->status);
+        $this->assertSame('completed', $import->refresh()->status);
+        $this->assertSame(1, $import->processed_rows);
+        $this->assertSame(1, $import->failed_rows);
+    }
+
+    public function test_generic_import_rolls_back_product_and_sku_allocation_when_activation_fails(): void
+    {
+        Storage::fake('local');
+        $actor = $this->userWithPermission('imports.manage');
+        $category = Category::factory()->create(['sku_prefix' => '8']);
+        $headers = ProductWorkbookSchema::REQUIRED_IMPORT_HEADERS;
+        $import = $this->storedImport($actor, $this->workbook([$headers], [
+            $this->row($headers, [
+                'name' => 'New tile', 'slug' => 'new-tile', 'category_id' => $category->id, 'unit' => 'piece',
+                'price' => 10, 'stock_quantity' => 1, 'is_active' => true, 'is_on_sale' => false,
+            ]),
+        ]));
+        $this->assertFalse($this->app->make(GenericProductImportService::class)
+            ->initialize($import, Storage::disk('local')->path($import->path)));
+        $required = Attribute::factory()->create(['type' => 'text']);
+        $category->attributes()->attach($required, ['is_required' => true]);
+        $skuCounter = DB::table('catalog_counters')->where('name', 'product_sku_number');
+        $nextSku = $skuCounter->value('next_value');
+        $productAudit = DB::table('audit_logs')->where('action', 'like', 'product.%');
+        $auditCount = $productAudit->count();
+
+        $this->app->call([new ProcessProductImport($import->id), 'handle']);
+
+        $this->assertDatabaseMissing('products', ['slug' => 'new-tile']);
+        $this->assertSame($nextSku, $skuCounter->value('next_value'));
+        $this->assertSame($auditCount, $productAudit->count());
+        $this->assertStringContainsString('cannot be activated until all required category attributes are filled', $import->rowErrors()->sole()->messages[0]);
+        $this->assertSame('failed', $import->items()->sole()->status);
+        $this->assertSame('completed', $import->refresh()->status);
+        $this->assertSame(0, $import->created_rows);
+        $this->assertSame(1, $import->failed_rows);
+    }
+
+    public function test_generic_import_retries_a_row_when_saving_its_checkpoint_fails(): void
+    {
+        Storage::fake('local');
+        $actor = $this->userWithPermission('imports.manage');
+        $category = Category::factory()->create(['sku_prefix' => '8']);
+        $headers = ProductWorkbookSchema::REQUIRED_IMPORT_HEADERS;
+        $values = ['category_id' => $category->id, 'unit' => 'piece', 'price' => 10, 'stock_quantity' => 1, 'is_active' => true, 'is_on_sale' => false];
+        $import = $this->storedImport($actor, $this->workbook([$headers], [
+            $this->row($headers, ['name' => 'First tile', 'slug' => 'first-tile', ...$values]),
+            $this->row($headers, ['name' => 'Second tile', 'slug' => 'second-tile', ...$values]),
+        ]));
+        $failure = new RuntimeException('Import checkpoint unavailable.');
+        $skuCounter = DB::table('catalog_counters')->where('name', 'product_sku_number');
+        $nextSku = $skuCounter->value('next_value');
+        ProductImportItem::updating(static function (ProductImportItem $item) use ($failure): void {
+            if ($item->row_number === 3 && $item->status === 'completed' && $item->productImport()->firstOrFail()->attempts === 1) {
+                throw $failure;
+            }
+        });
+
+        try {
+            $this->app->call([new ProcessProductImport($import->id), 'handle']);
+            $this->fail('The job must propagate the checkpoint failure.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame($failure, $exception);
+        }
+
+        $this->assertSame('processing', $import->refresh()->status);
+        $this->assertSame(1, $import->processed_rows);
+        $this->assertSame(['completed', 'pending'], $import->items()->orderBy('row_number')->pluck('status')->all());
+        $this->assertDatabaseMissing('products', ['slug' => 'second-tile']);
+        $this->assertSame($nextSku + 1, $skuCounter->value('next_value'));
+        $this->assertSame(1, DB::table('audit_logs')->where('action', 'product.created')->count());
+
+        $this->app->call([new ProcessProductImport($import->id), 'handle']);
+
+        $this->assertSame('completed', $import->refresh()->status);
+        $this->assertSame(2, $import->processed_rows);
+        $this->assertSame(2, $import->created_rows);
+        $this->assertSame(0, $import->failed_rows);
+        $this->assertSame(0, $import->rowErrors()->count());
+        $this->assertDatabaseCount('products', 2);
+        $this->assertSame($nextSku + 2, $skuCounter->value('next_value'));
+        $this->assertSame(2, DB::table('audit_logs')->where('action', 'product.created')->count());
     }
 
     public function test_generic_import_uses_durable_queue_items_and_resumes_after_a_chunk(): void

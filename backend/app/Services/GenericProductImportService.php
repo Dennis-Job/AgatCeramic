@@ -62,40 +62,54 @@ class GenericProductImportService
         $started = microtime(true);
         $count = 0;
         while ($count < self::CHUNK_SIZE && microtime(true) - $started < self::MAX_SECONDS) {
-            $itemId = ProductImportItem::query()->where('product_import_id', $import->id)->where('status', 'pending')->orderBy('row_number')->value('id');
-            if ($itemId === null) {
+            $pendingItem = ProductImportItem::query()->where('product_import_id', $import->id)->where('status', 'pending')->orderBy('row_number')->first(['id']);
+            if ($pendingItem === null) {
                 break;
             }
-            DB::transaction(function () use ($import, $itemId): void {
-                $locked = ProductImport::query()->whereKey($import->id)->lockForUpdate()->firstOrFail();
-                $item = ProductImportItem::query()->whereKey($itemId)->lockForUpdate()->firstOrFail();
-                if ($item->status !== 'pending') {
-                    return;
-                }
-                try {
-                    $operation = $this->importService->applyPreparedRow($locked->user()->firstOrFail(), $item->product_id, $this->itemPayload($item), $this->itemAttributePayload($item), ['import_id' => $locked->id]);
-                    $operation === 'created' ? $locked->created_rows++ : $locked->updated_rows++;
-                    $item->status = 'completed';
-                    $item->save();
-                } catch (ValidationException|UniqueConstraintViolationException $exception) {
-                    $locked->rowErrors()->create([
-                        'row_number' => $item->row_number, 'name' => $item->name,
-                        'messages' => $exception instanceof ValidationException ? collect($exception->errors())->flatten()->values()->all() : ['Значение больше не уникально. Обновите экспорт и повторите импорт.'],
-                        'values' => $item->payload,
-                    ]);
-                    $locked->failed_rows++;
-                    $item->status = 'failed';
-                    $item->save();
-                }
-                $locked->processed_rows++;
-                $locked->last_processed_row = $item->row_number;
-                $locked->save();
-                $import->setRawAttributes($locked->getAttributes(), true);
-            });
+            $this->processItem($import, $pendingItem->id);
             $count++;
         }
 
         return ! ProductImportItem::query()->where('product_import_id', $import->id)->where('status', 'pending')->exists();
+    }
+
+    private function processItem(ProductImport $import, int $itemId): void
+    {
+        DB::transaction(function () use ($import, $itemId): void {
+            $locked = ProductImport::query()->whereKey($import->id)->lockForUpdate()->firstOrFail();
+            $item = ProductImportItem::query()->whereKey($itemId)->lockForUpdate()->firstOrFail();
+            if ($item->status !== 'pending') {
+                return;
+            }
+
+            try {
+                $operation = DB::transaction(fn () => $this->importService->applyPreparedRow(
+                    $locked->user()->firstOrFail(),
+                    $item->product_id,
+                    $this->itemPayload($item),
+                    $this->itemAttributePayload($item),
+                    ['import_id' => $locked->id],
+                ));
+                $operation === 'created' ? $locked->created_rows++ : $locked->updated_rows++;
+                $item->status = 'completed';
+            } catch (ValidationException|UniqueConstraintViolationException $exception) {
+                $locked->rowErrors()->create([
+                    'row_number' => $item->row_number, 'name' => $item->name,
+                    'messages' => $exception instanceof ValidationException
+                        ? collect($exception->errors())->flatten()->values()->all()
+                        : ['Значение больше не уникально. Обновите экспорт и повторите импорт.'],
+                    'values' => $item->payload,
+                ]);
+                $locked->failed_rows++;
+                $item->status = 'failed';
+            }
+
+            $item->save();
+            $locked->processed_rows++;
+            $locked->last_processed_row = $item->row_number;
+            $locked->save();
+            $import->setRawAttributes($locked->getAttributes(), true);
+        });
     }
 
     /** @return ProductPayload */
