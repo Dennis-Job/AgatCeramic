@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { onScopeDispose, ref, watch } from 'vue'
 import { usePaginatedCollection } from '../../../composables/usePaginatedCollection'
 import type { Banner } from '../../banners/types/banner.types'
 import {
@@ -29,6 +29,24 @@ export function useSliders() {
   const formError = ref('')
   const deleteError = ref('')
   const success = ref('')
+  let bannerSearchId = 0
+
+  function resetBannerSearch(): void {
+    bannerSearchId++
+    options.value = []
+    optionsError.value = ''
+    optionsLoading.value = false
+  }
+
+  // Both consumers also close the editor directly after saving.
+  watch(
+    editorOpen,
+    (open) => {
+      if (!open) resetBannerSearch()
+    },
+    { flush: 'sync' },
+  )
+  onScopeDispose(resetBannerSearch, true)
 
   async function load(page = list.pagination.value?.current_page ?? 1) {
     await list.load(page, (requestedPage) =>
@@ -37,19 +55,23 @@ export function useSliders() {
   }
 
   async function searchBanners(search = ''): Promise<void> {
+    const requestId = ++bannerSearchId
     optionsLoading.value = true
     optionsError.value = ''
     try {
-      options.value = await getBannerOptions(search)
+      const banners = await getBannerOptions(search)
+      if (requestId === bannerSearchId) options.value = banners
     } catch (reason) {
+      if (requestId !== bannerSearchId) return
       optionsError.value =
         reason instanceof Error ? reason.message : 'Не удалось найти баннеры.'
     } finally {
-      optionsLoading.value = false
+      if (requestId === bannerSearchId) optionsLoading.value = false
     }
   }
 
   function openEditor(slider: Slider | null = null): void {
+    resetBannerSearch()
     editing.value = slider
     selectedBanners.value = [...(slider?.banners ?? [])]
     form.value = slider

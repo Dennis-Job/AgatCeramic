@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ref } from 'vue'
+import { effectScope, ref } from 'vue'
 import { useSliderBlock } from '../src/features/pages/composables/useSliderBlock'
+import { useSliders } from '../src/features/sliders/composables/useSliders'
 import {
+  getBannerOptions,
   getSliders,
   saveSlider,
 } from '../src/features/sliders/services/sliders'
@@ -45,6 +47,146 @@ const slider: Slider = {
   created_at: '',
   updated_at: '',
 }
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  let reject!: (reason: Error) => void
+  const promise = new Promise<T>((success, failure) => {
+    resolve = success
+    reject = failure
+  })
+  return { promise, resolve, reject }
+}
+
+describe.each([
+  ['standalone', () => useSliders()],
+  ['contextual', () => useSliderBlock(() => 2, vi.fn()).sliders],
+] as const)('%s banner search', (_name, createState) => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it.each(['success', 'failure'] as const)(
+    'ignores stale %s after the newest search succeeds',
+    async (result) => {
+      const stale = deferred<Banner[]>()
+      vi.mocked(getBannerOptions).mockReturnValueOnce(stale.promise)
+      const state = createState()
+      state.openEditor(slider)
+      vi.mocked(getBannerOptions).mockResolvedValueOnce([banner])
+      await state.searchBanners('Общий')
+      if (result === 'success') stale.resolve([])
+      else stale.reject(new Error('Устаревшая ошибка'))
+      await stale.promise.catch(() => {})
+      expect(state.options.value).toEqual([banner])
+      expect(state.optionsError.value).toBe('')
+      expect(state.optionsLoading.value).toBe(false)
+      expect(state.selectedBanners.value).toEqual([banner])
+      expect(state.form.value.banner_ids).toEqual([5])
+    },
+  )
+
+  it.each(['success', 'failure'] as const)(
+    'keeps the newest search loading after stale %s',
+    async (result) => {
+      const stale = deferred<Banner[]>()
+      const latest = deferred<Banner[]>()
+      vi.mocked(getBannerOptions)
+        .mockReturnValueOnce(stale.promise)
+        .mockReturnValueOnce(latest.promise)
+      const state = createState()
+      state.openEditor()
+      const searching = state.searchBanners('Нет совпадений')
+      if (result === 'success') stale.resolve([banner])
+      else stale.reject(new Error('Устаревшая ошибка'))
+      await stale.promise.catch(() => {})
+      expect(state.options.value).toEqual([])
+      expect(state.optionsError.value).toBe('')
+      expect(state.optionsLoading.value).toBe(true)
+      latest.reject(new Error('Ошибка актуального поиска'))
+      await searching
+      expect(state.optionsError.value).toBe('Ошибка актуального поиска')
+      expect(state.optionsLoading.value).toBe(false)
+      await state.searchBanners('Повтор')
+      expect(state.optionsError.value).toBe('')
+    },
+  )
+
+  it.each(['close', 'reopen', 'dispose'] as const)(
+    'invalidates pending searches on %s',
+    async (action) => {
+      const stale = deferred<Banner[]>()
+      const scope = effectScope()
+      const state = scope.run(createState)!
+      vi.mocked(getBannerOptions).mockResolvedValueOnce([banner])
+      state.openEditor(slider)
+      await Promise.resolve()
+      vi.mocked(getBannerOptions).mockReturnValueOnce(stale.promise)
+      const searching = state.searchBanners('Старый поиск')
+      if (action === 'close') state.closeEditor()
+      if (action === 'reopen') state.openEditor(null)
+      if (action === 'dispose') scope.stop()
+      await Promise.resolve()
+      expect(state.options.value).toEqual([])
+      expect(state.optionsError.value).toBe('')
+      expect(state.optionsLoading.value).toBe(false)
+      stale.resolve([banner])
+      await searching
+      expect(state.options.value).toEqual([])
+      expect(state.optionsLoading.value).toBe(false)
+      scope.stop()
+    },
+  )
+
+  it.each(['success', 'failure'] as const)(
+    'preserves the latest error after stale %s',
+    async (result) => {
+      const stale = deferred<Banner[]>()
+      vi.mocked(getBannerOptions).mockReturnValueOnce(stale.promise)
+      const state = createState()
+      state.openEditor()
+      vi.mocked(getBannerOptions).mockRejectedValueOnce(
+        new Error('Актуальная ошибка'),
+      )
+      await state.searchBanners('Поиск')
+      if (result === 'success') stale.resolve([banner])
+      else stale.reject(new Error('Устаревшая ошибка'))
+      await stale.promise.catch(() => {})
+      expect(state.options.value).toEqual([])
+      expect(state.optionsError.value).toBe('Актуальная ошибка')
+      expect(state.optionsLoading.value).toBe(false)
+    },
+  )
+
+  it.each(['close', 'dispose'] as const)(
+    'ignores rejected searches after %s',
+    async (action) => {
+      const stale = deferred<Banner[]>()
+      const scope = effectScope()
+      const state = scope.run(createState)!
+      vi.mocked(getBannerOptions).mockReturnValueOnce(stale.promise)
+      state.openEditor()
+      if (action === 'close') state.closeEditor()
+      else scope.stop()
+      stale.reject(new Error('Ошибка после закрытия'))
+      await stale.promise.catch(() => {})
+      expect(state.options.value).toEqual([])
+      expect(state.optionsError.value).toBe('')
+      expect(state.optionsLoading.value).toBe(false)
+      scope.stop()
+    },
+  )
+
+  it('invalidates searches when a consumer closes the editor after saving', async () => {
+    const stale = deferred<Banner[]>()
+    vi.mocked(getBannerOptions).mockReturnValueOnce(stale.promise)
+    const state = createState()
+    state.openEditor(slider)
+    state.editorOpen.value = false
+    stale.reject(new Error('Ошибка после сохранения'))
+    await stale.promise.catch(() => {})
+    expect(state.optionsError.value).toBe('')
+    expect(state.optionsLoading.value).toBe(false)
+  })
+})
 
 describe('contextual slider editor', () => {
   beforeEach(() => vi.clearAllMocks())
