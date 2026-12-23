@@ -1065,9 +1065,12 @@ rejected, never updated by this format.
 Add `editing=1` to download a prefilled edit template for every product in the selected category.
 It has the same fields, list validations and multiselect slots as the creation template, with a
 leading `SKU` column. SKU identifies the existing product, is never changed, and must still belong
-to the selected category on upload. Each valid row updates its matched product independently;
-unknown or cross-category SKU values are reported as row errors. Creating new products or adding
-rows is deliberately not supported in this mode.
+to the selected category on upload. The workbook headers determine the editing mode, even when
+an SKU cell is empty. Each valid row updates its matched product independently; empty,
+whitespace-only, unknown or cross-category SKU values are reported as row errors without creating
+products. Numeric SKU cells resolve the corresponding identifier; text SKU values keep leading
+zeros and must match exactly. Error workbooks retain the SKU column and editing mode on reupload.
+Creating new products or adding rows is deliberately not supported in this mode.
 
 The `Артикул` and `Штрихкод` columns use Excel's text format to preserve leading zeros.
 List and boolean cells have Excel Stop validation through rows 2–5001. Named ranges reference

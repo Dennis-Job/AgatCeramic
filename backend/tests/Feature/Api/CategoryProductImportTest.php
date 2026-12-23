@@ -33,6 +33,136 @@ class CategoryProductImportTest extends TestCase
 {
     use RefreshDatabase;
 
+    #[DataProvider('invalidEditingSkus')]
+    public function test_edit_template_rejects_invalid_sku_without_creating_products(mixed $sku, string $message): void
+    {
+        Storage::fake('local');
+        Queue::fake();
+        [$category] = $this->catalog();
+        $otherCategory = Category::factory()->create(['sku_prefix' => '8']);
+        $product = Product::factory()->create(['category_id' => $category->id, 'sku' => '7000001']);
+        Product::factory()->create(['category_id' => $otherCategory->id, 'sku' => '8000001']);
+        $before = Product::query()->orderBy('id')->get()->toArray();
+        $import = $this->storedImport($this->actor(), $category, [
+            $this->values('Новая плитка') + ['sku' => $sku],
+        ], true);
+
+        $this->app->call([new ProcessProductImport($import->id), 'handle']);
+
+        $import->refresh();
+        $this->assertSame('completed', $import->status);
+        $this->assertSame(1, $import->processed_rows);
+        $this->assertSame(0, $import->created_rows);
+        $this->assertSame(0, $import->updated_rows);
+        $this->assertSame(1, $import->failed_rows);
+        $error = $import->rowErrors()->sole();
+        $this->assertSame(2, $error->row_number);
+        $this->assertSame('Новая плитка', $error->name);
+        $this->assertSame(['Строка 2: '.$message], $error->messages);
+        $this->assertArrayHasKey('sku', $error->values);
+        $this->assertSame($before, Product::query()->orderBy('id')->get()->toArray());
+        $this->assertSame('7000001', $product->fresh()->sku);
+        $this->assertSame(0, AuditLog::query()->whereIn('action', ['product.created', 'product.updated'])->count());
+    }
+
+    /** @return iterable<string, array{mixed, string}> */
+    public static function invalidEditingSkus(): iterable
+    {
+        $required = 'столбец SKU должен быть заполнен.';
+        $unknown = 'SKU не относится к товару выбранной категории. Скачайте актуальный шаблон и не изменяйте SKU.';
+        yield 'null SKU' => [null, $required];
+        yield 'empty SKU' => ['', $required];
+        yield 'whitespace SKU' => ['   ', $required];
+        yield 'unknown text SKU' => ['9999999', $unknown];
+        yield 'unknown numeric SKU' => [9999999, $unknown];
+        yield 'cross-category SKU' => ['8000001', $unknown];
+        yield 'leading zeros must not match another SKU' => ['07000001', $unknown];
+    }
+
+    #[DataProvider('validEditingSkus')]
+    public function test_edit_template_updates_only_the_exact_sku_with_text_or_numeric_cells(string $sku, mixed $cell): void
+    {
+        Storage::fake('local');
+        Queue::fake();
+        [$category] = $this->catalog();
+        $product = Product::factory()->create(['category_id' => $category->id, 'sku' => $sku]);
+        $untouched = Product::factory()->create(['category_id' => $category->id, 'sku' => '7000002']);
+        $before = $untouched->fresh()->toArray();
+        $import = $this->storedImport($this->actor(), $category, [
+            $this->values('Обновлённая плитка') + ['sku' => $cell],
+        ], true);
+
+        $this->app->call([new ProcessProductImport($import->id), 'handle']);
+
+        $import->refresh();
+        $this->assertSame('completed', $import->status);
+        $this->assertSame(1, $import->processed_rows);
+        $this->assertSame(1, $import->updated_rows);
+        $this->assertSame(0, $import->created_rows);
+        $this->assertSame(0, $import->failed_rows);
+        $this->assertDatabaseCount('products', 2);
+        $this->assertSame($sku, $product->refresh()->sku);
+        $this->assertSame('Обновлённая плитка', $product->name);
+        $this->assertSame('25.00', $product->price);
+        $this->assertSame($before, $untouched->fresh()->toArray());
+        $this->assertSame(0, AuditLog::query()->where('action', 'product.created')->count());
+        $this->assertSame($product->id, AuditLog::query()->where('action', 'product.updated')->sole()->entity_id);
+    }
+
+    /** @return iterable<string, array{string, mixed}> */
+    public static function validEditingSkus(): iterable
+    {
+        yield 'text SKU' => ['7000001', '7000001'];
+        yield 'numeric SKU' => ['7000001', 7000001];
+        yield 'legacy SKU with leading zeros' => ['07000001', '07000001'];
+    }
+
+    public function test_edit_error_workbook_keeps_editing_mode_on_reupload_until_sku_is_corrected(): void
+    {
+        Storage::fake('local');
+        Queue::fake();
+        [$category] = $this->catalog();
+        $actor = $this->actor();
+        $product = Product::factory()->create(['category_id' => $category->id]);
+        $import = $this->storedImport($actor, $category, [$this->values('Исправленная плитка')], true);
+        $this->app->call([new ProcessProductImport($import->id), 'handle']);
+        $this->assertSame(1, $import->refresh()->failed_rows);
+
+        $response = $this->actingAs($actor)->get('/api/v1/admin/product-imports/'.$import->id.'/errors')->assertOk();
+        $errorPath = $response->baseResponse->getFile()->getPathname();
+        try {
+            $rows = app(ProductImportTemplateService::class)->read($category, $errorPath);
+            $this->assertCount(1, $rows);
+            $this->assertTrue($rows[0]['editing']);
+            $this->assertArrayHasKey('sku', $rows[0]['values']);
+            $this->assertSame('', $rows[0]['values']['sku']);
+            $retryId = $this->postJson('/api/v1/admin/products/import', [
+                'category_id' => $category->id,
+                'file' => new UploadedFile($errorPath, 'errors.xlsx', null, null, true),
+            ])->assertAccepted()->json('data.id');
+            $this->app->call([new ProcessProductImport($retryId), 'handle']);
+            $retry = ProductImport::query()->findOrFail($retryId);
+            $this->assertSame('completed', $retry->status);
+            $this->assertSame(1, $retry->failed_rows);
+            $this->assertSame(0, $retry->created_rows);
+            $this->assertSame(0, $retry->updated_rows);
+            $this->assertSame(2, $retry->rowErrors()->sole()->row_number);
+            $this->assertDatabaseCount('products', 1);
+
+            $fixed = $rows[0]['values'];
+            $fixed['sku'] = $product->sku;
+            $corrected = $this->storedImport($actor, $category, [$fixed], $rows[0]['editing']);
+            $this->app->call([new ProcessProductImport($corrected->id), 'handle']);
+            $this->assertSame(1, $corrected->refresh()->updated_rows);
+            $this->assertSame(0, $corrected->created_rows);
+            $this->assertSame(0, $corrected->failed_rows);
+            $this->assertSame('Исправленная плитка', $product->fresh()->name);
+            $this->assertDatabaseCount('products', 1);
+        } finally {
+            unlink($errorPath);
+        }
+    }
+
     public function test_category_edit_workbook_changes_individual_packaging_and_multiselect_only_for_its_sku(): void
     {
         Storage::fake('local');
