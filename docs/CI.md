@@ -205,12 +205,36 @@ PostgreSQL integration-тесты отдельно проверяют неизм
 
 Отдельный blocking job `Redis queue delivery` запускает Compose profile `queue-integration` с
 эфемерными PostgreSQL 17 и Redis 7.4 без опубликованных портов и persistent data volumes. Тест
-отправляет `ProcessProductImport`, `DeleteStoredFile` и `SendOrderConfirmation` в настоящую Redis
+отправляет `ProcessProductImport`, `DeleteStoredFile`, `SendOrderMail` и `SendCallbackMail` в настоящую Redis
 queue и обрабатывает их отдельными `queue:work` процессами. Проверяются after-commit visibility,
 identifier-only payloads без PII и file paths, завершение import и cleanup, order confirmation,
 реальный delayed retry/backoff, terminal failure и `failed_jobs`, stale cleanup redispatch и
 идемпотентность duplicate delivery. Каждый worker имеет `--max-time` и внешний process timeout;
 диагностика ограничена техническими ID, статусами и именами job classes.
+
+Конфигурация [`phpunit.redis-queue.xml`](../backend/phpunit.redis-queue.xml) включает
+smoke доставки и два набора проверки импорта:
+
+- [`ProductImportQueueTest`](../backend/tests/Integration/ProductImportQueueTest.php) загружает
+  синтетические XLSX через Laravel HTTP kernel и читает статус через API. Проверяет общий
+  импорт без `category_id`, шаблоны создания/редактирования категории, отказ preflight без
+  записи каталога, поздний откат товара/характеристик/URL/SKU/аудита, сохранение/смену/очистку
+  коллекции и запрет создания через ошибочный SKU шаблона редактирования. Владелец получает
+  читаемый XLSX ошибок после удаления исходника; другой менеджер получает `404`.
+- [`ProductImportQueueRecoveryTest`](../backend/tests/Integration/ProductImportQueueRecoveryTest.php)
+  в обоих режимах проверяет PostgreSQL `23505` после INSERT, продолжение после границы
+  100 строк и повтор исходного зарезервированного задания после `SIGKILL`. Тестовая advisory
+  lock останавливает worker перед commit checkpoint второй строки, когда первая уже
+  сохранена. После остановки проверяются откат незавершённой строки, SKU, аудит и продолжение
+  с checkpoint. Затем повторная доставка завершённого импорта не меняет товары, ошибки,
+  план, счётчики и аудит. После завершения проверяется реальная очередь очистки исходного XLSX.
+
+Тесты импорта пересоздают только разрешённую изолированную схему через `migrate:fresh`,
+без оборачивающей транзакции: отдельный worker должен видеть committed fixtures.
+Тестовые PostgreSQL triggers удаляются в `finally`. Для повтора после `SIGKILL` тест
+переносит срок одной Redis reservation в прошлое вместо ожидания 90 секунд; миграцию
+просроченного задания и повтор выполняет настоящий Laravel worker. Production `retry_after`
+и backoff импорта не меняются. Отдельный HTTP-сервер и браузер в этой проверке не запускаются.
 
 Production backoff cleanup-job остаётся `60,300` секунд. Только изолированная конфигурация
 `phpunit.redis-queue.xml` задаёт `1,1`, чтобы проверить оба delayed retry в bounded CI run. Redis

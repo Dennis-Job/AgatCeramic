@@ -7,6 +7,8 @@
     <testsuites>
         <testsuite name="Redis Queue Integration">
             <file>tests/Integration/RedisQueueDeliveryTest.php</file>
+            <file>tests/Integration/ProductImportQueueTest.php</file>
+            <file>tests/Integration/ProductImportQueueRecoveryTest.php</file>
         </testsuite>
     </testsuites>
     <source>
