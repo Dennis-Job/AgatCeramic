@@ -120,6 +120,7 @@ class GenericProductImportService
         return [
             'category_id' => $this->requiredInt($payload, 'category_id'),
             'brand_id' => $this->nullableInt($payload, 'brand_id'),
+            ...(array_key_exists('collection_id', $payload) ? ['collection_id' => $this->nullableInt($payload, 'collection_id')] : []),
             'name' => $this->requiredString($payload, 'name'),
             'slug' => $this->requiredString($payload, 'slug'),
             'description' => $this->nullableString($payload, 'description'),

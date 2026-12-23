@@ -2,20 +2,33 @@
 
 namespace Tests\Feature\Api;
 
+use App\Jobs\ProcessProductImport;
 use App\Models\Attribute;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductCollection;
+use App\Models\ProductImport;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\GenericProductImportService;
+use App\Services\ImportLifecycleService;
 use App\Services\ProductCollectionImportResolver;
 use App\Services\ProductImportService;
 use App\Services\ProductImportTemplateService;
+use App\Support\ProductWorkbookSchema;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Reader\XLSX\Reader;
+use OpenSpout\Writer\XLSX\Writer;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ProductCollectionImportTest extends TestCase
@@ -63,6 +76,178 @@ class ProductCollectionImportTest extends TestCase
             }
         }
         $this->assertDatabaseCount('product_collections', 1);
+    }
+
+    /** @param array<string, ?string> $collectionCells */
+    #[DataProvider('collectionChanges')]
+    public function test_generic_queue_applies_collection_from_its_saved_plan(
+        array $collectionCells,
+        ?string $expectedCollection,
+        bool $unassigned = false,
+        bool $create = false,
+    ): void {
+        [$category, $brand, $original, $product] = $this->catalog();
+        $other = ProductCollection::factory()->for($brand)->create(['name' => 'Весна']);
+        $archived = Attribute::factory()->create(['name' => 'Коллекция', 'slug' => 'kollektsiya', 'type' => 'string']);
+        $category->attributes()->attach($archived, ['is_required' => true]);
+        $product->attributeValues()->create(['attribute_id' => $archived->id, 'value' => 'Архив']);
+        if ($unassigned) {
+            $product->update(['collection_id' => null]);
+        }
+
+        $actor = $this->actor();
+        $import = $this->uploadGenericImport($actor, [[
+            'id' => $create ? null : $product->id,
+            'sku' => $create ? null : $product->sku,
+            'name' => 'Плитка из XLSX',
+            'slug' => $create ? 'new-collection-tile' : $product->slug,
+            'category_id' => $category->id,
+            'brand_id' => $brand->id,
+            ...$collectionCells,
+        ]]);
+
+        $started = app(ImportLifecycleService::class)->startProductImport($import->id);
+        $this->assertNotNull($started);
+        $this->assertFalse(app(GenericProductImportService::class)->initialize($started, Storage::disk('local')->path($import->path)));
+        $item = $import->items()->sole();
+        $this->assertSame('pending', $item->status);
+        $collectionIds = [$original->name => $original->id, $other->name => $other->id];
+        $expectedId = $expectedCollection === null ? null : $collectionIds[$expectedCollection];
+        if ($collectionCells === []) {
+            $this->assertArrayNotHasKey('collection_id', $item->payload);
+        } else {
+            $this->assertArrayHasKey('collection_id', $item->payload);
+            $this->assertSame($expectedId, $item->payload['collection_id']);
+        }
+
+        $this->runQueuedImport($import);
+
+        $result = Product::query()->where('name', 'Плитка из XLSX')->sole();
+        $this->assertSame($create ? 'new-collection-tile' : $product->slug, $result->slug);
+        $this->assertSame($expectedId, $result->collection_id);
+        $this->assertSame('Архив', $product->attributeValues()->sole()->value);
+        $this->assertSame('completed', $item->refresh()->status);
+        $this->importStatus($actor, $import)
+            ->assertJsonPath('data.total_rows', 1)
+            ->assertJsonPath('data.processed_rows', 1)
+            ->assertJsonPath('data.created_rows', $create ? 1 : 0)
+            ->assertJsonPath('data.updated_rows', $create ? 0 : 1)
+            ->assertJsonPath('data.failed_rows', 0)
+            ->assertJsonPath('data.row_errors', [])
+            ->assertJsonPath('data.has_error_file', false);
+    }
+
+    /** @return array<string, array{array<string, ?string>, ?string, 2?: bool, 3?: bool}> */
+    public static function collectionChanges(): array
+    {
+        return [
+            'no column preserves assignment' => [[], 'Аллея'],
+            'blank cell clears assignment' => [['collection_name' => null], null],
+            'name assigns collection' => [['collection_name' => 'Аллея'], 'Аллея', true],
+            'name changes collection' => [['collection_name' => 'Весна'], 'Весна'],
+            'create with collection' => [['collection_name' => 'Весна'], 'Весна', false, true],
+            'legacy alias changes collection' => [['attribute.kollektsiya' => 'Весна'], 'Весна'],
+            'matching columns change collection' => [['collection_name' => 'Весна', 'attribute.kollektsiya' => 'Весна'], 'Весна'],
+        ];
+    }
+
+    public function test_generic_queue_reports_invalid_collections_without_changing_products(): void
+    {
+        [$category, $brand, $original, $product] = $this->catalog();
+        Attribute::factory()->create(['name' => 'Коллекция', 'slug' => 'kollektsiya', 'type' => 'string']);
+        ProductCollection::factory()->for(Brand::factory())->create(['name' => 'Чужая']);
+        ProductCollection::factory()->for($brand)->create(['name' => 'Закрытая', 'is_active' => false]);
+
+        $actor = $this->actor();
+        $common = ['category_id' => $category->id, 'brand_id' => $brand->id];
+        $import = $this->uploadGenericImport($actor, [
+            [...$common, 'id' => $product->id, 'name' => 'Допустимая строка', 'slug' => $product->slug, 'collection_name' => null, 'attribute.kollektsiya' => null],
+            [...$common, 'name' => 'Разные колонки', 'slug' => 'conflicting-collection', 'collection_name' => $original->name, 'attribute.kollektsiya' => 'Чужая'],
+            [...$common, 'name' => 'Чужой бренд', 'slug' => 'foreign-collection', 'collection_name' => 'Чужая', 'attribute.kollektsiya' => 'Чужая'],
+            [...$common, 'name' => 'Недоступная коллекция', 'slug' => 'inactive-collection', 'collection_name' => 'Закрытая', 'attribute.kollektsiya' => 'Закрытая'],
+        ]);
+
+        $this->runQueuedImport($import);
+
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'name' => $product->name, 'collection_id' => $original->id]);
+        $this->assertDatabaseCount('products', 1);
+        $this->assertDatabaseCount('product_collections', 3);
+        $this->assertFalse($import->items()->exists());
+        $status = $this->importStatus($actor, $import)
+            ->assertJsonPath('data.total_rows', 4)
+            ->assertJsonPath('data.processed_rows', 4)
+            ->assertJsonPath('data.created_rows', 0)
+            ->assertJsonPath('data.updated_rows', 0)
+            ->assertJsonPath('data.failed_rows', 3)
+            ->assertJsonPath('data.has_error_file', true)
+            ->assertJsonCount(3, 'data.row_errors');
+
+        $reportRows = [['Строка Excel', 'Товар', 'Ошибки']];
+        foreach (['разные значения', 'коллекция «Чужая» не найдена', 'коллекция «Закрытая» не найдена'] as $index => $message) {
+            $error = $status->json("data.row_errors.{$index}");
+            $this->assertSame($index + 3, $error['row']);
+            $this->assertStringContainsString($message, $error['messages'][0]);
+            $reportRows[] = [$error['row'], $error['name'], implode("\n", $error['messages'])];
+        }
+        $this->assertSame($reportRows, $this->errorReportRows($actor, $import));
+    }
+
+    /** @param list<array<string, mixed>> $rows */
+    private function uploadGenericImport(User $actor, array $rows): ProductImport
+    {
+        Storage::fake('local');
+        Queue::fake([ProcessProductImport::class])->serializeAndRestore();
+        $headers = array_values(array_unique([...ProductWorkbookSchema::REQUIRED_IMPORT_HEADERS, ...array_keys($rows[0])]));
+        $file = UploadedFile::fake()->create('collections.xlsx');
+        $writer = new Writer;
+        $writer->openToFile($file->getPathname());
+        $writer->addRow(Row::fromValues($headers));
+        foreach ($rows as $row) {
+            $values = $row + ['unit' => 'piece', 'price' => 10, 'stock_quantity' => 1, 'is_active' => false, 'is_on_sale' => false];
+            $writer->addRow(Row::fromValues(array_map(static fn (string $header): mixed => $values[$header] ?? null, $headers)));
+        }
+        $writer->close();
+
+        $response = $this->actingAs($actor)->post('/api/v1/admin/products/import', ['file' => $file])
+            ->assertAccepted()->assertJsonPath('data.category_id', null);
+
+        return ProductImport::query()->findOrFail($response->json('data.id'));
+    }
+
+    private function runQueuedImport(ProductImport $import): void
+    {
+        $job = Queue::pushed(ProcessProductImport::class)->sole();
+        $this->assertSame($import->id, $job->productImportId);
+        $this->app->call([$job, 'handle']);
+    }
+
+    private function importStatus(User $actor, ProductImport $import): TestResponse
+    {
+        return $this->actingAs($actor)->getJson("/api/v1/admin/product-imports/{$import->id}")
+            ->assertOk()->assertJsonPath('data.status', 'completed');
+    }
+
+    /** @return list<list<mixed>> */
+    private function errorReportRows(User $actor, ProductImport $import): array
+    {
+        $response = $this->actingAs($actor)->get("/api/v1/admin/product-imports/{$import->id}/errors")
+            ->assertOk()->assertDownload("product-import-{$import->id}-errors.xlsx");
+        $path = $response->baseResponse->getFile()->getPathname();
+        $reader = new Reader;
+        $reader->open($path);
+        try {
+            $rows = [];
+            foreach ($reader->getSheetIterator() as $sheet) {
+                foreach ($sheet->getRowIterator() as $row) {
+                    $rows[] = $row->toArray();
+                }
+            }
+
+            return $rows;
+        } finally {
+            $reader->close();
+            unlink($path);
+        }
     }
 
     /** @return array{Category, Brand, ProductCollection, Product} */
