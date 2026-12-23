@@ -138,37 +138,73 @@ retrying. Completed rows are retained as cleanup history.
 
 ## Product imports
 
-`POST /api/v1/admin/products/import` stores the uploaded XLSX on the private `local` disk and
-dispatches `ProcessProductImport` after the import-status row commits. Legacy/export imports
-without `category_id` use one catalogue transaction; a failed attempt leaves no partial rows.
-For each category-template row, the importer locks the category and resolves edit rows by SKU
-within that category. It normalizes workbook fields and option labels against the category's
-current attributes, then uses the shared row mapper and executor to validate and write the
-product. A create also rechecks the name after writing. A failed validation rolls back product,
-attribute, SKU allocation and audit changes before the import records the error.
-The import service commits each successful row or recorded error together with its counters
-and `last_processed_row` under a lock on the import record.
-Retries skip that checkpoint, so a worker interruption cannot create duplicates or turn an
-already successful row into a duplicate-name error. At most 100 rows or 35 seconds of processing
-are handled per job, then the next chunk is queued. The 80-second job timeout remains below
-Redis `retry_after`. Each chunk retries transient failures up to three times with backoff.
+`POST /api/v1/admin/products/import` сохраняет XLSX на приватном диске `local`, создаёт
+запись импорта и после commit передаёт `ProcessProductImport` в очередь. Этот HTTP endpoint
+всегда использует очередь. Гарантия полного отката книги относится только к прямому
+синхронному вызову сервиса; она не распространяется на загрузку через API или Admin.
 
-Admin polls `pending`/`processing`/`completed`/`failed`, total, processed, created and failed rows.
-`completed` includes partial row failures; `failed` is a file/infrastructure error. Earlier
-category-template successes stay committed even after terminal infrastructure failure. Private
-source workbooks are deleted after completion/final failure. Failed row values and messages remain
-in `product_import_errors` for owner-only XLSX report generation; reports themselves are temporary
-downloads and do not require a retained private source file.
+### Границы отката
 
-TASK-051 limits one workbook to 5000 non-empty rows (category templates: rows 2–5001).
-Generic/export imports use the same durable queue pattern. The first job validates the whole
-workbook without changing the catalogue and stores a private, normalized write plan in
-`product_import_items`. If any validation error is found, all named errors are persisted and no
-catalogue row is changed. Otherwise workers commit up to 100 prepared rows or 35 seconds per job,
-then enqueue the next chunk. Every item and its import counters/checkpoint commit together, so an
-interrupted worker resumes only pending rows and does not repeat successful creates or updates.
-Concurrent catalogue changes after preflight are reported as a row error; managers should refresh
-the export and retry that row. Temporary source XLSX files are removed only after the final chunk.
+| Режим | Ошибка до записи товаров | Ошибка при записи строки | Прерывание обработки и продолжение |
+| --- | --- | --- | --- |
+| Синхронный `ProductImportService::import` | Ошибка чтения или проверки книги оставляет каталог без изменений. | Планирование и запись всех строк находятся в одной транзакции. Исключение откатывает изменения всей книги. | Worker и контрольной точки нет. Незавершённая транзакция откатывается; повторный вызов начинает книгу заново. |
+| Общий импорт через очередь, без `category_id` | Первый job проверяет всю книгу без записи товаров. Если найдены ошибки строк, сохраняет их и завершает импорт как `completed`, не применяя даже корректные строки и не создавая план записи. | После успешной проверки сохраняется нормализованный план в `product_import_items`. Поздняя ошибка валидации или уникальности откатывает только текущую строку; её ошибка и счётчики фиксируются, обработка следующих строк продолжается. | Уже зафиксированные строки сохраняются. Повторная доставка обрабатывает только элементы плана со статусом `pending`. |
+| Шаблон категории через очередь, с `category_id` | Несовпадение или неверные метаданные категории отклоняются HTTP `422` до сохранения исходника и создания задания. Worker повторно проверяет категорию и структуру книги до записи строк текущего запуска. Общей предварительной проверки значений всех строк нет. | Каждая строка проверяется и записывается независимо. Ошибка валидации или уникальности откатывает только эту строку; её ошибка и счётчики фиксируются, следующие строки обрабатываются. | Уже зафиксированные строки сохраняются. При повторе исходник читается заново, строки до `last_processed_row` включительно пропускаются. |
+
+В обоих режимах очереди изменения товара, характеристик, коллекции, URL, выделения SKU и
+аудита ошибочной строки откатываются вместе. Вложенная транзакция строки отделяет этот откат
+от сохранения её ошибки. Успех или зарегистрированная ошибка строки, счётчики и
+`last_processed_row` фиксируются атомарно под блокировкой записи импорта; для общего импорта
+в той же транзакции меняется статус элемента плана.
+
+Необработанное исключение (в том числе ошибка сохранения контрольной точки) откатывает
+текущую транзакцию строки и передаётся очереди для повтора. При потере worker до commit
+текущая строка также откатывается. После повторной доставки она обрабатывается снова,
+а зафиксированные строки, ошибки и аудит не дублируются. Ошибка чтения файла или структуры
+не является ошибкой отдельной строки. Если она возникает при повторном чтении шаблона
+категории после выполненного пакета, прежние результаты сохраняются.
+
+Один job записывает до 100 строк с бюджетом 35 секунд, проверяемым между строками,
+затем ставит продолжение в очередь. Чтение книги, preflight и отдельная долгая строка могут
+выйти за этот бюджет. Таймаут job — 80 секунд, меньше Redis `retry_after`; лимит —
+три попытки на job с backoff 30 и 120 секунд. При исчерпании попыток импорт получает `failed`; прежние commit не
+откатываются в обоих режимах очереди. Повторная доставка терминального (`completed` или
+`failed`) импорта ничего не применяет. Исправление и повторная загрузка файла создают новый
+импорт, а не продолжают терминальную запись.
+
+### Статусы, счётчики и отчёты
+
+Admin опрашивает ресурс импорта. `pending` означает ожидание обработки, `processing` —
+начатый импорт, включая ожидание следующего пакета или повтора после сбоя.
+
+- `completed` означает завершённую обработку или отказ общей предварительной проверки.
+  Это не обещание успешной записи всех строк: возможны частичные или полные ошибки строк.
+- `failed` означает окончательный сбой файла, окружения или исполнения, а не обычную
+  ошибку строки. Ранее созданные/обновлённые товары и зарегистрированные ошибки сохраняются;
+  необработанные строки могут остаться. Причина доступна в `error_message`.
+- `total_rows` — число прочитанных непустых строк. `processed_rows` включает успешно
+  обработанные и ошибочные строки; `created_rows` и `updated_rows` считают отдельно
+  успешные создания и обновления. `failed_rows` — число зарегистрированных ошибок строк,
+  а не число сбоев worker или неприменённых товаров.
+- При отказе общей предварительной проверки `processed_rows = total_rows`,
+  `created_rows = updated_rows = 0`, `failed_rows` равно числу ошибочных строк. Корректные
+  строки этой книги тоже не записаны, поэтому равенство
+  `processed_rows = created_rows + updated_rows + failed_rows` здесь не гарантируется.
+  После успешного preflight и для шаблона категории это равенство соблюдается.
+
+Лимит книги — 5000 непустых строк (в шаблоне категории строки 2–5001), размер — 10 MiB.
+После `completed` или окончательного `failed` планируется удаление приватного исходника;
+между пакетами и попытками он сохраняется. Значения и сообщения ошибочных строк остаются
+в `product_import_errors`. Владелец с `imports.manage` может получить XLSX-отчёт при
+терминальном статусе и `failed_rows > 0`, даже после удаления исходника. Для категории
+отчёт содержит пригодный для повторной загрузки шаблон только ошибочных строк. Для общего
+импорта это список ошибок: исправляют исходную книгу/актуальный экспорт; после частичной
+записи учитывают уже применённые строки. Подробности HTTP и отчётов — в
+[API](API.md#гарантии-импорта-товаров).
+
+Границы пакетов и восстановление после SIGKILL проверяются на PostgreSQL с отдельным
+Redis worker в [интеграционных тестах](CI.md#интеграция-очереди-redis), включая позднюю
+ошибку уникальности и повторную доставку завершённого импорта.
 
 ### Планирование импорта групп вариантов
 

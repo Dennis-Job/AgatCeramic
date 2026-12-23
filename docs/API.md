@@ -1052,6 +1052,45 @@ Redis queue after commit. The endpoint requires `imports.manage`, accepts only X
 10 MiB, and returns `202` with a `ProductImport` resource. Admin polls the initiating user's record
 through `GET /admin/product-imports/{productImport}`; another user receives `404` for that id.
 
+#### Гарантии импорта товаров
+
+HTTP-загрузка всегда асинхронная: `202` подтверждает приём файла, а не запись товаров.
+Режим определяется наличием `category_id`, а не именем файла.
+
+- **Без `category_id` — общий импорт экспорта.** Worker сначала проверяет всю книгу.
+  При ошибках строк ни одна строка книги не применяется, включая корректные;
+  результат — `completed` с `failed_rows > 0`. После успешной проверки сохраняется
+  план записи и начинается обработка по строкам. Поздняя ошибка валидации или
+  уникальности откатывает только текущую строку; следующие продолжают обрабатываться,
+  прежние успешные строки сохраняются.
+- **С `category_id` — шаблон создания/редактирования категории.** До принятия задания
+  проверяется маркер категории, а worker проверяет структуру книги. Значения строк
+  проверяются при обработке: каждая корректная строка фиксируется независимо,
+  ошибка валидации или уникальности откатывает строку и попадает в отчёт,
+  следующие строки продолжают обрабатываться.
+- **Прямой `ProductImportService::import`.** Это внутренний синхронный вызов, а не режим
+  HTTP endpoint. Все изменения книги выполняются в одной транзакции и откатываются
+  при исключении. Записи статуса очереди и автоматического продолжения у него нет.
+
+В обоих режимах очереди строка фиксируется вместе со счётчиками и контрольной точкой.
+При сбое worker незавершённая строка откатывается, а повторная доставка продолжает
+необработанные строки без повторения зафиксированных результатов. После окончательного
+сбоя импорт становится `failed`; прежние успешные записи сохраняются. Повторная доставка
+`completed`/`failed` не возобновляет импорт. Новая загрузка исправленного файла создаёт
+отдельное задание. Пределы пакета и попыток, границы транзакций описаны в
+[QUEUE.md](QUEUE.md#границы-отката).
+
+`completed` допускает частичные и полные ошибки строк; `failed` обозначает окончательный
+сбой файла/исполнения, а не количество неверных строк. `failed_rows` считает только
+зарегистрированные ошибки строк. `created_rows` и `updated_rows` — успешные создания и
+обновления соответственно; `processed_rows` — обработанные строки, включая ошибочные.
+Исключение — отказ предварительной проверки общего импорта: `processed_rows = total_rows`,
+оба счётчика успешной записи равны нулю, а `failed_rows` считает только неверные строки;
+корректные строки тоже не применены. Значения статусов и счётчиков общие для обоих
+режимов HTTP-импорта. Наличие отчёта определяется `has_error_file`, а не одним статусом.
+
+Подробности шаблона категории и повторной загрузки отчётов приведены ниже.
+
 `GET /admin/products/import-template?category_id={id}` downloads a category-specific creation
 template (requires `imports.manage`). Its `Товары` sheet contains only the selected category's
 attributes, commercial fields, and an optional product slug. SKU is generated on the server and
@@ -1091,17 +1130,18 @@ Filenames and category names are never used to determine equality; renamed files
 remain supported. Existing V1 templates need no regeneration. The worker repeats the category
 check before validating headers/reading product rows. The source file still has to reach the
 server; the early check avoids waiting for queue processing. At most 5000 rows (2–5001) and 10 MiB
-are accepted. Each valid row commits independently; invalid rows retain their original values and
-named messages. The status resource adds `category_id`, `total_rows`, `failed_rows`, `row_errors`
-(`row`, `name`, `messages`), and `has_error_file`. `processed_rows` includes successful and failed
-rows; `created_rows` counts successes. `completed` means all rows were checked, including partial
-or complete row-level failure. `failed` denotes a file/infrastructure failure and can retain earlier
-successful rows. `GET /admin/product-imports/{productImport}/errors` provides a reusable template
+are accepted. Each valid category-template row commits independently; invalid rows retain their
+original values and named messages. The status resource includes `category_id`, `total_rows`,
+`failed_rows`, `row_errors` (`row`, `name`, `messages`), and `has_error_file`, with the
+[counter semantics described above](#гарантии-импорта-товаров).
+`GET /admin/product-imports/{productImport}/errors` provides a reusable template
 with only failed rows for category imports. For generic imports it provides an XLSX report listing
-every invalid Excel row, product name and messages; correct the original export and upload it
-again. It requires `imports.manage`, the original owner, terminal status, and at least one row
+every invalid Excel row, product name and messages. After preflight rejection, correct and upload
+the original workbook again. After partial writes or `failed`, reconcile the committed rows with
+an up-to-date export before a new upload; there is no whole-workbook rollback. The report requires
+`imports.manage`, the original owner, terminal status, and at least one row
 error. Another owner receives `404`.
-Private source files are cleaned up after completion/final failure; failed row values and messages
+Private source files are scheduled for cleanup after completion/final failure; failed row values and messages
 remain with the import history so the report can be generated again.
 
 `GET /admin/products/price-status-template` downloads a separate, otherwise empty XLSX template
