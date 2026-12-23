@@ -3,13 +3,8 @@
 namespace App\Services;
 
 use App\Models\ProductImport;
+use App\Support\ExcelWorkbookFormat;
 use DateTimeInterface;
-use OpenSpout\Common\Entity\Cell;
-use OpenSpout\Common\Entity\Cell\StringCell;
-use OpenSpout\Common\Entity\Row;
-use OpenSpout\Common\Entity\Style\CellAlignment;
-use OpenSpout\Common\Entity\Style\CellVerticalAlignment;
-use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Writer\XLSX\Writer;
 use RuntimeException;
 use Throwable;
@@ -27,11 +22,11 @@ final class ProductGroupImportErrorReportService
         try {
             $writer->openToFile($path);
             $writer->getCurrentSheet()->setName('Ошибки');
-            $writer->addRow($this->row(['Лист', 'Строка', 'Группа / SKU', 'Ошибки'], $this->headerStyle()));
+            $writer->addRow(ExcelWorkbookFormat::row(['Лист', 'Строка', 'Группа / SKU', 'Ошибки'], ExcelWorkbookFormat::headerStyle()));
             foreach ($import->rowErrors()->get() as $error) {
                 $values = $error->values;
                 $messages = $error->messages;
-                $writer->addRow($this->row([
+                $writer->addRow(ExcelWorkbookFormat::row([
                     $this->cellValue($values['sheet'] ?? null),
                     $this->cellValue($values['row'] ?? null),
                     $this->cellValue($values['name'] ?? $error->name),
@@ -58,16 +53,5 @@ final class ProductGroupImportErrorReportService
         }
 
         return is_scalar($value) ? trim((string) $value) : '';
-    }
-
-    /** @param list<bool|DateTimeInterface|float|int|string|null> $values */
-    private function row(array $values, ?Style $style = null): Row
-    {
-        return new Row(array_map(fn ($value) => is_string($value) ? new StringCell($value, null) : Cell::fromValue($value), $values), $style);
-    }
-
-    private function headerStyle(): Style
-    {
-        return (new Style)->setFontBold()->setFontColor('FFFFFF')->setCellAlignment(CellAlignment::CENTER)->setCellVerticalAlignment(CellVerticalAlignment::CENTER)->setBackgroundColor('23456B')->setShouldWrapText();
     }
 }

@@ -2,14 +2,8 @@
 
 namespace App\Services;
 
-use DateTimeInterface;
+use App\Support\ExcelWorkbookFormat;
 use DOMDocument;
-use OpenSpout\Common\Entity\Cell;
-use OpenSpout\Common\Entity\Cell\StringCell;
-use OpenSpout\Common\Entity\Row;
-use OpenSpout\Common\Entity\Style\CellAlignment;
-use OpenSpout\Common\Entity\Style\CellVerticalAlignment;
-use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Writer\XLSX\Entity\SheetView;
 use OpenSpout\Writer\XLSX\Writer;
 use RuntimeException;
@@ -34,7 +28,7 @@ final class ProductPriceStatusTemplateService
                 foreach (array_keys($headers) as $index) {
                     $sheet->setColumnWidth($index === 0 ? 26 : 20, $index + 1);
                 }
-                $writer->addRow($this->row($headers, $this->headerStyle())->setHeight(36));
+                $writer->addRow(ExcelWorkbookFormat::row($headers, ExcelWorkbookFormat::headerStyle())->setHeight(36));
                 if ($sheetName !== 'Распродажа') {
                     $writer->addNewSheetAndMakeItCurrent();
                 }
@@ -51,35 +45,6 @@ final class ProductPriceStatusTemplateService
         }
 
         return ['path' => $path, 'name' => 'product-price-status-template.xlsx'];
-    }
-
-    /** @param list<mixed> $values */
-    private function row(array $values, ?Style $style = null): Row
-    {
-        return new Row(array_map(fn (mixed $value): Cell => is_string($value) ? new StringCell($value, null) : Cell::fromValue($this->cellScalar($value)), $values), $style);
-    }
-
-    private function stringValue(mixed $value): string
-    {
-        if (is_string($value) || is_int($value) || is_float($value)) {
-            return (string) $value;
-        }
-
-        return is_object($value) && method_exists($value, '__toString') ? (string) $value : '';
-    }
-
-    private function cellScalar(mixed $value): bool|DateTimeInterface|\DateInterval|float|int|string|null
-    {
-        if (is_bool($value) || $value instanceof DateTimeInterface || $value instanceof \DateInterval || is_float($value) || is_int($value) || is_string($value) || $value === null) {
-            return $value;
-        }
-
-        return $this->stringValue($value);
-    }
-
-    private function headerStyle(): Style
-    {
-        return (new Style)->setFontBold()->setFontColor('FFFFFF')->setCellAlignment(CellAlignment::CENTER)->setCellVerticalAlignment(CellVerticalAlignment::CENTER)->setBackgroundColor('23456B')->setShouldWrapText();
     }
 
     private function addBooleanValidation(string $path): void

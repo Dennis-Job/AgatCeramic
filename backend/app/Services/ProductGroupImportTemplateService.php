@@ -4,14 +4,10 @@ namespace App\Services;
 
 use App\Models\Attribute;
 use App\Models\ProductGroup;
+use App\Support\ExcelWorkbookFormat;
 use App\Support\ProductGroupWorkbookSchema;
-use DateTimeInterface;
 use DOMDocument;
 use DOMElement;
-use OpenSpout\Common\Entity\Cell;
-use OpenSpout\Common\Entity\Cell\StringCell;
-use OpenSpout\Common\Entity\Row;
-use OpenSpout\Common\Entity\Style\CellAlignment;
 use OpenSpout\Common\Entity\Style\CellVerticalAlignment;
 use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Writer\XLSX\Entity\SheetView;
@@ -42,31 +38,31 @@ final class ProductGroupImportTemplateService
             $writer->openToFile($path);
             $groupsSheet = $writer->getCurrentSheet();
             $groupsSheet->setName('Группы')->setSheetView((new SheetView)->setFreezeRow(2));
-            $writer->addRow($this->row(ProductGroupWorkbookSchema::headers(), $this->headerStyle())->setHeight(36));
+            $writer->addRow(ExcelWorkbookFormat::row(ProductGroupWorkbookSchema::headers(), ExcelWorkbookFormat::headerStyle())->setHeight(36));
             foreach (range(1, count(ProductGroupWorkbookSchema::headers())) as $column) {
                 $groupsSheet->setColumnWidth($column <= 5 ? 24 : 18, max(1, $column));
             }
             ProductGroup::query()->with(['axes', 'individualAttributes'])->orderBy('code')->get()->each(function (ProductGroup $group) use ($writer, $axisChoices, $individualChoices): void {
                 $axes = $group->axes->map(fn (Attribute $attribute): string => $axisChoices[(int) $attribute->id] ?? (string) $attribute->name)->all();
                 $individuals = $group->individualAttributes->map(fn (Attribute $attribute): string => $individualChoices[(int) $attribute->id] ?? (string) $attribute->name)->all();
-                $writer->addRow($this->row(['Не изменять', $group->code, $group->code, $group->code, $group->name, ...array_pad($axes, ProductGroupWorkbookSchema::ROLE_SLOTS, null), ...$individuals]));
+                $writer->addRow(ExcelWorkbookFormat::row(['Не изменять', $group->code, $group->code, $group->code, $group->name, ...array_pad($axes, ProductGroupWorkbookSchema::ROLE_SLOTS, null), ...$individuals]));
             });
             $members = $writer->addNewSheetAndMakeItCurrent();
             $members->setName('Состав')->setSheetView((new SheetView)->setFreezeRow(2));
             $members->setColumnWidth(24, 1, 2);
-            $writer->addRow($this->row(self::MEMBERS_HEADERS, $this->headerStyle())->setHeight(36));
+            $writer->addRow(ExcelWorkbookFormat::row(self::MEMBERS_HEADERS, ExcelWorkbookFormat::headerStyle())->setHeight(36));
             ProductGroup::query()->with('products')->orderBy('code')->get()->each(function (ProductGroup $group) use ($writer): void {
                 foreach ($group->products as $product) {
-                    $writer->addRow($this->row([$group->code, $product->sku]));
+                    $writer->addRow(ExcelWorkbookFormat::row([$group->code, $product->sku]));
                 }
             });
             $instructions = $writer->addNewSheetAndMakeItCurrent();
             $instructions->setName('Инструкция')->setSheetView((new SheetView)->setFreezeRow(2));
             $instructions->setColumnWidth(26, 1);
             $instructions->setColumnWidth(115, 2);
-            $writer->addRow($this->row(['Раздел', 'Что нужно сделать'], $this->headerStyle())->setHeight(36));
+            $writer->addRow(ExcelWorkbookFormat::row(['Раздел', 'Что нужно сделать'], ExcelWorkbookFormat::headerStyle())->setHeight(36));
             foreach ($this->instructions() as [$section, $text]) {
-                $writer->addRow($this->row([$section, $text], $this->instructionStyle())->setHeight(54));
+                $writer->addRow(ExcelWorkbookFormat::row([$section, $text], $this->instructionStyle())->setHeight(54));
             }
             $writer->close();
             $this->addValidations($path, array_values($axisChoices), array_values($individualChoices));
@@ -80,17 +76,6 @@ final class ProductGroupImportTemplateService
         }
 
         return ['path' => $path, 'name' => 'product-groups-import-template.xlsx'];
-    }
-
-    /** @param list<bool|DateTimeInterface|float|int|string|null> $values */
-    private function row(array $values, ?Style $style = null): Row
-    {
-        return new Row(array_map(fn ($v) => is_string($v) ? new StringCell($v, null) : Cell::fromValue($v), $values), $style);
-    }
-
-    private function headerStyle(): Style
-    {
-        return (new Style)->setFontBold()->setFontColor('FFFFFF')->setCellAlignment(CellAlignment::CENTER)->setCellVerticalAlignment(CellVerticalAlignment::CENTER)->setBackgroundColor('23456B')->setShouldWrapText();
     }
 
     /** @return list<array{string, string}> */

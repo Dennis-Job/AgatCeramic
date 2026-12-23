@@ -4,14 +4,9 @@ namespace App\Services;
 
 use App\Models\Brand;
 use App\Models\Category;
+use App\Support\ExcelWorkbookFormat;
 use App\Support\ProductWorkbookSchema;
-use DateTimeInterface;
 use Illuminate\Validation\ValidationException;
-use OpenSpout\Common\Entity\Cell;
-use OpenSpout\Common\Entity\Cell\StringCell;
-use OpenSpout\Common\Entity\Row;
-use OpenSpout\Common\Entity\Style\CellAlignment;
-use OpenSpout\Common\Entity\Style\CellVerticalAlignment;
 use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Writer\XLSX\Entity\SheetView;
 use OpenSpout\Writer\XLSX\Writer;
@@ -79,28 +74,26 @@ final class ProductImportTemplateWriter
             for ($column = 1; $column <= count($headers); $column++) {
                 $sheet->setColumnWidth(in_array($column, [1, 2, 5], true) ? 42 : 26, $column);
             }
-            $writer->addRow($this->row(array_values($headers), (new Style)->setFontBold()->setFontColor('FFFFFF')
-                ->setCellAlignment(CellAlignment::CENTER)->setCellVerticalAlignment(CellVerticalAlignment::CENTER)
-                ->setBackgroundColor('23456B')->setShouldWrapText())->setHeight(45));
+            $writer->addRow(ExcelWorkbookFormat::row(array_values($headers), ExcelWorkbookFormat::headerStyle())->setHeight(45));
             foreach ($rows as $row) {
-                $writer->addRow($this->row(array_map(fn ($key) => $row[$key] ?? null, array_keys($headers))));
+                $writer->addRow(ExcelWorkbookFormat::row(array_map(fn ($key) => $row[$key] ?? null, array_keys($headers))));
             }
             $writer->addNewSheetAndMakeItCurrent()->setName('Справочники');
-            $writer->addRow($this->row(['AGAT_CATEGORY_TEMPLATE_V1', $category->id, $category->name]));
-            $writer->addRow($this->row(['Лимит товаров', ProductImportService::MAX_ROWS]));
+            $writer->addRow(ExcelWorkbookFormat::row(['AGAT_CATEGORY_TEMPLATE_V1', $category->id, $category->name]));
+            $writer->addRow(ExcelWorkbookFormat::row(['Лимит товаров', ProductImportService::MAX_ROWS]));
             $lookupHeaders = [];
             foreach ($lookupLists as $key => $list) {
                 $lookupHeaders[] = $headers[$key];
                 $lookupHeaders[] = 'ID';
             }
-            $writer->addRow($this->row($lookupHeaders));
+            $writer->addRow(ExcelWorkbookFormat::row($lookupHeaders));
             $length = max(1, ...array_values(array_map('count', $lookupLists)));
             for ($index = 0; $index < $length; $index++) {
                 $values = [];
                 foreach ($lookupLists as $list) {
                     array_push($values, ...($list[$index] ?? [null, null]));
                 }
-                $writer->addRow($this->row($values));
+                $writer->addRow(ExcelWorkbookFormat::row($values));
             }
             $writer->addNewSheetAndMakeItCurrent()->setName('Инструкция');
             $writer->getCurrentSheet()->setColumnWidth(110, 1);
@@ -118,7 +111,7 @@ final class ProductImportTemplateWriter
                 'Не меняйте заголовки и категорию. Каждый товар обрабатывается отдельно; ошибки не отменяют другие строки.',
                 'При ошибке скачайте файл ошибочных строк, исправьте его и загрузите повторно.',
             ] as $instruction) {
-                $writer->addRow($this->row([$instruction], (new Style)->setShouldWrapText())->setHeight(32));
+                $writer->addRow(ExcelWorkbookFormat::row([$instruction], (new Style)->setShouldWrapText())->setHeight(32));
             }
             $writer->close();
             $this->validation->apply($path, $headers, $lists, $listIndexes);
@@ -132,20 +125,5 @@ final class ProductImportTemplateWriter
         }
 
         return ['path' => $path, 'name' => 'products-'.$category->slug.($editing ? '-edit' : '-template').'.xlsx'];
-    }
-
-    /** @param list<mixed> $values */
-    private function row(array $values, ?Style $style = null): Row
-    {
-        return new Row(array_map(fn (mixed $value): Cell => is_string($value) ? new StringCell($value, null) : Cell::fromValue($this->cellScalar($value)), $values), $style);
-    }
-
-    private function cellScalar(mixed $value): bool|DateTimeInterface|\DateInterval|float|int|string|null
-    {
-        if (is_bool($value) || $value instanceof DateTimeInterface || $value instanceof \DateInterval || is_float($value) || is_int($value) || is_string($value) || $value === null) {
-            return $value;
-        }
-
-        return is_object($value) && method_exists($value, '__toString') ? (string) $value : '';
     }
 }

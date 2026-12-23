@@ -7,15 +7,12 @@ use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\User;
 use App\Queries\ProductQuery;
+use App\Support\ExcelWorkbookFormat;
 use App\Support\ProductWorkbookSchema;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\LazyCollection;
-use OpenSpout\Common\Entity\Cell;
-use OpenSpout\Common\Entity\Cell\StringCell;
 use OpenSpout\Common\Entity\Row;
-use OpenSpout\Common\Entity\Style\CellAlignment;
-use OpenSpout\Common\Entity\Style\CellVerticalAlignment;
 use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Writer\AutoFilter;
 use OpenSpout\Writer\Common\Entity\Sheet;
@@ -166,9 +163,7 @@ class ProductExportService
     {
         $sheet->setName($name)->setSheetView((new SheetView)->setFreezeRow(2)->setFreezeColumn('B'));
         $sheet->setColumnWidthForRange(20, 1, max(1, count($headers)));
-        $writer->addRow($this->row($headers, (new Style)->setFontBold()->setFontColor('FFFFFF')
-            ->setCellAlignment(CellAlignment::CENTER)->setCellVerticalAlignment(CellVerticalAlignment::CENTER)
-            ->setBackgroundColor('23456B')->setShouldWrapText())->setHeight(42));
+        $writer->addRow($this->row($headers, ExcelWorkbookFormat::headerStyle())->setHeight(42));
     }
 
     /**
@@ -182,7 +177,7 @@ class ProductExportService
         $lines = 1;
         foreach ($values as $index => $value) {
             $cellStyle = $columnStyles[$index] ?? null;
-            $cells[] = is_string($value) ? new StringCell($value, $cellStyle) : Cell::fromValue($this->cellScalar($value), $cellStyle);
+            $cells[] = ExcelWorkbookFormat::cell($value, $cellStyle);
             if (is_string($value)) {
                 $cellLines = 0;
                 foreach (explode("\n", $value) as $line) {
@@ -206,7 +201,7 @@ class ProductExportService
         if ($attribute->type === 'select' || $attribute->type === 'multiselect') {
             $labels = $attribute->options->pluck('label', 'value');
             $display = array_map(function (mixed $option) use ($labels): string {
-                $fallback = $this->stringValue($option);
+                $fallback = ExcelWorkbookFormat::stringValue($option);
 
                 $label = $labels->get($fallback);
 
@@ -222,24 +217,6 @@ class ProductExportService
             return $value;
         }
 
-        return $this->stringValue($value);
-    }
-
-    private function stringValue(mixed $value): string
-    {
-        if (is_string($value) || is_int($value) || is_float($value)) {
-            return (string) $value;
-        }
-
-        return is_object($value) && method_exists($value, '__toString') ? (string) $value : '';
-    }
-
-    private function cellScalar(mixed $value): bool|\DateInterval|\DateTimeInterface|float|int|string|null
-    {
-        if (is_bool($value) || $value instanceof \DateInterval || $value instanceof \DateTimeInterface || is_float($value) || is_int($value) || is_string($value) || $value === null) {
-            return $value;
-        }
-
-        return is_object($value) && method_exists($value, '__toString') ? (string) $value : '';
+        return ExcelWorkbookFormat::stringValue($value);
     }
 }
