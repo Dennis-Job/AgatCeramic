@@ -741,6 +741,13 @@ popup. Собственная прокрутка вариантов остаёт
 «Весь каталог» и основная ссылка «Каталог» возвращают общий ассортимент.
 Подписи chips целиком входят в accessible name. Пустая выдача не очищает scope.
 
+Недопустимая сортировка исходной ссылки сохраняет состояние ошибки и SSR `422`.
+Сброс и применение фильтров оставляют только сортировку из общего списка:
+`name_asc`, `name_desc`, `price_asc`, `price_desc`, `newest`. При отсутствии
+допустимого значения используется обычный порядок по названию. Сброс сохраняет
+контекст категории, бренда или коллекции; на мобильном он меняет черновик до
+«Применить». Ссылка «Весь каталог» также переносит только допустимую сортировку.
+
 До 1024 px категории остаются в UiDialog и применяются только кнопкой.
 Запрос `GET /catalog/filter-options` получает варианты и навигацию для черновика.
 При смене черновика устаревший запрос отменяется. Reset очищает
@@ -757,7 +764,7 @@ CollectionPage.about; фильтры — noindex,follow. `/catalog?brand=…`
 активные бренды и не выдаёт частичный результат при ошибке API.
 
 Источники: BrandBanner, SplitBanner, pages/brand/[slug], brands service, CatalogPageBody,
-CatalogBrandNavigation, CatalogCategories, useCatalog/catalogLocation,
+CatalogBrandNavigation, CatalogCategories, useCatalog/catalogLocation/catalogSort,
 PublicBrandQuery/Resource и PublicCatalogNavigationQuery/Resource.
 Проверки: brand-pages, catalog-brand-scope, catalog/menu/mobile/sticky/cards,
 page-intro/content-pages/preview/page-indexing, пять ширин, keyboard/axe,

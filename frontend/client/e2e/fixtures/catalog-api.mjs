@@ -27,6 +27,14 @@ export function handleCatalog(request, response, url, scenario) {
   const isFilterOptions = url.pathname === '/api/v1/catalog/filter-options'
   if (url.pathname !== '/api/v1/catalog' && !isFilterOptions) return false
   if (scenario === 'standalone-error') return send({}, 503)
+  if (
+    !isFilterOptions &&
+    url.searchParams.has('sort') &&
+    !['name_asc', 'name_desc', 'price_asc', 'price_desc', 'newest'].includes(
+      url.searchParams.get('sort'),
+    )
+  )
+    return send({}, 422)
   const categoryScenario = scenario.startsWith('standalone-category-pages')
   if (
     scenario === 'standalone-category-pages-products-error' &&

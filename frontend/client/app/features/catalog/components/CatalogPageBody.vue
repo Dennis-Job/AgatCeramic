@@ -15,6 +15,7 @@ import CatalogCategories from './CatalogCategories.vue'
 import CatalogBrandNavigation from './CatalogBrandNavigation.vue'
 import CatalogFilterForm from './CatalogFilterForm.vue'
 import { useCatalog } from '../composables/useCatalog'
+import { catalogSortOptions, validCatalogSort } from '../utils/catalogSort'
 import { useCatalogLoadMore } from '../composables/useCatalogLoadMore'
 import { useCatalogSeo } from '../composables/useCatalogSeo'
 import { useStickyCatalogNavigation } from '../composables/useStickyCatalogNavigation'
@@ -188,10 +189,10 @@ const draftCategories = computed(() =>
     : scopeCategories.value,
 )
 const scoped = computed(() => !!(query.value.brand || query.value.category))
-const catalogLink = computed(
-  () =>
-    `${props.preview ? route.path : '/catalog'}${query.value.sort ? '?sort=' + encodeURIComponent(query.value.sort) : ''}#catalog-products`,
-)
+const catalogLink = computed(() => {
+  const sort = validCatalogSort(query.value.sort)
+  return `${props.preview ? route.path : '/catalog'}${sort ? '?sort=' + encodeURIComponent(sort) : ''}#catalog-products`
+})
 function openFilters() {
   restoreDraft()
   drawer.value = true
@@ -206,13 +207,6 @@ const sorting = computed({
     void sort(value)
   },
 })
-const sortOptions = [
-  { value: 'name_asc', label: 'Название А–Я' },
-  { value: 'name_desc', label: 'Название Я–А' },
-  { value: 'price_asc', label: 'Цена по возрастанию' },
-  { value: 'price_desc', label: 'Цена по убыванию' },
-  { value: 'newest', label: 'Сначала новые' },
-]
 const appliedChips = useCatalogAppliedFilters(catalog, query)
 const chips = computed(() =>
   appliedChips.value.filter((chip) => {
@@ -339,7 +333,7 @@ if (!props.preview) {
               v-model="sorting"
               label="Сортировка"
               size="compact"
-              :options="sortOptions"
+              :options="catalogSortOptions"
             />
           </div>
           <div

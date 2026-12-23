@@ -91,6 +91,13 @@ test('standalone SSR catalog survives missing and failed CMS, and absent catalog
 
 const ssrListingErrors = [
   {
+    cause: 'a sort rejected by the catalog API',
+    path: '/catalog?sort=bad&price_from=1',
+    scenario: 'standalone-default',
+    status: 422,
+    message: 'Проверьте фильтры',
+  },
+  {
     cause: 'a repeated filter rejected by the storefront',
     path: '/catalog?brand=atlas&brand=empty',
     scenario: 'standalone-error',
@@ -111,7 +118,267 @@ const ssrListingErrors = [
     status: 503,
     message: 'Не удалось загрузить каталог',
   },
+  {
+    cause: 'an unavailable catalog API with an invalid sort',
+    path: '/catalog?sort=bad&price_from=1',
+    scenario: 'standalone-error',
+    status: 503,
+    message: 'Не удалось загрузить каталог',
+  },
 ] as const
+
+test('reset recovers from an invalid sort without hiding the original error', async ({
+  page,
+}) => {
+  await page.goto('/catalog?sort=bad&price_from=1')
+  await expect(page.getByRole('alert')).toContainText('Проверьте фильтры')
+  await page
+    .getByRole('complementary', { name: 'Фильтры каталога' })
+    .getByRole('button', { name: 'Сбросить всё', exact: true })
+    .click()
+  await expect(page).toHaveURL(/\/catalog#catalog-products$/)
+  await expect(page.locator('.product-card')).toHaveCount(24)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('whole catalog recovery links carry only an allowed sort', async ({
+  page,
+  request,
+}) => {
+  for (const path of [
+    '/category/tile',
+    '/brand/atlas',
+    '/collection/atlas/stone',
+  ]) {
+    await request.get(
+      'http://127.0.0.1:8015/__scenario?name=standalone-collection-scope',
+    )
+    for (const sort of ['bad', 'price_desc']) {
+      const query = new URLSearchParams({
+        sort,
+        price_from: '1',
+        attributes: JSON.stringify({ 999: { values: ['gray'] } }),
+      })
+      await page.goto(`${path}?${query}`)
+      await expect(page.getByRole('alert')).toContainText('Проверьте фильтры')
+      const link = page.getByRole('link', { name: 'Весь каталог', exact: true })
+      const target = `/catalog${sort === 'bad' ? '' : '?sort=' + sort}#catalog-products`
+      await expect(link).toHaveAttribute('href', target)
+      await link.click()
+      await expect(page).toHaveURL('http://127.0.0.1:3015' + target)
+      await expect(page.locator('.product-card').first()).toBeVisible()
+      await expect(page.getByRole('alert')).toHaveCount(0)
+    }
+  }
+})
+
+const recoveryScopes: {
+  path: string
+  scenario: string
+  context: Record<string, string>
+}[] = [
+  { path: '/catalog', scenario: 'standalone-default', context: {} },
+  {
+    path: '/catalog',
+    scenario: 'standalone-default',
+    context: { category: 'tile', brand: 'atlas' },
+  },
+  {
+    path: '/category/tile',
+    scenario: 'standalone-category-pages',
+    context: {},
+  },
+  {
+    path: '/brand/atlas',
+    scenario: 'standalone-brand-scope',
+    context: { category: 'tile' },
+  },
+  {
+    path: '/collection/atlas/stone',
+    scenario: 'standalone-collection-scope',
+    context: { category: 'tile' },
+  },
+]
+
+for (const width of [640, 1280]) {
+  for (const { path, scenario, context } of recoveryScopes) {
+    test(`invalid sort recovery preserves ${path} ${JSON.stringify(context)} scope at ${width}px`, async ({
+      page,
+      request,
+    }) => {
+      await request.get(`http://127.0.0.1:8015/__scenario?name=${scenario}`)
+      await page.setViewportSize({ width, height: 900 })
+      for (const sort of ['sort=bad', 'sort=bad&sort=price_desc', 'sort']) {
+        const query = new URLSearchParams(context)
+        query.set('price_from', '1')
+        query.set('page', '2')
+        const original = `${path}?${query}&${sort}`
+        const response = await page.goto(original)
+        expect(response?.status()).toBe(422)
+        await expect(page.getByRole('alert')).toContainText('Проверьте фильтры')
+        await expect(page).toHaveURL(new RegExp(sort + '$'))
+        if (width < 1024)
+          await page
+            .getByRole('button', { name: 'Фильтры', exact: true })
+            .click()
+        const form = page.getByRole(width < 1024 ? 'dialog' : 'complementary', {
+          name: 'Фильтры каталога',
+        })
+        await form
+          .getByRole('button', { name: /^Сбросить (всё|фильтры)$/ })
+          .click()
+        if (width < 1024) {
+          await expect(page).toHaveURL(new RegExp(sort + '$'))
+          await form
+            .getByRole('button', { name: 'Применить', exact: true })
+            .click()
+          await expect(form).toHaveCount(0)
+        }
+        await expect(page).toHaveURL(
+          (url) =>
+            url.pathname === path &&
+            url.search ===
+              (Object.keys(context).length
+                ? '?' + new URLSearchParams(context)
+                : '') &&
+            url.hash === '#catalog-products',
+        )
+        await expect(page.locator('.product-card').first()).toBeVisible()
+        await expect(page.getByRole('alert')).toHaveCount(0)
+        expect((await request.get(page.url())).status()).toBe(200)
+        await page.goBack()
+        await expect(page).toHaveURL(new RegExp(sort + '$'))
+        await expect(page.getByRole('alert')).toContainText('Проверьте фильтры')
+        await page.goForward()
+        await expect(page.locator('.product-card').first()).toBeVisible()
+      }
+    })
+  }
+
+  test(`reset retains every allowed sort and selected context at ${width}px`, async ({
+    page,
+    request,
+  }) => {
+    for (const { path, scenario, context } of recoveryScopes) {
+      await request.get(`http://127.0.0.1:8015/__scenario?name=${scenario}`)
+      await page.setViewportSize({ width, height: 900 })
+      for (const sort of [
+        'name_asc',
+        'name_desc',
+        'price_asc',
+        'price_desc',
+        'newest',
+      ]) {
+        const query = new URLSearchParams(context)
+        query.set('sort', sort)
+        query.set('price_from', '1')
+        query.set('attributes', JSON.stringify({ 999: { values: ['gray'] } }))
+        expect((await page.goto(`${path}?${query}`))?.status()).toBe(422)
+        await expect(page.getByRole('alert')).toContainText('Проверьте фильтры')
+        if (width < 1024)
+          await page
+            .getByRole('button', { name: 'Фильтры', exact: true })
+            .click()
+        const form = page.getByRole(width < 1024 ? 'dialog' : 'complementary', {
+          name: 'Фильтры каталога',
+        })
+        await form
+          .getByRole('button', { name: /^Сбросить (всё|фильтры)$/ })
+          .click()
+        if (width < 1024)
+          await form
+            .getByRole('button', { name: 'Применить', exact: true })
+            .click()
+        query.delete('price_from')
+        query.delete('attributes')
+        await expect(page).toHaveURL(
+          (url) =>
+            url.pathname === path &&
+            url.searchParams.size === query.size &&
+            [...query].every(
+              ([key, value]) => url.searchParams.get(key) === value,
+            ) &&
+            url.hash === '#catalog-products',
+        )
+        await expect(page.locator('.product-card').first()).toBeVisible()
+        await expect(page.getByRole('alert')).toHaveCount(0)
+      }
+    }
+  })
+}
+
+test('invalid sort recovery is accessible at all required widths', async ({
+  page,
+}, testInfo) => {
+  const issues: string[] = []
+  page.on('pageerror', (error) => issues.push(error.message))
+  page.on('console', (message) => {
+    if (/hydration/i.test(message.text())) issues.push(message.text())
+  })
+  for (const width of [320, 640, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto('/catalog?sort=bad&price_from=1')
+    await expect(page.getByRole('alert')).toContainText('Проверьте фильтры')
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true)
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([])
+    await page.screenshot({
+      path: testInfo.outputPath(`sort-error-${width}.png`),
+      fullPage: true,
+    })
+    if (width < 1024) {
+      const opener = page.getByRole('button', { name: 'Фильтры', exact: true })
+      await opener.focus()
+      await opener.press('Enter')
+      await expect(page.getByRole('dialog')).toBeFocused()
+      await page.keyboard.press('Tab')
+      await expect(
+        page.getByRole('button', { name: 'Закрыть', exact: true }),
+      ).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(opener).toBeFocused()
+      await opener.press('Enter')
+      await expect(page.getByRole('dialog')).toBeFocused()
+      await page.screenshot({
+        path: testInfo.outputPath(`sort-drawer-${width}.png`),
+        fullPage: true,
+      })
+    }
+    const form = page.getByRole(width < 1024 ? 'dialog' : 'complementary', {
+      name: 'Фильтры каталога',
+    })
+    const reset = form.getByRole('button', {
+      name: 'Сбросить всё',
+      exact: true,
+    })
+    await reset.focus()
+    expect(
+      await reset.evaluate((el) => getComputedStyle(el).outlineStyle),
+    ).not.toBe('none')
+    await reset.press('Enter')
+    await expect(form.getByLabel('Цена от')).toHaveValue('')
+    if (width < 1024) {
+      const apply = form.getByRole('button', { name: 'Применить', exact: true })
+      await expect(apply).toBeEnabled()
+      await apply.press('Enter')
+    }
+    await expect(page.locator('.product-card')).toHaveCount(24)
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true)
+    await page.screenshot({
+      path: testInfo.outputPath(`sort-recovered-${width}.png`),
+      fullPage: true,
+    })
+  }
+  expect(issues).toEqual([])
+})
 
 for (const { cause, path, scenario, status, message } of ssrListingErrors) {
   test(`SSR returns ${status} for ${cause}`, async ({ request }) => {

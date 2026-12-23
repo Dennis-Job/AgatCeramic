@@ -1,6 +1,7 @@
 import { fetchStandaloneCatalog } from '../services/catalog'
 import { useCatalogDraftFilters } from './useCatalogDraftFilters'
 import { catalogLocation } from '../utils/catalogLocation'
+import { validCatalogSort } from '../utils/catalogSort'
 import type {
   AttributeFilter,
   CatalogDraft,
@@ -146,7 +147,8 @@ export function useCatalog(
   }
   function apply(automatic = false) {
     const value: CatalogQuery = {}
-    if (query.value.sort) value.sort = query.value.sort
+    const sort = validCatalogSort(query.value.sort)
+    if (sort) value.sort = sort
     if (draft.value.category) value.category = draft.value.category
     for (const key of [
       'brand',
@@ -213,8 +215,10 @@ export function useCatalog(
   }
   function resetFilters() {
     const target: CatalogQuery = {}
-    for (const key of ['category', 'brand', 'sort'] as const)
+    for (const key of ['category', 'brand'] as const)
       if (query.value[key]) target[key] = query.value[key]
+    const sort = validCatalogSort(query.value.sort)
+    if (sort) target.sort = sort
     clearDraft(target)
     return navigate(target)
   }
@@ -222,9 +226,8 @@ export function useCatalog(
     clearDraft(query.value)
   }
   function reset() {
-    const target: CatalogQuery = query.value.sort
-      ? { sort: query.value.sort }
-      : {}
+    const sort = validCatalogSort(query.value.sort)
+    const target: CatalogQuery = sort ? { sort } : {}
     clearDraft()
     return navigate(target)
   }
