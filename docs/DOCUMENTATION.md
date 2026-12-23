@@ -36,6 +36,7 @@
 | Будущий roadmap | [`../tasks/TODO.md`](../tasks/TODO.md) | completed-task history |
 | Текущая работа | [`../tasks/IN_PROGRESS.md`](../tasks/IN_PROGRESS.md) | roadmap и завершённые результаты |
 | Завершённые работы | [`../tasks/DONE.md`](../tasks/DONE.md) | requirements и canonical design rules |
+| Проверка качества кода и независимое ревью | [`CODE_QUALITY_REVIEW.md`](CODE_QUALITY_REVIEW.md) | копии порогов и регламента в задачах и отчётах |
 | UI implementation/review standard | [`UI_DESIGN_REVIEW.md`](UI_DESIGN_REVIEW.md) | screen-specific business requirements |
 | Admin Seller UI-kit и токены | [`src/components/ui`](../frontend/admin/src/components/ui), [`src/styles/tokens.css`](../frontend/admin/src/styles/tokens.css), [`ADMIN_SELLER_REDESIGN_PLAN.md`](ADMIN_SELLER_REDESIGN_PLAN.md) | копии токенов и primitives в feature guides |
 | Client visual tokens and patterns | [`CLIENT_UI_KIT.md`](CLIENT_UI_KIT.md) | demo content from [`exampleSite.html`](../exampleSite.html) |
@@ -51,6 +52,8 @@
    текущий результат, открытый шаг или причина приостановки, если эти сведения известны.
 3. После завершения запись переносится в [DONE](../tasks/DONE.md). В неё добавляются фактический
    результат, известная дата, пройденные проверки, ограничения и ссылки на материалы.
+   Для изменений кода указать [итог проверки качества](CODE_QUALITY_REVIEW.md#решение-по-замечаниям-и-закрытие-задачи).
+   Для интерфейса отдельно указать результат UI Design Guard.
 
 В каждом журнале задача получает заголовок `### TASK-XXX — Название` под своим разделом `##`.
 Для работ без идентификатора используется название. Поля записи оформляются списком
