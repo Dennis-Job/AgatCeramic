@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\ExcelTemplateXml;
 use DOMDocument;
 use DOMElement;
 use DOMNode;
@@ -10,6 +11,8 @@ use ZipArchive;
 
 final class ProductImportTemplateValidationWriter
 {
+    public function __construct(private readonly ExcelTemplateXml $xml) {}
+
     /**
      * Add SpreadsheetML features to the workbook streamed by OpenSpout.
      *
@@ -19,44 +22,21 @@ final class ProductImportTemplateValidationWriter
      */
     public function apply(string $path, array $headers, array $lists, array $listIndexes): void
     {
-        $zip = new ZipArchive;
-        if ($zip->open($path) !== true) {
-            throw new RuntimeException('Не удалось открыть шаблон Excel.');
-        }
-        try {
-            $workbook = $this->readPart($zip, 'xl/workbook.xml', 'Не удалось прочитать структуру шаблона Excel.');
+        $this->xml->edit($path, function (ZipArchive $zip) use ($headers, $lists, $listIndexes): void {
+            $workbook = $this->xml->readPart($zip, 'xl/workbook.xml', 'Не удалось прочитать структуру шаблона Excel.');
             $this->hideLookupSheet($workbook);
-            $sheet = $this->readPart($zip, 'xl/worksheets/sheet1.xml', 'Не удалось прочитать лист товаров шаблона Excel.');
-            $styles = $this->readPart($zip, 'xl/styles.xml', 'Не удалось прочитать стили шаблона Excel.');
+            $sheet = $this->xml->readPart($zip, 'xl/worksheets/sheet1.xml', 'Не удалось прочитать лист товаров шаблона Excel.');
+            $styles = $this->xml->readPart($zip, 'xl/styles.xml', 'Не удалось прочитать стили шаблона Excel.');
 
-            $this->normalizeStyles($styles);
+            $this->xml->normalizeStyles($styles);
             $textStyleIndex = $this->appendTextCellFormat($styles);
             $this->formatIdentifierColumns($sheet, $headers, $textStyleIndex);
             $this->addDropdowns($workbook, $sheet, $headers, $lists, $listIndexes);
 
-            $workbookXml = $workbook->saveXML();
-            $sheetXml = $sheet->saveXML();
-            $stylesXml = $styles->saveXML();
-            if (! is_string($workbookXml) || ! is_string($sheetXml) || ! is_string($stylesXml)) {
-                throw new RuntimeException('Не удалось сохранить структуру шаблона Excel.');
+            foreach (['xl/workbook.xml' => $workbook, 'xl/worksheets/sheet1.xml' => $sheet, 'xl/styles.xml' => $styles] as $path => $document) {
+                $this->xml->writePart($zip, $path, $document, 'Не удалось сохранить структуру шаблона Excel.');
             }
-            $zip->addFromString('xl/workbook.xml', $workbookXml);
-            $zip->addFromString('xl/worksheets/sheet1.xml', $sheetXml);
-            $zip->addFromString('xl/styles.xml', $stylesXml);
-        } finally {
-            $zip->close();
-        }
-    }
-
-    private function readPart(ZipArchive $zip, string $path, string $errorMessage): DOMDocument
-    {
-        $document = new DOMDocument;
-        $source = $zip->getFromName($path);
-        if (! is_string($source) || ! $document->loadXML($source, LIBXML_NONET)) {
-            throw new RuntimeException($errorMessage);
-        }
-
-        return $document;
+        });
     }
 
     private function hideLookupSheet(DOMDocument $workbook): void
@@ -66,26 +46,6 @@ final class ProductImportTemplateValidationWriter
             throw new RuntimeException('Не удалось прочитать лист справочников шаблона Excel.');
         }
         $lookupSheet->setAttribute('state', 'hidden');
-    }
-
-    private function normalizeStyles(DOMDocument $styles): void
-    {
-        // Excel expects ARGB colors and the SpreadsheetML font element order.
-        foreach ($styles->getElementsByTagName('fgColor') as $color) {
-            if (strlen($color->getAttribute('rgb')) === 6) {
-                $color->setAttribute('rgb', 'FF'.$color->getAttribute('rgb'));
-            }
-        }
-        foreach ($styles->getElementsByTagName('font') as $font) {
-            $children = iterator_to_array($font->childNodes);
-            foreach (['b', 'i', 'strike', 'condense', 'extend', 'outline', 'shadow', 'u', 'vertAlign', 'sz', 'color', 'name', 'family', 'charset', 'scheme'] as $name) {
-                foreach ($children as $child) {
-                    if ($child->localName === $name) {
-                        $font->appendChild($child);
-                    }
-                }
-            }
-        }
     }
 
     private function appendTextCellFormat(DOMDocument $styles): int
@@ -161,14 +121,8 @@ final class ProductImportTemplateValidationWriter
         if ($workbookRoot === null) {
             throw new RuntimeException('Не удалось прочитать структуру шаблона Excel.');
         }
-        $sheetRoot = $sheet->documentElement;
-        if ($sheetRoot === null) {
-            throw new RuntimeException('Не удалось прочитать лист товаров шаблона Excel.');
-        }
-
         $definedNames = $workbook->createElement('definedNames');
-        $validations = $sheet->createElement('dataValidations');
-        $validations->setAttribute('count', (string) count($lists));
+        $validations = [];
         $headerKeys = array_keys($headers);
         $index = 0;
         foreach ($lists as $key => $list) {
@@ -180,52 +134,22 @@ final class ProductImportTemplateValidationWriter
             $definedNames->appendChild($defined);
 
             $target = $this->column(array_search($key, $headerKeys, true) + 1);
-            $validations->appendChild($this->createListValidation($sheet, $target, $name));
+            $validations[] = $this->createListValidation($sheet, $target, $name);
         }
         $workbookRoot->appendChild($definedNames);
-        $this->insertDataValidations($sheetRoot, $validations);
+        $this->xml->insertDataValidations($sheet, $validations);
     }
 
     private function createListValidation(DOMDocument $sheet, string $column, string $name): DOMElement
     {
-        $validation = $sheet->createElement('dataValidation');
-        foreach ([
-            'type' => 'list',
+        return $this->xml->listValidation($sheet, $column.'2:'.$column.(ProductImportService::MAX_ROWS + 1), $name, [
             'errorStyle' => 'stop',
-            'allowBlank' => '1',
-            'showErrorMessage' => '1',
-            'showInputMessage' => '1',
             'showDropDown' => '0',
-            'sqref' => $column.'2:'.$column.(ProductImportService::MAX_ROWS + 1),
             'errorTitle' => 'Выберите значение из списка',
             'error' => 'Допустимы только значения справочника.',
             'promptTitle' => 'Значение из справочника',
             'prompt' => 'Выберите значение в выпадающем списке.',
-        ] as $attribute => $value) {
-            $validation->setAttribute($attribute, $value);
-        }
-        $validation->appendChild($sheet->createElement('formula1', $name));
-
-        return $validation;
-    }
-
-    private function insertDataValidations(DOMElement $sheetRoot, DOMElement $validations): void
-    {
-        // OpenSpout may emit legacyDrawing even on sheets without comments.
-        $trailingElements = [
-            'hyperlinks', 'printOptions', 'pageMargins', 'pageSetup', 'headerFooter', 'rowBreaks',
-            'colBreaks', 'customProperties', 'cellWatches', 'ignoredErrors', 'smartTags', 'drawing',
-            'legacyDrawing', 'legacyDrawingHF', 'picture', 'oleObjects', 'controls', 'webPublishItems',
-            'tableParts', 'extLst',
-        ];
-        $before = null;
-        foreach ($sheetRoot->childNodes as $child) {
-            if (in_array($child->localName, $trailingElements, true)) {
-                $before = $child;
-                break;
-            }
-        }
-        $sheetRoot->insertBefore($validations, $before);
+        ]);
     }
 
     private function column(int $number): string

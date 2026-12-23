@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Attribute;
 use App\Models\ProductGroup;
+use App\Support\ExcelTemplateXml;
 use App\Support\ExcelWorkbookFormat;
 use App\Support\ProductGroupWorkbookSchema;
 use DOMDocument;
@@ -21,7 +22,10 @@ final class ProductGroupImportTemplateService
     /** @var list<string> */
     private const MEMBERS_HEADERS = ['Ключ группы', 'SKU'];
 
-    public function __construct(private readonly ProductGroupAxisChoices $axes) {}
+    public function __construct(
+        private readonly ProductGroupAxisChoices $axes,
+        private readonly ExcelTemplateXml $xml,
+    ) {}
 
     /** @return array{path: string, name: string} */
     public function createTemplate(): array
@@ -111,58 +115,19 @@ final class ProductGroupImportTemplateService
      */
     private function addValidations(string $path, array $availableAxes, array $availableIndividuals): void
     {
-        $zip = new ZipArchive;
-        if ($zip->open($path) !== true) {
-            throw new RuntimeException('Не удалось открыть шаблон Excel.');
-        }
-        try {
-            $xml = new DOMDocument;
-            $content = $zip->getFromName('xl/worksheets/sheet1.xml');
-            if ($content === false || ! $xml->loadXML($content, LIBXML_NONET)) {
-                throw new RuntimeException('Не удалось подготовить шаблон Excel.');
-            }
-            $validations = $xml->createElement('dataValidations');
-            $validations->setAttribute('count', '3');
-            $validation = $xml->createElement('dataValidation');
-            foreach (['type' => 'list', 'allowBlank' => '1', 'showErrorMessage' => '1', 'showInputMessage' => '1', 'sqref' => 'A2:A5001'] as $key => $value) {
-                $validation->setAttribute($key, $value);
-            }
-            $validation->appendChild($xml->createElement('formula1', '"Не изменять,Создать,Изменить,Расформировать"'));
-            $validations->appendChild($validation);
-            $axisValidation = $xml->createElement('dataValidation');
-            foreach (['type' => 'list', 'allowBlank' => '1', 'showErrorMessage' => '1', 'showInputMessage' => '1', 'sqref' => 'F2:Y5001'] as $key => $value) {
-                $axisValidation->setAttribute($key, $value);
-            }
-            $axisValidation->appendChild($xml->createElement('formula1', '$AT$2:$AT$'.max(2, count($availableAxes) + 1)));
-            $validations->appendChild($axisValidation);
-            $individualValidation = $xml->createElement('dataValidation');
-            foreach (['type' => 'list', 'allowBlank' => '1', 'showErrorMessage' => '1', 'showInputMessage' => '1', 'sqref' => 'Z2:AS5001'] as $key => $value) {
-                $individualValidation->setAttribute($key, $value);
-            }
-            $individualValidation->appendChild($xml->createElement('formula1', '$AU$2:$AU$'.max(2, count($availableIndividuals) + 1)));
-            $validations->appendChild($individualValidation);
-            $root = $xml->documentElement;
-            if ($root === null) {
-                throw new RuntimeException('Не удалось подготовить шаблон Excel.');
-            }
-            $before = null;
-            foreach ($root->childNodes as $child) {
-                if (in_array($child->localName, ['hyperlinks', 'printOptions', 'pageMargins', 'pageSetup', 'headerFooter', 'rowBreaks', 'colBreaks', 'drawing', 'legacyDrawing', 'legacyDrawingHF', 'picture', 'oleObjects', 'controls', 'tableParts', 'extLst'], true)) {
-                    $before = $child;
-                    break;
-                }
-            }
-            $root->insertBefore($validations, $before);
-            $this->addRoleHelperCells($xml, ['AT' => $availableAxes, 'AU' => $availableIndividuals]);
-            $serialized = $xml->saveXML();
-            if ($serialized === false) {
-                throw new RuntimeException('Не удалось подготовить шаблон Excel.');
-            }
-            $zip->addFromString('xl/worksheets/sheet1.xml', $serialized);
-            $this->normalizeStylesForExcel($zip);
-        } finally {
-            $zip->close();
-        }
+        $this->xml->edit($path, function (ZipArchive $zip) use ($availableAxes, $availableIndividuals): void {
+            $sheet = $this->xml->readPart($zip, 'xl/worksheets/sheet1.xml', 'Не удалось подготовить шаблон Excel.');
+            $this->xml->insertDataValidations($sheet, [
+                $this->xml->listValidation($sheet, 'A2:A5001', '"Не изменять,Создать,Изменить,Расформировать"'),
+                $this->xml->listValidation($sheet, 'F2:Y5001', '$AT$2:$AT$'.max(2, count($availableAxes) + 1)),
+                $this->xml->listValidation($sheet, 'Z2:AS5001', '$AU$2:$AU$'.max(2, count($availableIndividuals) + 1)),
+            ]);
+            $this->addRoleHelperCells($sheet, ['AT' => $availableAxes, 'AU' => $availableIndividuals]);
+            $this->xml->writePart($zip, 'xl/worksheets/sheet1.xml', $sheet, 'Не удалось подготовить шаблон Excel.');
+            $styles = $this->xml->readPart($zip, 'xl/styles.xml', 'Не удалось подготовить стили шаблона Excel.');
+            $this->xml->normalizeStyles($styles);
+            $this->xml->writePart($zip, 'xl/styles.xml', $styles, 'Не удалось подготовить стили шаблона Excel.');
+        });
     }
 
     /** @param array<string, list<string>> $choicesByColumn */
@@ -214,35 +179,5 @@ final class ProductGroupImportTemplateService
         if ($dimension !== null) {
             $dimension->setAttribute('ref', 'A1:AU'.max(array_keys($rows) ?: [1]));
         }
-    }
-
-    /** OpenSpout uses six-digit RGB values and font child ordering that Excel repairs on open. */
-    private function normalizeStylesForExcel(ZipArchive $zip): void
-    {
-        $xml = new DOMDocument;
-        $content = $zip->getFromName('xl/styles.xml');
-        if ($content === false || ! $xml->loadXML($content, LIBXML_NONET)) {
-            throw new RuntimeException('Не удалось подготовить стили шаблона Excel.');
-        }
-        foreach ($xml->getElementsByTagName('fgColor') as $color) {
-            if (strlen($color->getAttribute('rgb')) === 6) {
-                $color->setAttribute('rgb', 'FF'.$color->getAttribute('rgb'));
-            }
-        }
-        foreach ($xml->getElementsByTagName('font') as $font) {
-            $children = iterator_to_array($font->childNodes);
-            foreach (['b', 'i', 'strike', 'condense', 'extend', 'outline', 'shadow', 'u', 'vertAlign', 'sz', 'color', 'name', 'family', 'charset', 'scheme'] as $name) {
-                foreach ($children as $child) {
-                    if ($child->localName === $name) {
-                        $font->appendChild($child);
-                    }
-                }
-            }
-        }
-        $serialized = $xml->saveXML();
-        if ($serialized === false) {
-            throw new RuntimeException('Не удалось подготовить стили шаблона Excel.');
-        }
-        $zip->addFromString('xl/styles.xml', $serialized);
     }
 }
