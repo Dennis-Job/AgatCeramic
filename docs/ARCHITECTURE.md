@@ -97,6 +97,14 @@ Laravel регистрирует публичные и администрати�
   генерацию отчёта. Оркестрация владеет транзакциями и checkpoint, а фоновые
   задания — обработкой пакетов и очисткой временных файлов. Подробности
   импорта и очистки медиатеки находятся в [QUEUE.md](QUEUE.md).
+- Общий импорт товаров читает XLSX через
+  [ProductWorkbookReader](../backend/app/Services/ProductWorkbookReader.php): он обходит
+  листы, связывает SEO товаров по SKU и закрывает книгу и активный XML-поток в одном
+  `finally` через `XlsxReaderCleanup`. [ProductWorkbookSheetReader](../backend/app/Services/ProductWorkbookSheetReader.php)
+  проверяет структуру строк и лимиты; [ProductWorkbookHeaderParser](../backend/app/Services/ProductWorkbookHeaderParser.php)
+  разбирает технические и русские заголовки, используя SEO характеристик или справочник.
+  `ProductImportRowMapper::localize` преобразует значения строки и разрешает ссылки
+  на товары, категории и бренды. Чтение книги не планирует и не записывает товары.
 - Шаблоны цен, групп и категории, отчёты ошибок цен и групп и экспорт товаров
   используют [ExcelWorkbookFormat](../backend/app/Support/ExcelWorkbookFormat.php)
   для создания ячеек и общего стиля заголовка. Исходные строки остаются текстом,
