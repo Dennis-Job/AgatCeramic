@@ -2,11 +2,11 @@
 
 namespace App\Services;
 
-use App\Support\ProductGroupWorkbookSchema;
-use DateTimeInterface;
+use App\Support\XlsxReaderCleanup;
 use Illuminate\Validation\ValidationException;
 use OpenSpout\Reader\XLSX\Options as ReaderOptions;
 use OpenSpout\Reader\XLSX\Reader;
+use OpenSpout\Reader\XLSX\RowIterator;
 use Throwable;
 
 /**
@@ -16,94 +16,68 @@ use Throwable;
  */
 final class ProductGroupWorkbookReader
 {
-    private const MEMBERS_HEADERS = ['Ключ группы', 'SKU'];
+    public function __construct(
+        private readonly ProductGroupWorkbookSheetReader $sheets,
+        private readonly XlsxReaderCleanup $cleanup,
+    ) {}
 
     /** @return array{groups: list<GroupRow>, members: array<string,list<MemberRow>>, errors:list<ImportError>} */
     public function read(string $path): array
     {
-        $reader = new Reader(new ReaderOptions);
-        $groups = [];
-        $members = [];
-        $errors = [];
-        $seen = [];
+        $options = new ReaderOptions;
+        // Reports and the template limit use physical Excel rows, including gaps.
+        $options->SHOULD_PRESERVE_EMPTY_ROWS = true;
+        $reader = new Reader($options);
+        $rows = null;
         try {
             $reader->open($path);
-            foreach ($reader->getSheetIterator() as $sheet) {
-                $sheetName = $sheet->getName();
-                if (! in_array($sheetName, ['Группы', 'Состав'], true)) {
-                    continue;
-                }
-                $seen[$sheetName] = true;
-                $headers = $sheetName === 'Группы' ? ProductGroupWorkbookSchema::headers() : self::MEMBERS_HEADERS;
-                foreach ($sheet->getRowIterator() as $number => $row) {
-                    if (! is_int($number)) {
-                        continue;
-                    }
-                    // OpenSpout may return sparse indexes when Excel's row spans omit hidden helpers.
-                    $values = array_replace(array_fill(0, $row->getNumCells(), ''), array_map(fn (mixed $value): string => $this->cellValue($value), $row->toArray()));
-                    if ($number === 1) {
-                        // Excel can extend the header row to the hidden axis helper column.
-                        while ($values !== [] && end($values) === '') {
-                            array_pop($values);
-                        }
-                        if ($sheetName === 'Группы' && $values === ProductGroupWorkbookSchema::legacyHeaders()) {
-                            $headers = $values;
-                        } elseif ($values !== $headers) {
-                            throw ValidationException::withMessages(['file' => ["Лист «{$sheetName}»: не изменяйте заголовки шаблона."]]);
-                        }
 
-                        continue;
-                    }
-                    $values = array_pad(array_slice($values, 0, count($headers)), count($headers), '');
-                    if ($values === [] || collect($values)->every(fn ($value) => $value === '')) {
-                        continue;
-                    }
-                    if ($number > ProductGroupImportService::MAX_ROWS + 1) {
-                        throw ValidationException::withMessages(['file' => ["Лист «{$sheetName}» поддерживает максимум ".ProductGroupImportService::MAX_ROWS.' строк.']]);
-                    }
-                    if ($sheetName === 'Группы') {
-                        $group = ['row' => $number, 'action' => $values[0], 'key' => $values[1], 'source' => $values[2], 'code' => $values[3], 'name' => $values[4], 'axes' => array_values(array_filter(array_slice($values, 5, 20), fn (string $value): bool => $value !== ''))];
-                        if ($headers === ProductGroupWorkbookSchema::headers()) {
-                            $group['individuals'] = array_values(array_filter(array_slice($values, 25, 20), fn (string $value): bool => $value !== ''));
-                        }
-                        $groups[] = $group;
-                    } else {
-                        $key = $values[0];
-                        $sku = $values[1] ?? '';
-                        if ($key === '' || $sku === '') {
-                            $errors[] = ['sheet' => 'Состав', 'row' => $number, 'name' => $key ?: $sku ?: null, 'messages' => ['Укажите ключ группы и SKU.'], 'values' => $values];
-                        } else {
-                            $members[$key][] = ['sku' => $sku, 'row' => $number];
-                        }
-                    }
-                }
-            }
-            if (count($seen) !== 2) {
-                throw ValidationException::withMessages(['file' => ['Файл должен содержать листы «Группы» и «Состав» из шаблона.']]);
-            }
-            if ($groups === []) {
-                throw ValidationException::withMessages(['file' => ['Заполните хотя бы одну строку на листе «Группы».']]);
-            }
+            return $this->readSheets($reader, $rows);
         } catch (ValidationException $exception) {
             throw $exception;
         } catch (Throwable) {
             throw ValidationException::withMessages(['file' => ['Не удалось прочитать XLSX-файл. Проверьте, что он не повреждён.']]);
         } finally {
-            try {
-                $reader->close();
-            } catch (Throwable) {
-            }
+            $this->cleanup->close($reader, $rows);
         }
+    }
+
+    /** @return array{groups: list<GroupRow>, members: array<string, list<MemberRow>>, errors: list<ImportError>} */
+    private function readSheets(Reader $reader, ?RowIterator &$rows): array
+    {
+        $groups = [];
+        $members = [];
+        $errors = [];
+        $seen = [];
+        foreach ($reader->getSheetIterator() as $sheet) {
+            $name = $sheet->getName();
+            if ($name === 'Группы') {
+                $rows = $sheet->getRowIterator();
+                $groups = $this->sheets->groups($rows);
+            } elseif ($name === 'Состав') {
+                $rows = $sheet->getRowIterator();
+                ['members' => $members, 'errors' => $errors] = $this->sheets->members($rows);
+            } else {
+                continue;
+            }
+            $seen[$name] = true;
+        }
+        $this->validateWorkbook($seen, $groups);
 
         return compact('groups', 'members', 'errors');
     }
 
-    private function cellValue(mixed $value): string
+    /**
+     * @param  array<string, true>  $seen
+     * @param  list<GroupRow>  $groups
+     */
+    private function validateWorkbook(array $seen, array $groups): void
     {
-        if ($value instanceof DateTimeInterface) {
-            return $value->format('Y-m-d');
+        if (count($seen) !== 2) {
+            throw ValidationException::withMessages(['file' => ['Файл должен содержать листы «Группы» и «Состав» из шаблона.']]);
         }
-
-        return is_scalar($value) ? trim((string) $value) : '';
+        if ($groups === []) {
+            throw ValidationException::withMessages(['file' => ['Заполните хотя бы одну строку на листе «Группы».']]);
+        }
     }
 }

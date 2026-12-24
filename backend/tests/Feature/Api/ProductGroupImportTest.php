@@ -26,6 +26,7 @@ use Illuminate\Validation\ValidationException;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Reader\XLSX\Reader;
 use OpenSpout\Writer\XLSX\Writer;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -427,6 +428,270 @@ class ProductGroupImportTest extends TestCase
         $this->assertSame(2, $import->fresh()->total_rows);
         $this->assertSame(2, $import->fresh()->processed_rows);
         $this->assertDatabaseMissing('product_groups', ['code' => 'BAD']);
+    }
+
+    public function test_reader_keeps_sheet_order_padding_identifiers_and_role_slots(): void
+    {
+        $path = $this->workbook([
+            'Инструкция' => [['Не данные импорта']],
+            'Состав' => [[' Ключ группы ', 'SKU', null], [' 0007 ', ' 00123 '], ['0007', 456]],
+            'Группы' => [
+                [...$this->groupHeaders(), null],
+                [...array_pad([' Создать ', ' 0007 ', null, ' 0007 ', ' Плитка ', null, ' Цвет '], 25, null), null, ' Упаковка '],
+                ['Не изменять', 'NEXT'],
+            ],
+        ]);
+        try {
+            $book = app(ProductGroupWorkbookReader::class)->read($path);
+            $this->assertSame([
+                ['row' => 2, 'action' => 'Создать', 'key' => '0007', 'source' => '', 'code' => '0007', 'name' => 'Плитка', 'axes' => ['Цвет'], 'individuals' => ['Упаковка']],
+                ['row' => 3, 'action' => 'Не изменять', 'key' => 'NEXT', 'source' => '', 'code' => '', 'name' => '', 'axes' => [], 'individuals' => []],
+            ], $book['groups']);
+            $this->assertSame(['0007' => [['sku' => '00123', 'row' => 2], ['sku' => '456', 'row' => 3]]], $book['members']);
+            $this->assertSame([], $book['errors']);
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    #[DataProvider('invalidReaderWorkbooks')]
+    public function test_reader_preserves_workbook_validation_errors(array $sheets, string $message): void
+    {
+        $path = $this->workbook($sheets);
+        try {
+            app(ProductGroupWorkbookReader::class)->read($path);
+            $this->fail('The workbook must be rejected.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(['file' => [$message]], $exception->errors());
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public static function invalidReaderWorkbooks(): iterable
+    {
+        $headers = ['Действие', 'Ключ группы', 'Исходный код', 'Код группы', 'Название', ...array_map(fn (int $n): string => 'Ось '.$n, range(1, 20))];
+        $groups = [$headers, ['Не изменять', 'GROUP']];
+        $members = [['Ключ группы', 'SKU']];
+        $missing = 'Файл должен содержать листы «Группы» и «Состав» из шаблона.';
+        yield 'missing composition' => [['Группы' => $groups], $missing];
+        yield 'missing groups' => [['Состав' => $members], $missing];
+        yield 'unrelated sheets' => [['Инструкция' => [['Текст']]], $missing];
+        yield 'groups header only' => [['Группы' => [$headers], 'Состав' => $members], 'Заполните хотя бы одну строку на листе «Группы».'];
+        yield 'blank groups' => [['Группы' => [$headers, [' ', null]], 'Состав' => $members], 'Заполните хотя бы одну строку на листе «Группы».'];
+        yield 'changed member header' => [['Группы' => $groups, 'Состав' => [['Ключ группы', 'Артикул']]], 'Лист «Состав»: не изменяйте заголовки шаблона.'];
+        yield 'missing group column' => [['Группы' => [array_slice($headers, 0, -1), ['Не изменять']], 'Состав' => $members], 'Лист «Группы»: не изменяйте заголовки шаблона.'];
+        yield 'extra member column' => [['Группы' => $groups, 'Состав' => [['Ключ группы', 'SKU', 'Лишняя']]], 'Лист «Состав»: не изменяйте заголовки шаблона.'];
+        $headers[5] = '';
+        yield 'internal blank header' => [['Группы' => [$headers], 'Состав' => $members], 'Лист «Группы»: не изменяйте заголовки шаблона.'];
+    }
+
+    public function test_reader_reports_incomplete_members_without_losing_valid_members(): void
+    {
+        $path = $this->workbook([
+            'Группы' => [$this->groupHeaders(), ['Не изменять', 'GROUP']],
+            'Состав' => [['Ключ группы', 'SKU'], ['GROUP'], [null, '00123'], ['GROUP', '00456'], [' ', null]],
+        ]);
+        try {
+            $book = app(ProductGroupWorkbookReader::class)->read($path);
+            $this->assertSame(['GROUP' => [['sku' => '00456', 'row' => 4]]], $book['members']);
+            $this->assertSame([
+                ['sheet' => 'Состав', 'row' => 2, 'name' => 'GROUP', 'messages' => ['Укажите ключ группы и SKU.'], 'values' => ['GROUP', '']],
+                ['sheet' => 'Состав', 'row' => 3, 'name' => '00123', 'messages' => ['Укажите ключ группы и SKU.'], 'values' => ['', '00123']],
+            ], $book['errors']);
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    #[DataProvider('readerRowLimits')]
+    public function test_reader_checks_each_sheet_row_limit(string $sheet, bool $overLimit): void
+    {
+        $sheets = [
+            'Группы' => [$this->groupHeaders(false), ['Не изменять', 'GROUP']],
+            'Состав' => [['Ключ группы', 'SKU']],
+        ];
+        $sheets[$sheet] = [$sheets[$sheet][0], ...array_fill(0, ProductGroupImportService::MAX_ROWS + (int) $overLimit, $sheet === 'Группы' ? ['Не изменять', 'GROUP'] : ['GROUP', '00123'])];
+        $path = $this->workbook($sheets);
+        try {
+            $book = app(ProductGroupWorkbookReader::class)->read($path);
+            $this->assertFalse($overLimit, 'Rows over the limit must be rejected.');
+            $this->assertCount(ProductGroupImportService::MAX_ROWS, $sheet === 'Группы' ? $book['groups'] : $book['members']['GROUP']);
+        } catch (ValidationException $exception) {
+            $this->assertTrue($overLimit);
+            $this->assertSame(['file' => ["Лист «{$sheet}» поддерживает максимум 5000 строк."]], $exception->errors());
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public static function readerRowLimits(): iterable
+    {
+        foreach (['Группы', 'Состав'] as $sheet) {
+            yield $sheet.' at limit' => [$sheet, false];
+            yield $sheet.' over limit' => [$sheet, true];
+        }
+    }
+
+    public function test_reader_keeps_physical_row_numbers_after_empty_rows(): void
+    {
+        $path = $this->workbook([
+            'Группы' => [$this->groupHeaders(), [], ['Не изменять', 'GROUP']],
+            'Состав' => [['Ключ группы', 'SKU'], [], ['GROUP', '00123'], [], [null, '00456']],
+        ]);
+        try {
+            $book = app(ProductGroupWorkbookReader::class)->read($path);
+            $this->assertSame(3, $book['groups'][0]['row']);
+            $this->assertSame(['GROUP' => [['sku' => '00123', 'row' => 3]]], $book['members']);
+            $this->assertSame(5, $book['errors'][0]['row']);
+            $this->assertSame('00456', $book['errors'][0]['name']);
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    #[DataProvider('sparseReaderRows')]
+    public function test_reader_handles_sparse_excel_rows_and_hidden_helpers(string $sheet, int $number, bool $helperOnly): void
+    {
+        $sheets = [
+            'Группы' => [$this->groupHeaders(), ['Не изменять', 'GROUP']],
+            'Состав' => [['Ключ группы', 'SKU'], ['GROUP', '00123']],
+        ];
+        if ($helperOnly) {
+            $sheets[$sheet][] = [...array_fill(0, 45, null), 'Скрытый справочник'];
+        }
+        $path = $this->workbook($sheets);
+        try {
+            $this->moveWorkbookRow($path, $sheet === 'Группы' ? 1 : 2, $helperOnly ? 3 : 2, $number);
+            $book = app(ProductGroupWorkbookReader::class)->read($path);
+            $this->assertTrue($helperOnly || $number <= 5001, 'Visible data beyond row 5001 must be rejected.');
+            $this->assertCount(1, $book['groups']);
+            $this->assertCount(1, $book['members']['GROUP']);
+            $this->assertSame($helperOnly ? 2 : $number, $sheet === 'Группы' ? $book['groups'][0]['row'] : $book['members']['GROUP'][0]['row']);
+        } catch (ValidationException $exception) {
+            $this->assertFalse($helperOnly);
+            $this->assertSame(5002, $number);
+            $this->assertSame(['file' => ["Лист «{$sheet}» поддерживает максимум 5000 строк."]], $exception->errors());
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    public static function sparseReaderRows(): iterable
+    {
+        foreach (['Группы', 'Состав'] as $sheet) {
+            yield $sheet.' last allowed physical row' => [$sheet, 5001, false];
+            yield $sheet.' physical row over limit' => [$sheet, 5002, false];
+            yield $sheet.' hidden helper past limit' => [$sheet, 5002, true];
+        }
+    }
+
+    public function test_incomplete_member_error_preserves_sheet_physical_row_and_sku_in_report(): void
+    {
+        $actor = $this->actor(['imports.manage', 'catalog.manage']);
+        $path = $this->workbook([
+            'Группы' => [$this->groupHeaders(), ['Не изменять', 'GROUP']],
+            'Состав' => [['Ключ группы', 'SKU'], [], [null, '00123']],
+        ]);
+        try {
+            $import = ProductImport::query()->create(['user_id' => $actor->id, 'original_filename' => 'incomplete.xlsx', 'disk' => 'local', 'path' => 'unused', 'status' => 'pending', 'operation' => 'group']);
+            $service = app(ProductGroupImportService::class);
+            $service->initialize($import, $path);
+            $error = $import->rowErrors()->sole();
+            $this->assertSame('00123', $error->name);
+            $this->assertSame(['Лист «Состав», строка 3: Укажите ключ группы и SKU.'], $error->messages);
+            $this->assertSame(['sheet' => 'Состав', 'row' => 3, 'name' => '00123', 'messages' => ['Укажите ключ группы и SKU.'], 'values' => ['', '00123']], $error->values);
+            $this->assertSame(0, $import->items()->count());
+            $this->assertDatabaseCount('product_groups', 0);
+            $report = $service->createErrorReport($import);
+            try {
+                $reader = new Reader;
+                $reader->open($report['path']);
+                $rows = [];
+                foreach ($reader->getSheetIterator() as $sheet) {
+                    foreach ($sheet->getRowIterator() as $row) {
+                        $rows[] = $row->toArray();
+                    }
+                }
+                $reader->close();
+                $this->assertSame(['Состав', '3', '00123', 'Лист «Состав», строка 3: Укажите ключ группы и SKU.'], $rows[1]);
+            } finally {
+                @unlink($report['path']);
+            }
+        } finally {
+            @unlink($path);
+        }
+    }
+
+    #[DataProvider('readerFileFailures')]
+    public function test_reader_releases_source_after_success_or_file_error(string $case, ?string $message): void
+    {
+        $sheets = [
+            'Группы' => [$this->groupHeaders(), ['Не изменять', 'GROUP']],
+            'Состав' => [['Ключ группы', 'SKU']],
+        ];
+        if ($case === 'header') {
+            $sheets['Группы'][0][0] = 'Ошибка';
+        } elseif ($case === 'member header') {
+            $sheets['Состав'][0][1] = 'Артикул';
+        }
+        $path = $this->workbook($sheets);
+        if ($case === 'corrupt') {
+            file_put_contents($path, 'not a ZIP file');
+        } elseif ($case === 'missing XML') {
+            $zip = new ZipArchive;
+            $this->assertTrue($zip->open($path));
+            $this->assertTrue($zip->deleteName('xl/worksheets/sheet1.xml'));
+            $zip->close();
+        }
+        $gc = gc_enabled();
+        gc_disable();
+        try {
+            try {
+                app(ProductGroupWorkbookReader::class)->read($path);
+                $this->assertNull($message, 'The workbook must be rejected.');
+            } catch (ValidationException $exception) {
+                $this->assertSame(['file' => [$message]], $exception->errors());
+            }
+        } finally {
+            try {
+                $this->assertTrue(unlink($path), 'Release the workbook without forcing garbage collection, including on Windows.');
+            } finally {
+                if ($gc) {
+                    gc_enable();
+                }
+            }
+        }
+    }
+
+    public static function readerFileFailures(): iterable
+    {
+        yield 'valid workbook' => ['valid', null];
+        yield 'invalid groups header' => ['header', 'Лист «Группы»: не изменяйте заголовки шаблона.'];
+        yield 'invalid composition header' => ['member header', 'Лист «Состав»: не изменяйте заголовки шаблона.'];
+        $unreadable = 'Не удалось прочитать XLSX-файл. Проверьте, что он не повреждён.';
+        yield 'corrupt archive' => ['corrupt', $unreadable];
+        yield 'missing sheet XML' => ['missing XML', $unreadable];
+    }
+
+    private function moveWorkbookRow(string $path, int $sheet, int $from, int $to): void
+    {
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($path));
+        try {
+            $part = "xl/worksheets/sheet{$sheet}.xml";
+            $xml = new DOMDocument;
+            $this->assertTrue($xml->loadXML($zip->getFromName($part)));
+            $xpath = new DOMXPath($xml);
+            $row = $xpath->query('//*[local-name()="row" and @r="'.$from.'"]')->item(0);
+            $row->setAttribute('r', (string) $to);
+            foreach ($xpath->query('./*[local-name()="c"]', $row) as $cell) {
+                $cell->setAttribute('r', preg_replace('/\d+$/', (string) $to, $cell->getAttribute('r')));
+            }
+            $this->assertTrue($zip->addFromString($part, $xml->saveXML()));
+        } finally {
+            $zip->close();
+        }
     }
 
     /** @return array{Category, Attribute, array<int, Product>} */

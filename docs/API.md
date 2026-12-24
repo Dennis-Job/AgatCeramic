@@ -1176,6 +1176,9 @@ atomically, so a conflict leaves no partial group changes. The initiating user p
 `GET /admin/product-group-imports/{productImport}` and may download terminal row errors from
 `GET /admin/product-group-imports/{productImport}/errors`.
 For group imports, `total_rows` counts all non-empty group rows, including `Не изменять`.
+Both data sheets accept visible import data only in physical Excel rows 2–5001.
+Blank rows preserve subsequent physical row numbers in error reports. Hidden dropdown
+helper cells outside the recognized template columns do not become import rows or row errors.
 `processed_rows` counts handled group rows rather than the single atomic workbook job;
 when the workbook completes it equals `total_rows`, including files rejected with row errors.
 
