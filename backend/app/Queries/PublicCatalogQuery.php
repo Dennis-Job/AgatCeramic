@@ -2,6 +2,7 @@
 
 namespace App\Queries;
 
+use App\Data\PublicCatalogAttributeFilter;
 use App\Models\Attribute;
 use App\Models\Brand;
 use App\Models\Category;
@@ -20,10 +21,10 @@ class PublicCatalogQuery
 
     /**
      * @param  array<string, mixed>  $filters
-     * @param  Collection<int, Attribute>|null  $attributeDefinitions
+     * @param  list<PublicCatalogAttributeFilter>  $attributeFilters
      * @return LengthAwarePaginator<int, Product>
      */
-    public function products(array $filters = [], ?Collection $attributeDefinitions = null): LengthAwarePaginator
+    public function products(array $filters = [], array $attributeFilters = []): LengthAwarePaginator
     {
         $query = $this->scope($filters);
         if (is_string($filters['brand'] ?? null) && $filters['brand'] !== '') {
@@ -43,11 +44,8 @@ class PublicCatalogQuery
         if ($filters['is_on_sale'] ?? false) {
             $query->where('is_on_sale', true);
         }
-        $raw = $filters['attributes'] ?? null;
-        if (is_string($raw)) {
-            $category = $filters['category'] ?? null;
-            $definitions = $attributeDefinitions ?? $this->filterAttributes(is_string($category) ? $category : null);
-            $this->applyAttributeFilters($query, $raw, $definitions);
+        foreach ($attributeFilters as $filter) {
+            $this->attributeQuery->apply($query, $filter->attribute, $filter->criteria);
         }
         match ($filters['sort'] ?? 'name_asc') {
             'price_asc' => $query->orderByRaw('CASE WHEN price IS NULL THEN 1 ELSE 0 END')->orderBy('price'),
@@ -86,26 +84,6 @@ class PublicCatalogQuery
             'attributeValues' => fn (Relation $query) => $query->getQuery()->whereHas('attribute', fn ($attribute) => $attribute->where('slug', 'razmer')->where('is_visible_on_product_page', true)),
             'attributeValues.attribute.options',
         ];
-    }
-
-    /**
-     * @param  Builder<Product>  $query
-     * @param  Collection<int, Attribute>  $definitions
-     */
-    private function applyAttributeFilters(Builder $query, string $raw, Collection $definitions): void
-    {
-        $filters = json_decode($raw, true, 32, JSON_THROW_ON_ERROR);
-        if (! is_array($filters)) {
-            return;
-        }
-
-        $definitionsById = $definitions->keyBy('id');
-        foreach ($filters as $id => $filter) {
-            $attribute = $definitionsById->get((int) $id);
-            if ($attribute !== null && is_array($filter)) {
-                $this->attributeQuery->apply($query, $attribute, $filter);
-            }
-        }
     }
 
     /** @param array<string, mixed> $filters

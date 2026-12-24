@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Data\PublicCatalogAttributeFilter;
 use App\Models\Attribute;
 use App\Queries\PublicCatalogQuery;
 use App\Support\CatalogAttributeOptionValue;
@@ -15,6 +16,15 @@ class PublicCatalogRequest extends PublicCatalogScopeRequest
 {
     /** @var Collection<int, Attribute>|null */
     private ?Collection $attributeDefinitions = null;
+
+    /** @var list<PublicCatalogAttributeFilter> */
+    private array $attributeFilters = [];
+
+    /** @return list<PublicCatalogAttributeFilter> */
+    public function attributeFilters(): array
+    {
+        return $this->attributeFilters;
+    }
 
     /** @return Collection<int, Attribute>|null */
     public function attributeDefinitions(): ?Collection
@@ -49,28 +59,22 @@ class PublicCatalogRequest extends PublicCatalogScopeRequest
     public function after(PublicCatalogQuery $query): array
     {
         return [function (ValidationValidator $validator) use ($query): void {
+            $this->attributeFilters = [];
             if ($validator->errors()->isNotEmpty()) {
                 return;
             }
-            $from = $this->input('price_from');
-            $to = $this->input('price_to');
-            if (is_string($from) && is_string($to) && BigDecimal::of($from)->isGreaterThan(BigDecimal::of($to))) {
-                $validator->errors()->add('price_to', 'Верхняя граница цены должна быть не меньше нижней.');
-            }
+            $this->validatePriceRange($validator);
             if (! $this->has('attributes')) {
                 return;
             }
-            $raw = $this->input('attributes');
-            $attributes = is_string($raw) ? json_decode($raw) : null;
-            if (! $attributes instanceof \stdClass || count(get_object_vars($attributes)) > 20) {
-                $validator->errors()->add('attributes', 'Укажите объект не более чем из 20 характеристик.');
-
+            $attributes = $this->decodeAttributes($validator);
+            if ($attributes === null) {
                 return;
             }
             $category = $this->input('category');
             $this->attributeDefinitions = $query->filterAttributes(is_string($category) ? $category : null);
             $allowed = $this->attributeDefinitions->keyBy('id');
-            foreach (get_object_vars($attributes) as $id => $filter) {
+            foreach ($attributes as $id => $filter) {
                 $attribute = ctype_digit((string) $id) ? $allowed->get((int) $id) : null;
                 if ($attribute === null || ! $filter instanceof \stdClass) {
                     $validator->errors()->add('attributes.'.$id, 'Характеристика недоступна для выбранной категории.');
@@ -78,27 +82,98 @@ class PublicCatalogRequest extends PublicCatalogScopeRequest
                     continue;
                 }
                 $data = get_object_vars($filter);
-                $rules = array_key_exists('values', $data) || in_array($attribute->type, ['select', 'multiselect', 'boolean'], true)
-                    ? $this->selectionRules($attribute->type)
-                    : match ($attribute->type) {
-                        'integer', 'decimal', 'date' => [
-                            'min' => ['required_without:max', 'filled', 'string', 'max:32', $attribute->type === 'date' ? 'date_format:Y-m-d' : ($attribute->type === 'integer' ? 'regex:/^-?\d{1,16}$/' : 'regex:/^-?\d{1,16}(?:\.\d{1,8})?$/')],
-                            'max' => ['required_without:min', 'filled', 'string', 'max:32', $attribute->type === 'date' ? 'date_format:Y-m-d' : ($attribute->type === 'integer' ? 'regex:/^-?\d{1,16}$/' : 'regex:/^-?\d{1,16}(?:\.\d{1,8})?$/')],
-                        ],
-                        default => ['text' => ['required', 'string', 'max:200']],
-                    };
-                $check = Validator::make($data, $rules);
-                $keys = array_filter(array_keys($rules), fn ($key) => ! str_contains($key, '.'));
-                if ($check->fails() || array_diff(array_keys($data), $keys) !== []) {
-                    $validator->errors()->add('attributes.'.$id, 'Некорректный тип, формат или размер фильтра.');
-
-                    continue;
-                }
-                if (isset($data['min'], $data['max']) && is_string($data['min']) && is_string($data['max']) && ($attribute->type === 'date' ? $data['min'] > $data['max'] : BigDecimal::of($data['min'])->isGreaterThan(BigDecimal::of($data['max'])))) {
-                    $validator->errors()->add('attributes.'.$id, 'Верхняя граница должна быть не меньше нижней.');
+                if ($this->validateAttributeFilter($validator, (string) $id, $attribute->type, $data)) {
+                    $this->attributeFilters[] = new PublicCatalogAttributeFilter($attribute, $data);
                 }
             }
         }];
+    }
+
+    private function validatePriceRange(ValidationValidator $validator): void
+    {
+        $from = $this->input('price_from');
+        $to = $this->input('price_to');
+        if (is_string($from) && is_string($to) && BigDecimal::of($from)->isGreaterThan(BigDecimal::of($to))) {
+            $validator->errors()->add('price_to', 'Верхняя граница цены должна быть не меньше нижней.');
+        }
+    }
+
+    /** @return array<array-key, mixed>|null */
+    private function decodeAttributes(ValidationValidator $validator): ?array
+    {
+        $raw = $this->input('attributes');
+        $attributes = is_string($raw) ? json_decode($raw) : null;
+        if (! $attributes instanceof \stdClass || count(get_object_vars($attributes)) > 20) {
+            $validator->errors()->add('attributes', 'Укажите объект не более чем из 20 характеристик.');
+
+            return null;
+        }
+
+        return get_object_vars($attributes);
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $data
+     *
+     * @phpstan-assert-if-true array{values?: list<string>, min?: string, max?: string, text?: string} $data
+     */
+    private function validateAttributeFilter(ValidationValidator $validator, string $id, string $type, array $data): bool
+    {
+        $rules = $this->attributeRules($type, array_key_exists('values', $data));
+        $check = Validator::make($data, $rules);
+        $keys = array_filter(array_keys($rules), fn ($key) => ! str_contains($key, '.'));
+        if ($check->fails() || array_diff(array_keys($data), $keys) !== []) {
+            $validator->errors()->add('attributes.'.$id, 'Некорректный тип, формат или размер фильтра.');
+
+            return false;
+        }
+        if ($this->hasReversedBounds($type, $data)) {
+            $validator->errors()->add('attributes.'.$id, 'Верхняя граница должна быть не меньше нижней.');
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /** @param array<array-key, mixed> $data */
+    private function hasReversedBounds(string $type, array $data): bool
+    {
+        if (! isset($data['min'], $data['max']) || ! is_string($data['min']) || ! is_string($data['max'])) {
+            return false;
+        }
+
+        return $type === 'date'
+            ? $data['min'] > $data['max']
+            : BigDecimal::of($data['min'])->isGreaterThan(BigDecimal::of($data['max']));
+    }
+
+    /** @return array<string, list<mixed>> */
+    private function attributeRules(string $type, bool $hasValues): array
+    {
+        if ($hasValues || in_array($type, ['select', 'multiselect', 'boolean'], true)) {
+            return $this->selectionRules($type);
+        }
+
+        return match ($type) {
+            'integer', 'decimal', 'date' => $this->rangeRules($type),
+            default => ['text' => ['required', 'string', 'max:200']],
+        };
+    }
+
+    /** @return array<string, list<string>> */
+    private function rangeRules(string $type): array
+    {
+        $format = match ($type) {
+            'date' => 'date_format:Y-m-d',
+            'integer' => 'regex:/^-?\d{1,16}$/',
+            default => 'regex:/^-?\d{1,16}(?:\.\d{1,8})?$/',
+        };
+
+        return [
+            'min' => ['required_without:max', 'filled', 'string', 'max:32', $format],
+            'max' => ['required_without:min', 'filled', 'string', 'max:32', $format],
+        ];
     }
 
     /** @return array<string, list<mixed>> */

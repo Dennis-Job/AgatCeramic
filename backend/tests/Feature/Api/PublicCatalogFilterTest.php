@@ -92,6 +92,27 @@ class PublicCatalogFilterTest extends TestCase
         }
     }
 
+    public function test_postgresql_decimal_ranges_distinguish_adjacent_large_values_exactly(): void
+    {
+        if (DB::connection()->getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('SQLite NUMERIC casts use floating point; exact decimal predicates require PostgreSQL.');
+        }
+        $category = Category::factory()->create();
+        $attribute = $this->attribute($category, 'decimal');
+        $low = Product::factory()->create(['category_id' => $category->id]);
+        $high = Product::factory()->create(['category_id' => $category->id]);
+        $this->value($low, $attribute, '9999999999999999.00000001');
+        $this->value($high, $attribute, '9999999999999999.00000002');
+        foreach ([
+            [['min' => '9999999999999999.00000002'], $high->id],
+            [['max' => '9999999999999999.00000001'], $low->id],
+            [['min' => '9999999999999999.00000001', 'max' => '9999999999999999.00000001'], $low->id],
+        ] as [$filter, $expectedId]) {
+            $this->catalog(['category' => $category->slug, 'attributes' => json_encode([$attribute->id => $filter])])
+                ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $expectedId);
+        }
+    }
+
     public function test_attributes_require_filterable_explicit_selected_category_assignment(): void
     {
         $parent = Category::factory()->create();
@@ -268,6 +289,87 @@ class PublicCatalogFilterTest extends TestCase
         $this->assertSame([['value' => 'true', 'label' => 'Да'], ['value' => 'false', 'label' => 'Нет']], $metadata[$boolean->id]['options']);
         $this->catalog(['category' => $category->slug, 'sort' => 'newest'])->assertOk()->assertJsonPath('data.0.id', $other->id);
         $this->catalog(['category' => $category->slug, 'attributes' => json_encode([$boolean->id => ['values' => ['false']], $number->id => ['min' => '999']])])->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    #[DataProvider('invalidAttributeFilters')]
+    public function test_preserves_attribute_error_keys_and_messages(string $type, mixed $filter, string $message): void
+    {
+        $category = Category::factory()->create();
+        $attribute = $this->attribute($category, $type);
+        $this->catalog(['category' => $category->slug, 'attributes' => json_encode([$attribute->id => $filter])])
+            ->assertUnprocessable()->assertExactJsonStructure(['error' => ['code', 'message', 'details' => ['attributes.'.$attribute->id]]])->assertJsonPath('error.code', 'validation_failed')
+            ->assertJsonPath('error.details', ['attributes.'.$attribute->id => [$message]]);
+    }
+
+    public static function invalidAttributeFilters(): array
+    {
+        $format = 'Некорректный тип, формат или размер фильтра.';
+        $bounds = 'Верхняя граница должна быть не меньше нижней.';
+
+        return [
+            'filter must be object' => ['select', ['red'], 'Характеристика недоступна для выбранной категории.'],
+            'empty object' => ['integer', (object) [], $format],
+            'unknown field' => ['text', ['text' => 'x', 'extra' => 'x'], $format],
+            'selection with range' => ['decimal', ['values' => ['1'], 'min' => '1'], $format],
+            'selection must be list' => ['select', ['values' => ['one' => 'red']], $format],
+            'selection limit' => ['select', ['values' => array_fill(0, 51, 'red')], $format],
+            'selection length' => ['select', ['values' => [str_repeat('x', 256)]], $format],
+            'boolean zero' => ['boolean', ['values' => ['0']], $format],
+            'text length' => ['text', ['text' => str_repeat('x', 201)], $format],
+            'integer fraction' => ['integer', ['min' => '1.1'], $format],
+            'decimal precision' => ['decimal', ['min' => '1.000000001'], $format],
+            'decimal exponent' => ['decimal', ['min' => '1e2'], $format],
+            'exact reversed decimals' => ['decimal', ['min' => '9999999999999999.00000002', 'max' => '9999999999999999.00000001'], $bounds],
+            'negative reversed integers' => ['integer', ['min' => '-1', 'max' => '-2'], $bounds],
+            'invalid date' => ['date', ['min' => '2026-02-30'], $format],
+            'reversed dates' => ['date', ['min' => '2026-02-01', 'max' => '2026-01-01'], $bounds],
+            'null present bound' => ['integer', ['min' => null, 'max' => '1'], $format],
+        ];
+    }
+
+    public function test_preserves_structure_price_and_availability_errors_together(): void
+    {
+        $this->catalog(['attributes' => '[]', 'price_from' => '20', 'price_to' => '10'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.details.price_to', ['Верхняя граница цены должна быть не меньше нижней.'])
+            ->assertJsonPath('error.details.attributes', ['Укажите объект не более чем из 20 характеристик.']);
+        $this->catalog(['attributes' => '{', 'price_from' => '20', 'price_to' => '10'])
+            ->assertUnprocessable()->assertJsonValidationErrors('attributes', 'error.details')->assertJsonMissingPath('error.details.price_to');
+
+        $category = Category::factory()->create();
+        $foreign = $this->attribute(Category::factory()->create(), 'select');
+        $this->catalog(['category' => $category->slug, 'attributes' => json_encode([
+            $foreign->id => ['values' => ['red']], 'unknown' => (object) [],
+        ])])->assertUnprocessable()->assertJsonPath('error.details', [
+            'attributes.'.$foreign->id => ['Характеристика недоступна для выбранной категории.'],
+            'attributes.unknown' => ['Характеристика недоступна для выбранной категории.'],
+        ]);
+    }
+
+    public function test_accepts_limits_and_one_sided_ranges_and_rejects_excess_attributes(): void
+    {
+        $category = Category::factory()->create();
+        $filters = [];
+        foreach (range(1, 20) as $index) {
+            $attribute = $this->attribute($category, 'select');
+            $filters[$attribute->id] = ['values' => array_fill(0, 50, str_repeat('x', 255))];
+        }
+        // Check the 20-attribute limit independently of the JSON size limit.
+        $smallFilters = array_map(fn () => ['values' => ['x']], $filters);
+        $this->catalog(['category' => $category->slug, 'attributes' => json_encode($smallFilters)])->assertOk();
+        $smallFilters[$this->attribute($category, 'select')->id] = ['values' => ['x']];
+        $this->catalog(['category' => $category->slug, 'attributes' => json_encode($smallFilters)])
+            ->assertUnprocessable()->assertJsonPath('error.details.attributes', ['Укажите объект не более чем из 20 характеристик.']);
+        $this->catalog(['category' => $category->slug, 'attributes' => json_encode([$attribute->id => $filters[$attribute->id]])])->assertOk();
+        $this->catalog(['category' => $category->slug, 'attributes' => json_encode($filters)])->assertUnprocessable()->assertJsonValidationErrors('attributes', 'error.details');
+        $this->catalog(['category' => $category->slug, 'attributes' => '{}'])->assertOk();
+
+        foreach (['integer' => '-10', 'decimal' => '-9999999999999999.12345678', 'date' => '2024-02-29'] as $type => $bound) {
+            $attribute = $this->attribute($category, $type);
+            foreach ([['min' => $bound], ['max' => $bound], ['min' => $bound, 'max' => $bound]] as $filter) {
+                $this->catalog(['category' => $category->slug, 'attributes' => json_encode([$attribute->id => $filter])])->assertOk();
+            }
+        }
     }
 
     private function attribute(Category $category, string $type): Attribute

@@ -36,7 +36,7 @@ class CatalogController extends Controller
             $additional['filters'] = $query->filters($filters, $attributeDefinitions);
         }
 
-        return PublicCatalogProductResource::collection($query->products($filters, $attributeDefinitions))->additional($additional);
+        return PublicCatalogProductResource::collection($query->products($filters, $request->attributeFilters()))->additional($additional);
     }
 
     public function filterOptions(PublicCatalogScopeRequest $request, PublicCatalogQuery $query, PublicCatalogNavigationQuery $navigation): JsonResponse
