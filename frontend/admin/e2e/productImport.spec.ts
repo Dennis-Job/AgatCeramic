@@ -1110,3 +1110,269 @@ test('import page cache is cleared after logout and a new login', async ({
     page.getByRole('button', { name: 'previous-session.xlsx' }),
   ).toHaveCount(0)
 })
+
+const excelImportScenarios = [
+  {
+    title: 'Цены и статусы',
+    path: '/products/price-status',
+    uploadPath: '/admin/products/price-status-import',
+    statusPath: '/admin/product-price-status-imports/1',
+    templateId: 'price-status-template',
+    summary: 'Обработано:',
+  },
+  {
+    title: 'Объединить товары',
+    path: '/products/combine',
+    uploadPath: '/admin/products/group-import',
+    statusPath: '/admin/product-group-imports/1',
+    templateId: 'group-import-template',
+    summary: 'Обработано групп:',
+  },
+] as const
+
+async function attachExcelImport(page: Page) {
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'import.xlsx',
+    mimeType:
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from('mock xlsx'),
+  })
+}
+
+function excelJob(
+  status: 'pending' | 'processing' | 'completed' | 'failed',
+  overrides: Record<string, unknown> = {},
+) {
+  return {
+    id: 1,
+    status,
+    category_id: null,
+    filename: 'import.xlsx',
+    total_rows: 0,
+    processed_rows: 0,
+    created_rows: 0,
+    updated_rows: 0,
+    failed_rows: 0,
+    row_errors: [],
+    has_error_file: false,
+    error_message: null,
+    created_at: '2026-12-24T10:00:00Z',
+    started_at: null,
+    completed_at: null,
+    ...overrides,
+  }
+}
+
+for (const scenario of excelImportScenarios) {
+  test(`${scenario.title}: unknown progress, counts, partial outcome and report availability`, async ({
+    page,
+  }, testInfo) => {
+    await mockCatalogApi(page)
+    let job = excelJob('pending')
+    await page.route(`**${scenario.statusPath}`, (route) =>
+      route.fulfill({ json: { data: job } }),
+    )
+    await page.goto(scenario.path)
+    await attachExcelImport(page)
+    await page.getByRole('button', { name: 'Запустить обработку' }).click()
+    const status = page.getByRole('region', {
+      name: 'Статус импорта',
+      exact: true,
+    })
+    const progress = status.getByRole('progressbar')
+    await expect(progress).not.toHaveAttribute('value')
+    await expect(status.locator('[data-import-progress-label]')).toHaveText(
+      'Выполняется…',
+    )
+    await expect(page.locator(`#${scenario.templateId}`)).toBeDisabled()
+    await expect(page.locator('input[type="file"]')).toBeDisabled()
+    job = excelJob('processing', {
+      total_rows: 5,
+      processed_rows: 2,
+      updated_rows: 2,
+    })
+    await expect(progress).toHaveAttribute('value', '40')
+    await expect(status).toContainText(`${scenario.summary} 2 из 5.`)
+    await expect(status).toContainText('Изменено: 2. Ошибок: 0.')
+    job = excelJob('completed', {
+      total_rows: 5,
+      processed_rows: 5,
+      updated_rows: 4,
+      failed_rows: 1,
+      has_error_file: false,
+    })
+    await expect(
+      status.getByRole('heading', {
+        name: 'Обработка завершена с ошибками',
+        exact: true,
+      }),
+    ).toBeVisible()
+    await expect(progress).toHaveAttribute('value', '100')
+    await expect(
+      status.getByRole('button', { name: 'Скачать Excel с ошибками' }),
+    ).toHaveCount(0)
+    await expect(page.locator(`#${scenario.templateId}`)).toBeEnabled()
+
+    for (const hasErrorFile of [true, false]) {
+      job = excelJob('failed', {
+        failed_rows: hasErrorFile ? 0 : 2,
+        has_error_file: hasErrorFile,
+        error_message: 'Обработка остановлена. Повторите загрузку файла.',
+      })
+      await attachExcelImport(page)
+      await page.getByRole('button', { name: 'Запустить обработку' }).click()
+      await expect(
+        status.getByRole('heading', { name: 'Обработка не завершена' }),
+      ).toBeVisible()
+      await expect(
+        page.getByText('Обработка остановлена. Повторите загрузку файла.', {
+          exact: true,
+        }),
+      ).toBeVisible()
+      await expect(status.locator('.lucide-circle-check-big')).toHaveCount(0)
+      const report = status.getByRole('button', {
+        name: 'Скачать Excel с ошибками',
+      })
+      await expect(report).toHaveCount(hasErrorFile ? 1 : 0)
+      if (hasErrorFile) {
+        const download = page.waitForEvent('download')
+        await report.click()
+        expect((await download).suggestedFilename()).toMatch(/-1-errors\.xlsx$/)
+      }
+    }
+    for (const width of [320, 640, 768, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 900 })
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+      ).toBe(true)
+      await status.screenshot({
+        path: testInfo.outputPath(`failed-${width}.png`),
+      })
+    }
+    const accessibility = await new AxeBuilder({ page }).analyze()
+    expect(accessibility.violations).toEqual([])
+  })
+
+  test(`${scenario.title}: polling retry preserves keyboard focus across navigation`, async ({
+    page,
+    browserIssueGuard,
+  }, testInfo) => {
+    await mockCatalogApi(page)
+    browserIssueGuard.allowApiError(503, `/api/v1${scenario.statusPath}`)
+    await page.route(`**${scenario.statusPath}`, (route) =>
+      route.fulfill({ status: 503, json: {} }),
+    )
+    await page.goto(scenario.path)
+    await attachExcelImport(page)
+    const submit = page.getByRole('button', { name: 'Запустить обработку' })
+    await submit.focus()
+    await page.keyboard.press('Enter')
+    const status = page.getByRole('region', {
+      name: 'Статус импорта',
+      exact: true,
+    })
+    const retry = status.getByRole('button', { name: 'Обновить статус' })
+    await expect(retry).toBeVisible()
+    const uploadHeading = page.locator(
+      `#${scenario.templateId.replace('-template', '-upload-title')}`,
+    )
+    await expect(uploadHeading).toBeFocused()
+    await testInfo.attach('keyboard-focus-outline', {
+      body: JSON.stringify(
+        await uploadHeading.evaluate((element) => {
+          const style = getComputedStyle(element)
+          return { outline: style.outline, boxShadow: style.boxShadow }
+        }),
+      ),
+      contentType: 'application/json',
+    })
+    await uploadHeading.screenshot({
+      path: testInfo.outputPath('keyboard-focus.png'),
+    })
+
+    const requests = createDeferredApiRequests()
+    const recovered = requests.defer(scenario.statusPath)
+    await page.unroute(`**${scenario.statusPath}`)
+    await page.route(`**${scenario.statusPath}`, async (route) => {
+      await requests.wait(scenario.statusPath)
+      await route.fulfill({
+        json: {
+          data: excelJob('completed', {
+            total_rows: 2,
+            processed_rows: 2,
+            updated_rows: 2,
+          }),
+        },
+      })
+    })
+    await retry.focus()
+    await page.keyboard.press('Enter')
+    await recovered.requested
+    await openProductMenu(page)
+    await page
+      .getByRole('link', { name: 'Список товаров', exact: true })
+      .click()
+    const search = page.getByRole('textbox', { name: 'Поиск', exact: true })
+    await search.focus()
+    const completion = page.waitForResponse(`**${scenario.statusPath}`)
+    recovered.release()
+    await completion
+    await expect(search).toBeFocused()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await openProductMenu(page)
+    await page.getByRole('link', { name: scenario.title, exact: true }).click()
+    await expect(
+      page.getByRole('heading', { name: 'Обработка завершена', exact: true }),
+    ).toBeVisible()
+    await expect(page.getByText('import.xlsx', { exact: true })).toBeVisible()
+  })
+
+  for (const delayed of ['upload', 'status'] as const) {
+    test(`${scenario.title}: logout stops polling after a delayed ${delayed} response`, async ({
+      page,
+    }) => {
+      await page.clock.install()
+      await mockCatalogApi(page)
+      await page.route('**/admin/auth/logout', (route) =>
+        route.fulfill({ status: 204 }),
+      )
+      const requests = createDeferredApiRequests()
+      const delayedPath =
+        delayed === 'upload' ? scenario.uploadPath : scenario.statusPath
+      const blocked = requests.defer(delayedPath)
+      let polls = 0
+      await page.route(`**${scenario.uploadPath}`, async (route) => {
+        await requests.wait(scenario.uploadPath)
+        await route.fulfill({
+          status: 202,
+          json: { data: excelJob('pending') },
+        })
+      })
+      await page.route(`**${scenario.statusPath}`, async (route) => {
+        polls += 1
+        await requests.wait(scenario.statusPath)
+        await route.fulfill({ json: { data: excelJob('processing') } })
+      })
+      await page.goto(scenario.path)
+      await attachExcelImport(page)
+      await page.getByRole('button', { name: 'Запустить обработку' }).click()
+      await blocked.requested
+      await page.getByRole('button', { name: 'Меню пользователя' }).click()
+      await page.getByRole('button', { name: 'Выйти', exact: true }).click()
+      await expect(page).toHaveURL('/login')
+      const response = page.waitForResponse(`**${delayedPath}`)
+      blocked.release()
+      await response
+      await page.clock.runFor(5000)
+      expect(polls).toBe(delayed === 'upload' ? 0 : 1)
+      await expect(
+        page.getByRole('heading', { name: scenario.title, exact: true }),
+      ).toHaveCount(0)
+      await expect(
+        page.getByText('Файл обрабатывается в фоне.', { exact: false }),
+      ).toHaveCount(0)
+    })
+  }
+}

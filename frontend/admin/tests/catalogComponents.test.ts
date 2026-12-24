@@ -35,11 +35,16 @@ describe('products feature boundaries', () => {
     const source = readSource(
       '../src/features/products/components/ProductPriceStatusImportWorkspace.vue',
     )
+    const shared = readSource(
+      '../src/features/products/components/ProductExcelImportWorkspace.vue',
+    )
 
-    expect(source).toMatch(/<UiAlert\s+tone="info"/)
-    expect(source).toMatch(/<UiFileDropzone[\s\S]*?format-label="XLSX"/)
+    expect(source).toContain('<ProductExcelImportWorkspace')
+    expect(shared).toMatch(/<UiAlert\s+tone="info"/)
+    expect(shared).toMatch(/<UiFileDropzone[\s\S]*?format-label="XLSX"/)
+    expect(shared).toContain(':description="fileDescription"')
     expect(source).toMatch(
-      /description="XLSX до 10 МБ\. Строки с ошибками не помешают обработать остальные\."/,
+      /file-description="XLSX до 10 МБ\. Строки с ошибками не помешают обработать остальные\."/,
     )
   })
 
@@ -90,6 +95,7 @@ describe('products feature boundaries', () => {
       'ProductImportWorkspace.vue',
       'ProductGroupImportWorkspace.vue',
       'ProductPriceStatusImportWorkspace.vue',
+      'ProductExcelImportWorkspace.vue',
     ]
 
     for (const componentName of componentNames) {

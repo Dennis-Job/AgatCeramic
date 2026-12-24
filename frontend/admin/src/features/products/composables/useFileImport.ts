@@ -25,6 +25,7 @@ export function useFileImport<T extends ImportJob>(
   const pollingError = ref(false)
   let timer: ReturnType<typeof setTimeout> | undefined
   let disposed = false
+  let polling = false
 
   const finished = computed(
     () =>
@@ -55,7 +56,9 @@ export function useFileImport<T extends ImportJob>(
   }
 
   async function poll(id: number) {
-    if (disposed) return
+    if (disposed || polling || finished.value || result.value?.id !== id) return
+    if (timer) clearTimeout(timer)
+    polling = true
     pollingError.value = false
     try {
       const current = await options.getStatus(id)
@@ -70,12 +73,15 @@ export function useFileImport<T extends ImportJob>(
       }, options.pollInterval ?? 1500)
     } catch {
       if (!disposed) pollingError.value = true
+    } finally {
+      polling = false
     }
   }
 
   async function upload() {
-    if (!file.value || busy.value) return
+    if (disposed || !file.value || busy.value) return
     clearFeedback()
+    pollingError.value = false
     const validationError = options.validate(file.value)
     if (validationError) {
       error.value = validationError
@@ -84,9 +90,13 @@ export function useFileImport<T extends ImportJob>(
     uploading.value = true
     result.value = null
     try {
-      result.value = await options.upload(file.value)
-      void poll(result.value.id)
+      const current = await options.upload(file.value)
+      if (disposed) return
+      result.value = current
+      if (finished.value) options.onCompleted()
+      else void poll(current.id)
     } catch (reason) {
+      if (disposed) return
       error.value =
         reason instanceof Error ? reason.message : options.uploadError
     } finally {
@@ -100,15 +110,18 @@ export function useFileImport<T extends ImportJob>(
     failureMessage: string,
     preserveNotice = false,
   ) {
-    if (downloading.value) return
+    if (disposed || downloading.value) return
     downloading.value = true
     error.value = ''
     if (!preserveNotice) notice.value = ''
     try {
-      saveDownload(await request())
+      const download = await request()
+      if (disposed) return
+      saveDownload(download)
       notice.value =
         typeof successNotice === 'function' ? successNotice() : successNotice
     } catch (reason) {
+      if (disposed) return
       error.value = reason instanceof Error ? reason.message : failureMessage
     } finally {
       downloading.value = false

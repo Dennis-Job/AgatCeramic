@@ -15,6 +15,10 @@ const props = defineProps<{
   progressLabel: string
   busy: boolean
   pollingError: boolean
+  labels?: { success: string; partial: string; failed: string }
+  backgroundHint?: string
+  failureTone?: 'warning' | 'error'
+  showPendingSummary?: boolean
 }>()
 defineEmits<{ retry: [] }>()
 
@@ -32,9 +36,11 @@ const outcome = computed(() => {
     :class="
       outcome === 'success'
         ? 'border-success-200 bg-success-50'
-        : outcome
-          ? 'border-warning-200 bg-warning-50'
-          : 'border-gray-200 bg-gray-25'
+        : outcome === 'failed' && failureTone === 'error'
+          ? 'border-error-200 bg-error-50'
+          : outcome
+            ? 'border-warning-200 bg-warning-50'
+            : 'border-gray-200 bg-gray-25'
     "
   >
     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -60,21 +66,23 @@ const outcome = computed(() => {
           />
           {{
             outcome === 'failed'
-              ? 'Загрузка не завершена'
+              ? (labels?.failed ?? 'Загрузка не завершена')
               : outcome === 'partial'
-                ? 'Загрузка завершена с ошибками'
-                : 'Загрузка завершена'
+                ? (labels?.partial ?? 'Загрузка завершена с ошибками')
+                : (labels?.success ?? 'Загрузка завершена')
           }}
         </h3>
-        <slot name="summary" />
       </template>
       <p v-else class="mt-2 text-sm text-gray-500">{{ statusText }}</p>
+      <slot v-if="outcome || showPendingSummary" name="summary" />
     </div>
     <slot v-if="outcome" name="details" />
     <template v-else>
       <p v-if="busy" class="mt-3 text-xs text-gray-500">
-        Можно перейти на другую страницу — обработка продолжится. Вернитесь в
-        «Товары» → «Добавить массово товары», чтобы посмотреть результат.
+        {{
+          backgroundHint ??
+          'Можно перейти на другую страницу — обработка продолжится. Вернитесь в «Товары» → «Добавить массово товары», чтобы посмотреть результат.'
+        }}
       </p>
       <UiAlert v-if="visible && pollingError" class="mt-3">
         Не удалось получить статус. Обработка на сервере продолжается.

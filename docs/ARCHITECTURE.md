@@ -252,6 +252,20 @@ Vue 3 SPA на TypeScript, Vite, Vue Router и Pinia использует дек
 происходят до запроса кода защищённого экрана. Три рабочие области импорта
 удерживаются в `KeepAlive` между SPA-переходами в рамках сессии и набора прав.
 
+Excel-сценарии цен/статусов и групп используют общие шаги
+[ProductExcelImportWorkspace](../frontend/admin/src/features/products/components/ProductExcelImportWorkspace.vue)
+и [useProductExcelImport](../frontend/admin/src/features/products/composables/useProductExcelImport.ts).
+Тексты и API каждого сценария остаются в его workspace/composable. Общий
+[ProductImportStatus](../frontend/admin/src/features/products/components/ProductImportStatus.vue)
+показывает состояние и результат также для товаров и ZIP с изображениями;
+отчёт доступен по `has_error_file`, а `failed` не показывает значок успеха.
+Прогресс рассчитан одной функцией для строк Excel и папок ZIP; без известного
+итога активное задание показывает неопределённый прогресс.
+[useFileImport](../frontend/admin/src/features/products/composables/useFileImport.ts)
+владеет передачей файла, скачиванием и последовательным опросом. После сетевого
+сбоя опрос возобновляется явно; уход на другой SPA-маршрут сохраняет задание,
+а размонтирование при выходе из сессии прекращает опрос и применение поздних ответов.
+
 Если чанк текущего перехода недоступен, [App.vue](../frontend/admin/src/App.vue)
 показывает диалог Seller UI-kit. При SPA-переходе можно остаться на открытой
 странице. Действие «Обновить страницу» повторно открывает целевой адрес с

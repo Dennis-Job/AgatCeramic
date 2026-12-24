@@ -20,6 +20,72 @@
 
 ## Декабрь 2026
 
+### TASK-A155 — Общие шаги и результат импорта Excel в Admin
+
+- **Дата завершения.** 2026-12-24.
+- **Исходный план.** Объединить повторяющиеся шаги, результат, прогресс, скачивание
+  шаблона/отчёта и возврат фокуса в Excel-сценариях цен/статусов и групп.
+- **Результат.** Общие `ProductExcelImportWorkspace` и `useProductExcelImport`
+  оставляют тексты и API в сценарных workspace/composables. Переиспользован
+  `ProductImportStatus`; при `failed` нет значка успеха, кнопка отчёта и запрос
+  зависят от `has_error_file`, а не числа ошибок. Прогресс строк Excel и папок ZIP
+  рассчитывается одной функцией, неизвестный итог остаётся неопределённым.
+  `useFileImport` исключает параллельный опрос, лишний таймер и повторный запрос
+  после конечного ответа; поздние upload/status/download после размонтирования
+  не применяются. KeepAlive сохраняет фоновое задание при SPA-переходах. Общий
+  возврат фокуса не обращается к отключённой кнопке и не забирает фокус другой страницы.
+  Сохранены маршруты, права, тексты сценариев, API, утверждённые цвета и сценарии товаров/ZIP.
+  Backend, OpenAPI и схема БД не менялись.
+- **Фиксация поведения.** До изменений прошли 6 прежних workflow-тестов;
+  дополнительно зафиксированы успех и частичный результат обоих Excel-сценариев.
+  Воспроизведены значок успеха при failed импорта цен и проблемы жизненного цикла
+  опроса/поздней загрузки. Итоговые 31 целевой unit-тест покрывают результат,
+  доступность отчёта, границы прогресса, шаблон/отчёт, сетевой отказ скачивания
+  с повтором, дубли опроса и закрытие во время upload/status/download.
+  Проверка архитектуры компонентов прослеживает UI-kit через новый общий workspace.
+- **Проверки Admin.** `npm run check` прошёл: ESLint без предупреждений,
+  Prettier, 419 unit-тестов в 70 файлах, TypeScript и production-сборка Vite.
+  Прошли 30 Playwright-сценариев Chromium: товары/ZIP, оба Excel-сценария,
+  ожидание/неизвестный итог/прогресс/успех/частичный результат/сбой, скачивание,
+  сетевой отказ опроса и повтор, смена вкладок и маршрутов, клавиатура и фокус,
+  права и выход из сессии с задержанным upload/status. Проверены пять ширин
+  320, 640, 768, 1024 и 1280 px, overflow и axe с утверждённым контрактом палитры.
+  Решение сверено с Vue 3.5.44 из lock-файла и официальной документацией по
+  [effectScope/onScopeDispose](https://vuejs.org/api/reactivity-advanced.html#effectscope)
+  и [жизненному циклу KeepAlive](https://vuejs.org/api/composition-api-lifecycle.html#onactivated).
+- **Code Quality Guard.** Независимое ревью исходников, потребителей, тестов и повторная
+  проверка дополнений завершились без блокирующих замечаний; ревьюер отдельно
+  запустил 57 workflow/component-тестов. Рекомендации по скачиванию закрыты тестами.
+  Изменённые Vue-компоненты меньше 300 строк, script setup меньше 150,
+  composables меньше 200, вложенные обработчики меньше 40. Тела фабрик composables
+  больше 40 строк оставлены целыми: они координируют одно состояние и возвращают
+  его публичный интерфейс; механическое разделение не улучшает ответственность.
+- **UI Design Guard.** Независимое ревью кода и фактических Chromium-снимков default,
+  processing, partial и failed на пяти ширинах прошло без блокирующих замечаний.
+  Проверены сохранение палитры, UI-kit, отсутствие overflow, отчёт, отсутствие успеха
+  при failed, активные/отключённые состояния и видимый клавиатурный фокус.
+  Рекомендация унифицировать outline заголовков через `admin-focus` необязательна:
+  текущий browser outline видим, стили сохранены.
+- **Ограничения.** Браузерные проверки используют локальную production-сборку с mock API;
+  реальный backend/worker и внешнее окружение не проверялись. Полная проверка
+  repository hygiene сохраняет пять прежних ошибок ссылок; чистая копия исходной
+  `b7e75ed2` подтверждает их и ещё четыре ссылки на локальные артефакты —
+  [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  Новых ошибок ссылок нет. `git diff --check` прошёл.
+- **Файлы.** [Общий workspace](../frontend/admin/src/features/products/components/ProductExcelImportWorkspace.vue),
+  [цены/статусы](../frontend/admin/src/features/products/components/ProductPriceStatusImportWorkspace.vue),
+  [группы](../frontend/admin/src/features/products/components/ProductGroupImportWorkspace.vue),
+  [статус](../frontend/admin/src/features/products/components/ProductImportStatus.vue),
+  [общий Excel workflow](../frontend/admin/src/features/products/composables/useProductExcelImport.ts),
+  [сценарий цен](../frontend/admin/src/features/products/composables/useProductPriceStatusImport.ts),
+  [сценарий групп](../frontend/admin/src/features/products/composables/useProductGroupImport.ts),
+  [передача/опрос/скачивание](../frontend/admin/src/features/products/composables/useFileImport.ts),
+  [товары/ZIP](../frontend/admin/src/features/products/composables/useProductImport.ts),
+  [прогресс](../frontend/admin/src/features/products/utils/importProgress.ts),
+  [unit](../frontend/admin/tests/productImportWorkflow.test.ts),
+  [границы компонентов](../frontend/admin/tests/catalogComponents.test.ts),
+  [E2E](../frontend/admin/e2e/productImport.spec.ts), [архитектура](../docs/ARCHITECTURE.md).
+
 ### TASK-A154 — Подготовка данных и представление выдачи каталога
 
 - **Дата завершения.** 2026-12-24.

@@ -19,6 +19,7 @@ import {
   validateZipImport,
 } from '../validation/importFiles'
 import { useFileImport } from './useFileImport'
+import { calculateImportProgress } from '../utils/importProgress'
 
 export function useProductImport(onCompleted: () => void) {
   const tab = ref<'products' | 'images'>('products')
@@ -58,7 +59,7 @@ export function useProductImport(onCompleted: () => void) {
       (productImport.result.value?.updated_rows ?? 0),
   )
   const progress = computed(() =>
-    calculateProgress(
+    calculateImportProgress(
       productImport.result.value?.status,
       productImport.result.value?.processed_rows ?? 0,
       productImport.result.value?.total_rows ?? 0,
@@ -66,7 +67,7 @@ export function useProductImport(onCompleted: () => void) {
     ),
   )
   const imageProgress = computed(() =>
-    calculateProgress(
+    calculateImportProgress(
       imageImport.result.value?.status,
       imageImport.result.value?.processed_folders ?? 0,
       imageImport.result.value?.total_folders ?? 0,
@@ -158,18 +159,4 @@ export function useProductImport(onCompleted: () => void) {
     uploadProducts,
     downloadImageErrors,
   }
-}
-
-function calculateProgress(
-  status: 'pending' | 'processing' | 'completed' | 'failed' | undefined,
-  processed: number,
-  total: number,
-  uploading: boolean,
-) {
-  if (uploading) return undefined
-  if (status === 'completed') return 100
-  if (total > 0)
-    return Math.max(0, Math.min(100, Math.round((processed / total) * 100)))
-  if (status === 'pending' || status === 'processing') return undefined
-  return 0
 }
