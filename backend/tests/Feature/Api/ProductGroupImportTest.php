@@ -94,6 +94,54 @@ class ProductGroupImportTest extends TestCase
         $this->assertSame(2, $import->fresh()->processed_rows);
     }
 
+    public function test_late_composition_error_rolls_back_earlier_group_and_audit_and_can_be_retried(): void
+    {
+        $actor = $this->actor(['imports.manage', 'catalog.manage']);
+        [, $axis, $products] = $this->products(4);
+        $old = ProductGroup::factory()->create(['code' => 'OLD', 'name' => 'Original']);
+        $old->axes()->attach($axis);
+        $old->products()->attach([$products[0]->id, $products[1]->id]);
+        $path = $this->workbook([
+            'Группы' => [$this->groupHeaders(),
+                ['Изменить', 'OLD', 'OLD', 'OLD', 'Changed', $axis->name],
+                ['Создать', 'NEW', '', 'NEW', 'New', $axis->name]],
+            'Состав' => [['Ключ группы', 'SKU'], ['OLD', $products[0]->sku], ['OLD', $products[1]->sku],
+                ['NEW', $products[2]->sku], ['NEW', $products[3]->sku]],
+        ]);
+        try {
+            $import = ProductImport::query()->create(['user_id' => $actor->id, 'original_filename' => 'late.xlsx',
+                'disk' => 'local', 'path' => 'unused', 'status' => 'pending', 'operation' => 'group']);
+            $service = app(ProductGroupImportService::class);
+            $service->initialize($import, $path);
+            $this->assertSame(0, $import->fresh()->failed_rows);
+            $this->assertSame('Original', $old->fresh()->name);
+            $this->assertDatabaseCount('audit_logs', 0);
+            // The workbook passed preflight, then an axis value changed before execution.
+            $products[3]->attributeValues()->where('attribute_id', $axis->id)->delete();
+            $service->process($import);
+            $service->process($import);
+            $this->assertSame('Original', $old->fresh()->name);
+            $this->assertEqualsCanonicalizing([$products[0]->id, $products[1]->id], $old->products()->pluck('products.id')->all());
+            $this->assertDatabaseMissing('product_groups', ['code' => 'NEW']);
+            $this->assertDatabaseCount('audit_logs', 0);
+            $this->assertSame(1, $import->fresh()->failed_rows);
+            $this->assertSame(0, $import->fresh()->updated_rows);
+            $this->assertSame(0, $import->fresh()->created_rows);
+            $this->assertStringContainsString('не заполнено значение', implode(' ', $import->rowErrors()->sole()->messages));
+
+            $products[3]->attributeValues()->create(['attribute_id' => $axis->id, 'value' => 'repaired']);
+            $retry = $import->replicate(['total_rows', 'processed_rows', 'failed_rows', 'created_rows', 'updated_rows']);
+            $retry->save();
+            $service->initialize($retry, $path);
+            $service->process($retry);
+            $this->assertSame('Changed', $old->fresh()->name);
+            $this->assertDatabaseHas('product_groups', ['code' => 'NEW']);
+            $this->assertDatabaseCount('audit_logs', 2);
+        } finally {
+            @unlink($path);
+        }
+    }
+
     public function test_generated_template_ignores_hidden_axis_dropdown_rows_when_reimported(): void
     {
         Storage::fake('local');
