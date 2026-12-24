@@ -5,9 +5,9 @@ import UiField from '../../../components/ui/UiField.vue'
 import UiInput from '../../../components/ui/UiInput.vue'
 import UiTextarea from '../../../components/ui/UiTextarea.vue'
 import MediaImageEditor from '../../media/components/MediaImageEditor.vue'
-import type { HomePageContent } from '../types/homepage.types'
+import type { ContentPage } from '../types/page.types'
 
-const model = defineModel<HomePageContent['seo']>({ required: true })
+const model = defineModel<NonNullable<ContentPage['seo']>>({ required: true })
 defineProps<{ disabled?: boolean }>()
 const emit = defineEmits<{
   pending: [value: boolean]

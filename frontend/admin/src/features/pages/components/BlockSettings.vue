@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import UiField from '../../../components/ui/UiField.vue'
 import UiInput from '../../../components/ui/UiInput.vue'
 import UiRichTextEditor from '../../../components/ui/UiRichTextEditor.vue'
-import HomePageBodyEditor from '../../homepage/components/HomePageBodyEditor.vue'
+import PageBodyEditor from './PageBodyEditor.vue'
 import type { BodyContent, PageBlock } from '../types/block.types'
 import { blankBlockData } from '../validation/blocks'
 import AccordionBlockEditor from './AccordionBlockEditor.vue'
@@ -60,7 +60,7 @@ const body = computed<BodyContent>(() => ({
       :catalog="block.data"
       :disabled="disabled"
     />
-    <HomePageBodyEditor
+    <PageBodyEditor
       v-else
       :content="body"
       :section="block.type"

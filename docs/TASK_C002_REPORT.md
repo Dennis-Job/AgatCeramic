@@ -132,7 +132,7 @@ pixel-diff threshold не менялись. В обоих окружениях �
 - [frontend/admin/e2e/adminBaseline.spec.ts-snapshots/route-content-error-chromium-win32.png](../frontend/admin/e2e/adminBaseline.spec.ts-snapshots/route-content-error-chromium-win32.png)
 - [frontend/admin/e2e/adminBaseline.spec.ts-snapshots/route-content-loading-chromium-linux.png](../frontend/admin/e2e/adminBaseline.spec.ts-snapshots/route-content-loading-chromium-linux.png)
 - [frontend/admin/e2e/adminBaseline.spec.ts-snapshots/route-content-loading-chromium-win32.png](../frontend/admin/e2e/adminBaseline.spec.ts-snapshots/route-content-loading-chromium-win32.png)
-- [frontend/admin/src/features/homepage/components/HomePageWorkspace.vue](../frontend/admin/src/features/homepage/components/HomePageWorkspace.vue)
+- [HomePageWorkspace.vue (текущее расположение)](../frontend/admin/src/features/pages/components/HomePageWorkspace.vue)
 - [frontend/admin/src/features/homepage/composables/useHomePage.ts](../frontend/admin/src/features/homepage/composables/useHomePage.ts)
 - [frontend/admin/src/features/homepage/services/homepage.ts](../frontend/admin/src/features/homepage/services/homepage.ts)
 - [frontend/admin/src/features/homepage/types/homepage.types.ts](../frontend/admin/src/features/homepage/types/homepage.types.ts)

@@ -3,7 +3,7 @@ import { createPinia } from 'pinia'
 import { describe, expect, it } from 'vitest'
 import { reactive } from 'vue'
 import UiField from '../src/components/ui/UiField.vue'
-import HomePageBodyEditor from '../src/features/homepage/components/HomePageBodyEditor.vue'
+import PageBodyEditor from '../src/features/pages/components/PageBodyEditor.vue'
 import { blankBlockData } from '../src/features/pages/validation/blocks'
 
 describe('independent homepage banner collections', () => {
@@ -11,7 +11,7 @@ describe('independent homepage banner collections', () => {
     const content = reactive(blankBlockData())
     content.materials.items = [{ ...content.categories.items[0]! }]
     const menuBefore = JSON.stringify(content.materials)
-    const wrapper = mount(HomePageBodyEditor, {
+    const wrapper = mount(PageBodyEditor, {
       props: { section: 'categories', content },
       global: { plugins: [createPinia()] },
     })
@@ -56,7 +56,7 @@ describe('independent homepage banner collections', () => {
         link_url: '/catalog/second',
       },
     ]
-    const wrapper = mount(HomePageBodyEditor, {
+    const wrapper = mount(PageBodyEditor, {
       props: { section: 'materials', content },
       global: { plugins: [createPinia()] },
     })
@@ -95,7 +95,7 @@ describe('independent homepage banner collections', () => {
       ...content.materials,
       items: [{ ...content.categories.items[0]!, name: 'Баннер меню' }],
     }
-    const wrapper = mount(HomePageBodyEditor, {
+    const wrapper = mount(PageBodyEditor, {
       props: { section: 'materials', content },
       global: { plugins: [createPinia()] },
     })

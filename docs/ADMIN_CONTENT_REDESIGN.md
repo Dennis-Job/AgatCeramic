@@ -22,7 +22,7 @@ API, миграции, backend, Nuxt-код, зависимости не мен�
 | Область                 | Файлы                                                                                                                        |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | Shared layout и вкладки | `AdminWorkspace.vue`, `AdminEditorLayout.vue`, новый `components/ui/UiTabs.vue`                                              |
-| Страницы                | `features/pages/components/PagesWorkspace.vue`, `PageBlocksEditor.vue`, `features/homepage/components/HomePageWorkspace.vue` |
+| Страницы                | `features/pages/components/PagesWorkspace.vue`, `PageBlocksEditor.vue`, `HomePageWorkspace.vue`, `PageBodyEditor.vue`, `PageSeoEditor.vue` |
 | Оформление/preview      | `features/appearance/components/AppearanceWorkspace.vue`, `features/content-preview/components/DraftPreview.vue`             |
 | UI-kit                  | `components/shared/UiKitShowcase.vue`, `UI_KIT.md`, `tests/uiKitShowcase.test.ts`                                            |
 | E2E                     | `content-blocks`, `contentWorkspaces`, `pages`, `homepage`, `containerLayout`, `adminBaseline`, `e2e-preview/contentPreview` |

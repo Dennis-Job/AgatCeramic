@@ -6,16 +6,20 @@ import UiNotification from '../../../components/ui/UiNotification.vue'
 import UiBadge from '../../../components/ui/UiBadge.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
 import UiLoadingState from '../../../components/ui/UiLoadingState.vue'
-import PageBlocksEditor from '../../pages/components/PageBlocksEditor.vue'
-import { getPage } from '../../pages/services/pages'
-import type { ContentPage } from '../../pages/types/page.types'
-import { getHomePage } from '../services/homepage'
+import PageBlocksEditor from './PageBlocksEditor.vue'
+import { getPage } from '../services/pages'
+import type { ContentPage } from '../types/page.types'
+import type {
+  HomePageWorkspaceBindings,
+  PageEditorHandle,
+} from '../types/editor.types'
+import { getHomePage } from '../../homepage/services/homepage'
 
 const props = withDefaults(defineProps<{ embedded?: boolean }>(), {
   embedded: false,
 })
-const editor = ref<InstanceType<typeof PageBlocksEditor> | null>(null)
-defineExpose({ editor })
+const editor = ref<PageEditorHandle | null>(null)
+defineExpose({ editor } satisfies HomePageWorkspaceBindings)
 
 const emit = defineEmits<{
   saved: [page: ContentPage]

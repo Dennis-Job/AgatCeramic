@@ -14,7 +14,11 @@ import UiPagination from '../../../components/ui/UiPagination.vue'
 import { usePages } from '../composables/usePages'
 import { getPage } from '../services/pages'
 import type { ContentPage } from '../types/page.types'
-import HomePageWorkspace from '../../homepage/components/HomePageWorkspace.vue'
+import HomePageWorkspace from './HomePageWorkspace.vue'
+import type {
+  HomePageWorkspaceHandle,
+  PageEditorHandle,
+} from '../types/editor.types'
 import PageFormDialog from './PageFormDialog.vue'
 import { systemPageSlugs } from '../validation/page'
 import PageBlocksEditor from './PageBlocksEditor.vue'
@@ -28,8 +32,8 @@ const fetchedPage = ref<ContentPage | null>(null)
 const selectedLoading = ref(false)
 const selectedError = ref('')
 const blocksPending = ref(false)
-const blockEditor = ref<InstanceType<typeof PageBlocksEditor> | null>(null)
-const homeEditor = ref<InstanceType<typeof HomePageWorkspace> | null>(null)
+const blockEditor = ref<PageEditorHandle | null>(null)
+const homeEditor = ref<HomePageWorkspaceHandle | null>(null)
 const homePage = ref<ContentPage | null>(null)
 const activeEditor = computed(() =>
   isHomeSelected.value ? homeEditor.value?.editor : blockEditor.value,

@@ -31,11 +31,12 @@ import UiEmptyState from '../../../components/ui/UiEmptyState.vue'
 import UiSelect from '../../../components/ui/UiSelect.vue'
 import ConfirmDialog from '../../../components/shared/ConfirmDialog.vue'
 import type { ContentPage } from '../types/page.types'
+import type { PageEditorBindings } from '../types/editor.types'
 import type { BlockType } from '../types/block.types'
 import { blockLabels, canAddBlock } from '../validation/blocks'
 import { usePageBlocks } from '../composables/usePageBlocks'
 import BlockSettings from './BlockSettings.vue'
-import HomePageSeoEditor from '../../homepage/components/HomePageSeoEditor.vue'
+import PageSeoEditor from './PageSeoEditor.vue'
 import PageIntroEditor from './PageIntroEditor.vue'
 
 const props = withDefaults(
@@ -146,7 +147,7 @@ defineExpose({
   pending: editor.pending,
   busy: computed(() => editor.busy.value || editor.resourceBusy.value),
   resourceDirty: editor.resourceDirty,
-})
+} satisfies PageEditorBindings)
 onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', beforeUnload)
   emit('pending', false)
@@ -452,7 +453,7 @@ onBeforeUnmount(() => {
             сохраняет заполненные поля.
           </p>
         </UiCard>
-        <HomePageSeoEditor
+        <PageSeoEditor
           :key="page.id"
           v-model="editor.form.value.seo"
           :disabled="editor.busy.value || editor.resourceBusy.value"

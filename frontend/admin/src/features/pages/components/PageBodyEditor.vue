@@ -6,8 +6,8 @@ import UiField from '../../../components/ui/UiField.vue'
 import UiInput from '../../../components/ui/UiInput.vue'
 import UiTextarea from '../../../components/ui/UiTextarea.vue'
 import MediaImageEditor from '../../media/components/MediaImageEditor.vue'
-import type { BodyContent } from '../../pages/types/block.types'
-import type { HomeBannerItem } from '../types/homepage.types'
+import type { BodyContent } from '../types/block.types'
+import type { HomeBannerItem } from '../../homepage/types/homepage.types'
 
 const props = defineProps<{
   content: BodyContent

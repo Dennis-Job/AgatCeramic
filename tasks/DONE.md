@@ -20,6 +20,56 @@
 
 ## Декабрь 2026
 
+### TASK-A156 — Границы редакторов страниц и главной
+
+- **Дата завершения.** 2026-12-24.
+- **Исходный план.** Устранить встречные импорты внутренних компонентов `pages` и
+  `homepage`, определить владельца общих редакторов блоков и SEO и типизированный интерфейс.
+- **Результат.** Редакторы `PageBlocksEditor`, `PageBodyEditor`, `PageSeoEditor` и композиция
+  `HomePageWorkspace` принадлежат `pages`. Прежние `HomePageBodyEditor` и `HomePageSeoEditor`
+  перенесены и переименованы без копий и адаптеров. Дополнительно перенесён редактор body:
+  его импорт из `BlockSettings` и обратная зависимость от `BodyContent` тоже замыкали модули.
+  Осталась одна зависимость `pages → homepage` через сервис и типы API, обратных импортов нет.
+  Команды и состояния `PageEditorBindings`/`PageEditorHandle` и интерфейс вложенного редактора
+  главной проверяются через `satisfies` в `defineExpose` и общую сборку TypeScript.
+  Общие редакторы остаются предметными компонентами, вне UI-kit. Маршруты, права, черновик,
+  публикация, preview и независимые pending/uploading медиа сохранены; backend/API/БД не менялись.
+- **Фиксация поведения.** До переноса на `e331aae1` прошли сборка, 16 профильных unit-тестов
+  и 31 production Playwright-сценарий. Добавлены проверки загрузки канонической главной,
+  embedded/самостоятельного режима, передачи saved/pending и ошибки с повтором, а также
+  независимых pending/uploading SEO-изображения с сохранением текстовых метаданных.
+- **Проверки Admin.** Итоговый `npm run check` прошёл: ESLint без предупреждений, Prettier,
+  423 unit-теста в 71 файле, `vue-tsc` и Vite production build. Прошёл 41 профильный
+  Chromium-сценарий: 31 для страниц/главной/блоков/SEO/вступления/рабочих областей и 10 для
+  прав и навигации. Проверены прямые ссылки, сохранение, preview, отдельная публикация,
+  медиа, unsaved guards, клавиатура и focus, axe, ширины 320/640/768/1024/1280 px.
+  Решение сверено с Vue 3.5.44 из lock-файла и документацией по
+  [defineExpose и распаковке refs](https://vuejs.org/api/sfc-script-setup#defineexpose).
+- **Code Quality Guard.** Независимый ревьюер проверил исходники, потребителей, тесты,
+  зависимости и ветви сохранения/публикации/медиа. Замечание к неисполняемой type-проверке
+  в Vitest устранено: контракт проверяется непосредственно в собираемом `src`, тест удалён;
+  исправление подтверждено ревьюером. Блокирующих замечаний нет. Прежние превышения
+  размеров `PagesWorkspace` и `PageBlocksEditor`, включая script setup последнего, оставлены
+  для TASK-A157; 405 строк `PageBodyEditor` — прежние типизированные секции без новой логики,
+  разбор учтён в TASK-A167. Дальнейшее разделение не входит в изменение границ модулей.
+- **UI Design Guard.** Независимое ревью принято. Шаблоны трёх перенесённых компонентов
+  совпадают с исходными, все 66 итоговых PNG побайтово совпадают с baseline. Ревьюер визуально
+  проверил SEO 320 px, баннеры 640 px, блоки 768 px, настройки 1024 px и главную 1280 px.
+  Палитра и стили сохранены; новых визуальных дефектов нет.
+- **Ограничения.** Браузерные проверки используют локальную production-сборку с mock API
+  и тестовым HTML в preview iframe; реальный Laravel/Nuxt, внешний стенд и полный E2E suite
+  не запускались. Штатный repository hygiene в read-only Python Docker сохраняет пять
+  прежних ошибок ссылок TASK-A170. Чистый `git archive e331aae1` подтверждает все пять
+  и ещё четыре ссылки на незакоммиченные локальные артефакты, уже учтённые в той же задаче.
+  Новых ошибок ссылок нет; `git diff --check` прошёл.
+- **Файлы.** [Контракт редактора](../frontend/admin/src/features/pages/types/editor.types.ts),
+  [HomePageWorkspace](../frontend/admin/src/features/pages/components/HomePageWorkspace.vue),
+  [PageBodyEditor](../frontend/admin/src/features/pages/components/PageBodyEditor.vue),
+  [PageSeoEditor](../frontend/admin/src/features/pages/components/PageSeoEditor.vue),
+  `PagesWorkspace.vue`, `PageBlocksEditor.vue`, `BlockSettings.vue`, `views/HomePageView.vue`,
+  `tests/homePageWorkspace.test.ts`, `tests/pageSeo.test.ts`, `tests/homeBannerBlocks.test.ts`;
+  правила Admin, карта редактора и историческая ссылка в `TASK_C002_REPORT.md` обновлены.
+
 ### TASK-A155 — Общие шаги и результат импорта Excel в Admin
 
 - **Дата завершения.** 2026-12-24.
