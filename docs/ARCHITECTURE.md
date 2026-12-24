@@ -113,6 +113,16 @@ Laravel регистрирует публичные и администрати�
   номера строк и лимиты, исключает скрытые справочники и формирует ошибки неполного состава.
   Отсутствие индивидуальных колонок отличается от пустого списка ролей. Планирование
   изменений и запись остаются у `ProductGroupChangePlanner` и `ProductGroupImportService`.
+- Экспортом товаров управляет [ProductExportService](../backend/app/Services/ProductExportService.php):
+  он подготавливает колонки и выборку с прежними фильтрами, загружает связи порциями
+  по 500 товаров, записывает аудит после успешного закрытия книги и удаляет временный
+  файл при ошибке записи или аудита. [ProductExportColumns](../backend/app/Support/ProductExportColumns.php)
+  сохраняет упорядоченные характеристики и число колонок изображений;
+  [ProductExportRowMapper](../backend/app/Services/ProductExportRowMapper.php) преобразует
+  загруженный товар в строки «Товары» и «SEO товаров», включая подписи и экранирование
+  списков. [ProductExportWorkbookWriter](../backend/app/Services/ProductExportWorkbookWriter.php)
+  настраивает три листа, оформление и фильтры, потоково записывает строки и закрывает
+  writer при успехе и отказе. После выдачи файла его удаление остаётся у HTTP response.
 - Шаблоны цен, групп и категории, отчёты ошибок цен и групп и экспорт товаров
   используют [ExcelWorkbookFormat](../backend/app/Support/ExcelWorkbookFormat.php)
   для создания ячеек и общего стиля заголовка. Исходные строки остаются текстом,

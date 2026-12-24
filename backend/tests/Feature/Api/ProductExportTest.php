@@ -3,10 +3,14 @@
 namespace Tests\Feature\Api;
 
 use App\Models\Attribute;
+use App\Models\AttributeGroup;
+use App\Models\AuditLog;
 use App\Models\Category;
 use App\Models\Permission;
 use App\Models\Product;
 use App\Models\ProductAttributeValue;
+use App\Models\ProductCollection;
+use App\Models\ProductGroup;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\ProductImportService;
@@ -146,6 +150,131 @@ class ProductExportTest extends TestCase
 
         $this->assertCount(1, $rows);
         $this->assertSame(['SKU', 'Артикул', 'Штрихкод', 'Название', 'Описание'], array_slice($rows[0], 0, 5));
+    }
+
+    public function test_attribute_columns_and_seo_rows_follow_group_and_attribute_order_without_legacy_collection(): void
+    {
+        $later = AttributeGroup::factory()->create(['name' => 'Later', 'sort_order' => 20]);
+        $beta = AttributeGroup::factory()->create(['name' => 'Beta', 'sort_order' => 10]);
+        $alpha = AttributeGroup::factory()->create(['name' => 'Alpha', 'sort_order' => 10]);
+        Attribute::factory()->create(['name' => 'Ungrouped B', 'slug' => 'ungrouped-b', 'sort_order' => 0]);
+        Attribute::factory()->create(['name' => 'Ungrouped A', 'slug' => 'ungrouped-a', 'sort_order' => 0]);
+        Attribute::factory()->create(['attribute_group_id' => $later->id, 'name' => 'Later value', 'slug' => 'later-value', 'sort_order' => 0]);
+        Attribute::factory()->create(['attribute_group_id' => $beta->id, 'name' => 'Beta value', 'slug' => 'beta-value', 'sort_order' => 0]);
+        Attribute::factory()->create(['attribute_group_id' => $alpha->id, 'name' => 'Alpha B', 'slug' => 'alpha-b', 'sort_order' => 10]);
+        Attribute::factory()->create(['attribute_group_id' => $alpha->id, 'name' => 'Alpha A', 'slug' => 'alpha-a', 'sort_order' => 10, 'unit' => 'кг']);
+        Attribute::factory()->create(['attribute_group_id' => $alpha->id, 'name' => 'Alpha first', 'slug' => 'alpha-first', 'sort_order' => 0]);
+        Attribute::factory()->create(['name' => 'Старая коллекция', 'slug' => 'kollektsiya', 'sort_order' => -1]);
+
+        $response = $this->actingAs($this->userWithPermission('imports.manage'))
+            ->get('/api/v1/admin/products/export')->assertOk();
+        $sheets = $this->readSheets($response->baseResponse);
+
+        $this->assertSame([
+            'Alpha first', 'Alpha A (кг)', 'Alpha B', 'Beta value', 'Later value', 'Ungrouped A', 'Ungrouped B',
+        ], array_slice($sheets['Товары'][0], 18));
+        $this->assertSame([
+            ['Название', 'Единица измерения', 'URL характеристики (slug)'],
+            ['Alpha first', '', 'alpha-first'],
+            ['Alpha A', 'кг', 'alpha-a'],
+            ['Alpha B', '', 'alpha-b'],
+            ['Beta value', '', 'beta-value'],
+            ['Later value', '', 'later-value'],
+            ['Ungrouped A', '', 'ungrouped-a'],
+            ['Ungrouped B', '', 'ungrouped-b'],
+        ], $sheets['SEO характеристик']);
+        $this->assertSame(['affected_records' => 0], AuditLog::query()->where('action', 'product.exported')->sole()->metadata);
+    }
+
+    public function test_quoted_multiselect_collection_and_group_values_survive_export_and_reimport(): void
+    {
+        $actor = $this->userWithPermission('imports.manage');
+        $category = Category::factory()->create(['uses_collections' => true]);
+        $collection = ProductCollection::factory()->create(['name' => 'Каменная аллея']);
+        $group = ProductGroup::factory()->create(['code' => 'STONE-01', 'name' => 'Камень разных размеров']);
+        $size = Attribute::factory()->create(['name' => 'Размер', 'slug' => 'size', 'type' => 'string', 'sort_order' => 0]);
+        $features = Attribute::factory()->create(['name' => 'Свойства', 'slug' => 'features', 'type' => 'multiselect', 'sort_order' => 1]);
+        $features->options()->createMany([
+            ['value' => 'plain', 'label' => 'Матовая'],
+            ['value' => 'stone', 'label' => 'Фактура; "камень"'],
+            ['value' => 'quoted', 'label' => '"Особая" поверхность'],
+        ]);
+        $category->attributes()->attach([$size->id, $features->id]);
+        $group->axes()->attach($size);
+        $products = Product::factory()->count(2)->create([
+            'category_id' => $category->id, 'brand_id' => $collection->brand_id,
+            'collection_id' => $collection->id, 'is_active' => false,
+        ]);
+        foreach ($products as $index => $product) {
+            $group->products()->attach($product);
+            $product->attributeValues()->create(['attribute_id' => $size->id, 'value' => $index === 0 ? '30x30' : '60x60']);
+            $product->attributeValues()->create(['attribute_id' => $features->id, 'value' => ['plain', 'stone', 'quoted']]);
+        }
+
+        $response = $this->actingAs($actor)->get('/api/v1/admin/products/export?sort=sku&direction=asc')->assertOk();
+        $rows = $this->readSheets($response->baseResponse)['Товары'];
+        foreach (array_slice($rows, 1) as $row) {
+            $values = array_combine($rows[0], $row);
+            $this->assertSame('Матовая; "Фактура; ""камень"""; """Особая"" поверхность"', $values['Свойства']);
+            $this->assertSame($collection->name, $values['Коллекция']);
+            $this->assertSame($group->code, $values['Код группы']);
+            $this->assertSame($group->name, $values['Группа вариантов']);
+        }
+        $this->assertSame(['created' => 0, 'updated' => 2, 'processed' => 2], app(ProductImportService::class)->import($actor, $response->baseResponse->getFile()->getPathname()));
+        foreach ($products as $index => $product) {
+            $this->assertSame($collection->id, $product->refresh()->collection_id);
+            $this->assertSame($group->id, $product->groupMembership->product_group_id);
+            $this->assertSame(['plain', 'stone', 'quoted'], $product->attributeValues()->where('attribute_id', $features->id)->value('value'));
+            $this->assertSame($index === 0 ? '30x30' : '60x60', $product->attributeValues()->where('attribute_id', $size->id)->value('value'));
+        }
+    }
+
+    public function test_money_dates_and_all_sheet_freeze_and_filter_settings_remain_stable(): void
+    {
+        $actor = $this->userWithPermission('imports.manage');
+        Product::factory()->create([
+            'sku' => '000001', 'price' => '123456.78', 'old_price' => '234567.89',
+            'created_at' => '2026-01-02 03:04:00', 'updated_at' => '2026-05-06 07:08:00',
+        ]);
+        Product::factory()->create(['sku' => '000002', 'price' => '0.00', 'old_price' => null]);
+        $response = $this->actingAs($actor)->get('/api/v1/admin/products/export?sort=sku&direction=asc')->assertOk();
+        $rows = $this->readSheets($response->baseResponse)['Товары'];
+
+        $this->assertSame([123456.78, 234567.89], [$rows[1][9], $rows[1][10]]);
+        $this->assertSame(0, $rows[2][9]);
+        $this->assertSame('', $rows[2][10]);
+        $this->assertSame('2026-01-02 03:04:00', $rows[1][16]->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-05-06 07:08:00', $rows[1][17]->format('Y-m-d H:i:s'));
+        $zip = new \ZipArchive;
+        $zip->open($response->baseResponse->getFile()->getPathname());
+        try {
+            foreach ([1 => 'A1:R3', 2 => 'A1:G3', 3 => 'A1:C1'] as $sheet => $filter) {
+                $xml = $zip->getFromName('xl/worksheets/sheet'.$sheet.'.xml');
+                $this->assertStringContainsString('state="frozen"', $xml);
+                $this->assertStringContainsString('xSplit="1"', $xml);
+                $this->assertStringContainsString('ySplit="1"', $xml);
+                $this->assertStringContainsString('<autoFilter ref="'.$filter.'"', $xml);
+            }
+            $styles = simplexml_load_string($zip->getFromName('xl/styles.xml'));
+            $styles->registerXPathNamespace('x', 'http://schemas.openxmlformats.org/spreadsheetml/2006/main');
+            $sheet = simplexml_load_string($zip->getFromName('xl/worksheets/sheet1.xml'));
+            $sheet->registerXPathNamespace('x', 'http://schemas.openxmlformats.org/spreadsheetml/2006/main');
+            // OpenSpout uses Excel's built-in format 4 for money.
+            $formats = [4 => '#,##0.00'];
+            foreach ($styles->xpath('//x:numFmt') as $format) {
+                $formats[(string) $format['numFmtId']] = (string) $format['formatCode'];
+            }
+            $cellStyles = $styles->xpath('//x:cellXfs/x:xf');
+            foreach (['J2' => '#,##0.00', 'K2' => '#,##0.00', 'Q2' => 'dd.mm.yyyy hh:mm', 'R2' => 'dd.mm.yyyy hh:mm'] as $cell => $expected) {
+                $style = (int) $sheet->xpath('//x:c[@r="'.$cell.'"]')[0]['s'];
+                $this->assertSame($expected, $formats[(string) $cellStyles[$style]['numFmtId']]);
+            }
+        } finally {
+            $zip->close();
+        }
+        $event = AuditLog::query()->where('action', 'product.exported')->sole();
+        $this->assertSame($actor->id, $event->actor_id);
+        $this->assertSame(['affected_records' => 2], $event->metadata);
     }
 
     public function test_selected_skus_restrict_both_product_sheets_and_image_columns_with_existing_filters_and_sort(): void
