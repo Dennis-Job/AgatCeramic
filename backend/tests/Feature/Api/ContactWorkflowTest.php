@@ -42,11 +42,13 @@ class ContactWorkflowTest extends TestCase
             ]]);
     }
 
-    public function test_workflow_catalog_requires_contact_view_permission(): void
+    public function test_status_catalogs_require_contact_view_permission(): void
     {
+        $this->getJson('/api/v1/admin/contact-statuses')->assertUnauthorized();
         $this->getJson('/api/v1/admin/contact-workflow')->assertUnauthorized();
 
         $analyst = $this->userWithRole('analyst');
+        $this->actingAs($analyst)->getJson('/api/v1/admin/contact-statuses')->assertForbidden();
         $this->actingAs($analyst)->getJson('/api/v1/admin/contact-workflow')->assertForbidden();
     }
 

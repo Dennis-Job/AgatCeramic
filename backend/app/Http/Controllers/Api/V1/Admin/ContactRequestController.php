@@ -11,6 +11,8 @@ use App\Http\Requests\Api\V1\Admin\UpdateContactRequestStatusRequest;
 use App\Http\Resources\ContactRequestCommentResource;
 use App\Http\Resources\ContactRequestResource;
 use App\Http\Resources\ContactRequestStatusHistoryResource;
+use App\Http\Resources\ContactRequestStatusResource;
+use App\Http\Resources\ContactWorkflowStatusResource;
 use App\Models\ContactRequest;
 use App\Queries\ContactRequestQuery;
 use App\Services\ContactCommentService;
@@ -51,27 +53,18 @@ class ContactRequestController extends Controller
         return response()->json(['data' => $this->contactRequests->statusCounts()]);
     }
 
-    public function statuses(): JsonResponse
+    public function statuses(): AnonymousResourceCollection
     {
         Gate::authorize('viewAny', ContactRequest::class);
 
-        return response()->json(['data' => array_map(static fn (ContactRequestStatus $status): array => [
-            'code' => $status->value,
-            'name' => $status->label(),
-            'is_terminal' => $status->isTerminal(),
-        ], ContactRequestStatus::cases())]);
+        return ContactRequestStatusResource::collection(ContactRequestStatus::cases());
     }
 
-    public function workflow(): JsonResponse
+    public function workflow(): AnonymousResourceCollection
     {
         Gate::authorize('viewAny', ContactRequest::class);
 
-        return response()->json(['data' => array_map(static fn (ContactRequestStatus $status): array => [
-            'code' => $status->value,
-            'name' => $status->label(),
-            'is_terminal' => $status->isTerminal(),
-            'allowed_transitions' => array_map(static fn (ContactRequestStatus $target): string => $target->value, $status->allowedTransitions()),
-        ], ContactRequestStatus::cases())]);
+        return ContactWorkflowStatusResource::collection(ContactRequestStatus::cases());
     }
 
     public function updateStatus(UpdateContactRequestStatusRequest $request, ContactRequest $contactRequest): ContactRequestResource
