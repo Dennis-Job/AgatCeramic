@@ -20,6 +20,62 @@
 
 ## Декабрь 2026
 
+### TASK-A154 — Подготовка данных и представление выдачи каталога
+
+- **Дата завершения.** 2026-12-24.
+- **Исходный план.** Отделить получение данных страницы от сборки JSON, согласовать
+  подготовку `index` и `filterOptions`, загрузить связи до сериализации.
+- **Результат.** `CatalogController` передаёт валидированные параметры в
+  `PublicCatalogPageQuery`. Query получает активную категорию, категории, бренды,
+  навигацию, необязательные фильтры и пагинацию; общая подготовка контекста используется
+  также компактным endpoint вариантов фильтров. Типизированные `PublicCatalogPage`
+  и `PublicCatalogContext` отделяют данные от HTTP. `PublicCatalogCollection` и
+  `PublicCatalogContextResource` формируют JSON без SQL. Сохранены `meta.active_category`,
+  SEO, навигация, отсутствие `filters` без запроса, формат filter-options без `data`
+  и стандартные pagination links с исходными query parameters. API/OpenAPI, схема БД
+  и UI-код не менялись.
+- **Фиксация поведения.** До рефакторинга прошли 152 целевых SQLite-теста
+  (1218 assertions, 2 условных пропуска). Добавлены 13 тестовых случаев: эквивалентность
+  страницы с отсутствующим `include_filters`, значениями `0` и `1`; варианты фильтров
+  для восьми областей; SEO и изображения; постоянное число запросов для 1 и 24 карточек;
+  отсутствие SQL при сериализации всей страницы в обоих режимах и filter-options.
+- **Backend-проверки.** Полный SQLite suite: 1451 тест, 14410 assertions,
+  13 предусмотренных пропусков. Целевой набор после рефакторинга: SQLite —
+  155 тестов, 1242 assertions, 2 условных пропуска; PostgreSQL 17.9 — 155 тестов,
+  1259 assertions без пропусков. PostgreSQL работала в эфемерном контейнере с test-only
+  БД после safety guard и миграций, без обращения к development-БД. Прошли Pint всего
+  backend (897 файлов), PHPStan, `composer architecture`, `composer validate --strict`,
+  OpenAPI lint/conventions, проверка совместимости и `git diff --check`.
+  Решение сверено с установленным Laravel 13.43.0 и документацией Laravel 13 по
+  [Resources и пагинации](https://laravel.com/docs/13.x/eloquent-resources)
+  и [eager loading](https://laravel.com/docs/13.x/eloquent-relationships#eager-loading).
+- **Витрина.** Сборка и типы Nuxt прошли. 18 Playwright-сценариев проверили SSR SEO,
+  JSON-LD, пагинацию, восстановление после ошибки подгрузки, смену фильтров и сортировки
+  с mock API. Дополнительный браузерный smoke с реальным Laravel/PostgreSQL и
+  27 синтетическими товарами подтвердил SSR товаров и SEO, добавление второй страницы
+  без дублей и без `include_filters`, сброс подгрузки при сортировке и эквивалентность
+  фильтров/навигации для бренда и коллекции. Ошибок гидратации не обнаружено.
+- **Code Quality Guard.** Независимый ревьюер проверил Controller, новые Query/DTO/Resources,
+  потребителей, тесты и механизм пагинации Laravel; блокирующих замечаний нет.
+  Новые production-классы и методы не превышают пороги разбора. UI Design Guard
+  не требуется: интерфейс и его код не менялись.
+- **Ограничения.** Полный PostgreSQL feature suite и внешнее окружение не проверялись.
+  `composer audit --locked` сохраняет 53 предупреждения для 13 пакетов при неизменных
+  manifest/lock — [TASK-A171](TODO.md#task-a171--устранение-предупреждений-composer-audit).
+  Repository hygiene сохраняет пять прежних ошибок ссылок исходной `543f9178`, новых нет —
+  [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  Первый запуск Playwright не нашёл Chromium из-за подмены пути профиля в sandbox;
+  повтор с установленным браузером прошёл.
+- **Файлы.** [Controller](../backend/app/Http/Controllers/Api/V1/CatalogController.php),
+  [Query](../backend/app/Queries/PublicCatalogPageQuery.php),
+  [данные страницы](../backend/app/Data/PublicCatalogPage.php),
+  [данные контекста](../backend/app/Data/PublicCatalogContext.php),
+  [коллекция](../backend/app/Http/Resources/PublicCatalogCollection.php),
+  [ресурс контекста](../backend/app/Http/Resources/PublicCatalogContextResource.php),
+  [API-проверки](../backend/tests/Feature/Api/PublicCatalogPageTest.php),
+  [проверки сериализации](../backend/tests/Feature/Api/PublicCatalogSerializationTest.php),
+  [архитектура](../docs/ARCHITECTURE.md#границы-предметных-сценариев), журналы задач.
+
 ### TASK-A153 — Границы ответственности сервиса товаров
 
 - **Дата завершения.** 2026-12-24.

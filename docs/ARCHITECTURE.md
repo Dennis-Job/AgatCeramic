@@ -146,6 +146,17 @@ Laravel регистрирует публичные и администрати�
   передаёт проверенные критерии и загруженную характеристику в `PublicCatalogQuery::products`.
   Query применяет предикаты без повторного JSON-разбора и зависимости от HTTP;
   загруженные определения переиспользуются при формировании метаданных фильтров.
+- [PublicCatalogPageQuery](../backend/app/Queries/PublicCatalogPageQuery.php) подготавливает
+  страницу каталога: активную категорию с SEO, категории с изображениями, бренды,
+  навигацию, необязательные фильтры и пагинацию товаров с загруженными связями.
+  `page` и `filterOptions` используют общую подготовку контекста навигации и фильтров;
+  проверенные определения характеристик из Request переиспользуются без повторного чтения.
+  [PublicCatalogPage](../backend/app/Data/PublicCatalogPage.php) и
+  [PublicCatalogContext](../backend/app/Data/PublicCatalogContext.php) передают данные без
+  HTTP-зависимостей. [PublicCatalogCollection](../backend/app/Http/Resources/PublicCatalogCollection.php)
+  формирует метаданные страницы поверх стандартной пагинации Laravel, а
+  [PublicCatalogContextResource](../backend/app/Http/Resources/PublicCatalogContextResource.php)
+  представляет общий контекст. Сериализация страницы и вариантов фильтров не выполняет SQL.
 - Каталог хранит самостоятельные продаваемые позиции. Группы связывают
   позиции для навигации по вариантам, а коллекции принадлежат брендам.
   Инварианты и модель связей описаны в [DATABASE.md](DATABASE.md).
