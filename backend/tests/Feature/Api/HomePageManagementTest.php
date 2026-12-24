@@ -2,18 +2,23 @@
 
 namespace Tests\Feature\Api;
 
+use App\Models\AuditLog;
 use App\Models\Banner;
 use App\Models\HomePage;
 use App\Models\Media;
+use App\Models\Page;
 use App\Models\Role;
 use App\Models\Slider;
 use App\Models\User;
+use App\Services\HomePageManagementService;
 use App\Services\MediaManagementService;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class HomePageManagementTest extends TestCase
@@ -134,6 +139,157 @@ class HomePageManagementTest extends TestCase
         $this->actingAs($manager)->patchJson('/api/v1/admin/banners/'.$banner->id, [
             'link_url' => 'http://other.example/catalog',
         ])->assertUnprocessable();
+    }
+
+    /** @return array<string, array{string}> */
+    public static function layoutWritePaths(): array
+    {
+        return [
+            'legacy home editor' => ['/api/v1/admin/home-page'],
+            'appearance editor' => ['/api/v1/admin/site-appearance'],
+        ];
+    }
+
+    #[DataProvider('layoutWritePaths')]
+    public function test_layout_updates_preserve_omitted_fields_and_allow_explicit_clearing(string $path): void
+    {
+        $this->actingAs($this->userWithRole('content-manager'));
+        $home = HomePage::query()->findOrFail(1);
+        $draft = Page::query()->where('slug', 'home')->sole();
+        $published = $draft->published_snapshot;
+        $header = $home->content['header'];
+        $header['menu_note'] = 'Помощь с выбором';
+        $footer = $home->content['footer'];
+        $footer['navigation_links'] = [['label' => 'Доставка', 'to' => '/delivery']];
+        $footer['social_links'] = [['label' => 'Сообщество', 'to' => 'https://example.com/community']];
+        $footer['bottom_right_url'] = '/privacy';
+        $this->patchJson($path, ['header' => $header, 'footer' => $footer])->assertOk();
+
+        unset($header['menu_note'], $footer['navigation_links'], $footer['social_links'], $footer['bottom_right_url']);
+        $header['topbar_left'] = 'Старый редактор';
+        $footer['bottom_left'] = 'Неизменяемый copyright';
+        $this->patchJson($path, ['header' => $header, 'footer' => $footer])->assertOk();
+        $stored = $home->refresh()->content;
+        self::assertSame('Помощь с выбором', $stored['header']['menu_note']);
+        self::assertSame([['label' => 'Доставка', 'to' => '/delivery']], $stored['footer']['navigation_links']);
+        self::assertSame([['label' => 'Сообщество', 'to' => 'https://example.com/community']], $stored['footer']['social_links']);
+        self::assertSame('/privacy', $stored['footer']['bottom_right_url']);
+        self::assertSame($published['site_layout']['footer']['bottom_left'], $stored['footer']['bottom_left']);
+        self::assertSame($stored['header'], $draft->refresh()->site_layout['header']);
+        self::assertSame($stored['footer'], $draft->site_layout['footer']);
+
+        $header['menu_note'] = null;
+        $footer['navigation_links'] = [];
+        $footer['social_links'] = [];
+        $footer['explore_links'] = [];
+        $footer['bottom_right_url'] = null;
+        $this->patchJson($path, ['header' => $header, 'footer' => $footer])->assertOk();
+        $stored = $home->refresh()->content;
+        self::assertSame('', $stored['header']['menu_note']);
+        self::assertSame([], $stored['footer']['navigation_links']);
+        self::assertSame([], $stored['footer']['social_links']);
+        self::assertSame([], $stored['footer']['explore_links']);
+        self::assertSame('', $stored['footer']['bottom_right_url']);
+        self::assertSame($stored['header'], $draft->refresh()->site_layout['header']);
+        self::assertSame($stored['footer'], $draft->site_layout['footer']);
+        self::assertSame($published, $draft->published_snapshot);
+    }
+
+    public function test_partial_content_update_synchronizes_only_supplied_blocks_slider_and_seo(): void
+    {
+        $this->actingAs($this->userWithRole('content-manager'));
+        $home = HomePage::query()->findOrFail(1);
+        $draft = Page::query()->where('slug', 'home')->sole();
+        $blocks = array_reverse($draft->blocks);
+        $blocks[0]['enabled'] = false;
+        $draft->update(['blocks' => $blocks]);
+        $before = $draft->only(['site_layout', 'published_snapshot', 'published_at', 'is_published']);
+        $content = $home->content;
+        $about = [...$content['about'], 'title' => 'Новый черновик'];
+        $seo = [...$content['seo'], 'title' => 'Новое SEO'];
+        $payload = ['hero_slider_id' => null, 'about' => $about, 'seo' => $seo];
+
+        $this->patchJson('/api/v1/admin/home-page', $payload)->assertOk();
+        $home->refresh();
+        self::assertNull($home->hero_slider_id);
+        self::assertSame(array_replace($content, ['about' => $about, 'seo' => $seo]), $home->content);
+        foreach ($blocks as &$block) {
+            if ($block['type'] === 'hero') {
+                $block['data'] = ['slider_id' => null];
+            } elseif ($block['type'] === 'about') {
+                $block['data'] = $about;
+            }
+        }
+        unset($block);
+        self::assertSame($blocks, $draft->refresh()->blocks);
+        self::assertSame($seo, $draft->seo);
+        self::assertEquals($before, $draft->only(array_keys($before)));
+        $audit = AuditLog::query()->where('action', 'home-page.updated')->sole();
+        self::assertSame(array_keys($payload), array_values($audit->metadata['fields']));
+        self::assertEqualsCanonicalizing(['hero_slider_id', 'content'], array_values($audit->metadata['columns']));
+
+        $this->patchJson('/api/v1/admin/home-page', ['marquee' => $content['marquee']])->assertOk();
+        self::assertNull($home->refresh()->hero_slider_id);
+        self::assertSame($seo, $draft->refresh()->seo);
+        self::assertSame($blocks, $draft->blocks);
+        self::assertEquals($before, $draft->only(array_keys($before)));
+    }
+
+    /** @return array<string, array{bool, string}> */
+    public static function unavailableMedia(): array
+    {
+        return [
+            'removed before legacy media check' => [false, 'image_media_id'],
+            'private before draft media synchronization' => [true, 'blocks'],
+        ];
+    }
+
+    #[DataProvider('unavailableMedia')]
+    public function test_unavailable_media_rolls_back_both_home_records_and_allows_retry(bool $private, string $error): void
+    {
+        $actor = $this->userWithRole('content-manager');
+        $home = HomePage::query()->findOrFail(1);
+        $draft = Page::query()->where('slug', 'home')->sole();
+        $homeBefore = $home->getAttributes();
+        $draftBefore = $draft->getAttributes();
+        $mediaBefore = DB::table('page_media')->where('page_id', $draft->id)->orderBy('media_id')->get()->all();
+        $media = Media::query()->create([
+            'kind' => 'image', 'disk' => 'public', 'path' => 'media/draft.webp',
+            'mime_type' => 'image/webp', 'size' => 12, 'title' => 'Черновик',
+        ]);
+        $content = $home->content;
+        $attributes = [
+            'about' => [...$content['about'], 'title' => 'Откатить', 'image_media_id' => $media->id],
+            'seo' => [...$content['seo'], 'title' => 'Откатить SEO'],
+            'hero_slider_id' => null,
+            'filters' => ['visible_options_limit' => 6],
+        ];
+        // Simulate media becoming unavailable after the request has been validated.
+        if ($private) {
+            $media->update(['disk' => 'private']);
+        } else {
+            $media->delete();
+        }
+        $service = app(HomePageManagementService::class);
+        try {
+            $service->update($actor, $attributes);
+            self::fail('Unavailable media must reject the entire update.');
+        } catch (ValidationException $exception) {
+            self::assertArrayHasKey($error, $exception->errors());
+        }
+
+        self::assertSame($homeBefore, $home->refresh()->getAttributes());
+        self::assertSame($draftBefore, $draft->refresh()->getAttributes());
+        self::assertEquals($mediaBefore, DB::table('page_media')->where('page_id', $draft->id)->orderBy('media_id')->get()->all());
+        $this->assertDatabaseMissing('audit_logs', ['action' => 'home-page.updated']);
+
+        $attributes['about']['image_media_id'] = null;
+        $service->update($actor, $attributes);
+        self::assertSame('Откатить', $home->refresh()->content['about']['title']);
+        self::assertSame('Откатить SEO', $draft->refresh()->seo['title']);
+        self::assertSame(6, $draft->site_layout['filters']['visible_options_limit']);
+        self::assertSame($draftBefore['published_snapshot'], $draft->getRawOriginal('published_snapshot'));
+        $this->assertDatabaseHas('audit_logs', ['action' => 'home-page.updated', 'entity_id' => 1]);
     }
 
     private function userWithRole(string $slug): User
