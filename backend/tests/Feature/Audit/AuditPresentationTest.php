@@ -17,13 +17,158 @@ use App\Services\AdminUserManagementService;
 use App\Services\AuditLogService;
 use App\Services\BrandManagementService;
 use App\Services\OrderStatusManagementService;
+use App\Support\AuditEventPresenter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AuditPresentationTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_detail_sections_preserve_order_labels_and_partial_changes(): void
+    {
+        $metadata = [
+            'payment_amount' => '2400.00',
+            'to_assignee_id' => 42,
+            'from_assignee_id' => null,
+            'to_payment_status' => 'partially_paid',
+            'from_payment_status' => 'not_paid',
+            'changes' => [
+                'price' => ['before' => '0.00', 'after' => '2400.00'],
+                'old_price' => ['before' => '2500.00'],
+                'brand_id' => ['after' => 12],
+                'description' => [],
+                'stock_quantity' => 0,
+                'unit' => null,
+            ],
+            'values' => ['sku' => '00123', 'title' => 'Плитка', 'is_active' => false, 'description' => ''],
+        ];
+
+        $this->assertSame([
+            ['label' => 'SKU', 'value' => '00123'],
+            ['label' => 'Название', 'value' => 'Плитка'],
+            ['label' => 'Активность', 'value' => 'Нет'],
+            ['label' => 'Цена', 'value' => '0.00 → 2400.00'],
+            ['label' => 'Старая цена', 'value' => '2500.00 → —'],
+            ['label' => 'Бренд (ID)', 'value' => '— → 12'],
+            ['label' => 'Описание', 'value' => '— → —'],
+            ['label' => 'Остаток', 'value' => '0'],
+            ['label' => 'Статус оплаты', 'value' => 'Не оплачен → Частично оплачен'],
+            ['label' => 'Ответственный (ID)', 'value' => '— → 42'],
+            ['label' => 'Сумма оплаты', 'value' => '2400.00'],
+        ], AuditEventPresenter::details($metadata));
+    }
+
+    public function test_nested_values_keep_reference_precedence_properties_and_unknown_business_keys(): void
+    {
+        $this->assertSame([
+            ['label' => 'Характеристики категории', 'value' => 'Размер: 60; 120 (Тип: number, Порядок: 0, Обязательная характеристика: Нет); Цвет: Белый; AC-01; #17; technical_key: Сохранённое значение, Порядок: 2'],
+            ['label' => 'legacy_key', 'value' => 'legacy_value'],
+            ['label' => 'Роли', 'value' => 'manager · Менеджер'],
+        ], AuditEventPresenter::details(['values' => [
+            'attributes' => [
+                ['title' => 'Размер', 'label' => 'Игнорировать', 'sku' => 'AC-00', 'id' => 9, 'value' => [60, 120], 'is_required' => false, 'sort_order' => 0, 'type' => 'number', 'ignored' => 'Не выводить'],
+                ['label' => 'Цвет', 'sku' => 'AC-00', 'value' => 'Белый'],
+                ['sku' => 'AC-01', 'id' => 8],
+                ['id' => 17],
+                ['technical_key' => 'Сохранённое значение', 'sort_order' => 2],
+            ],
+            'legacy_key' => 'legacy_value',
+            'roles' => ['manager · Менеджер'],
+        ]]));
+    }
+
+    public function test_import_and_operational_details_use_the_explicit_field_order(): void
+    {
+        $metadata = [
+            'fields' => ['price', 'is_active', 'legacy_key'], 'import_id' => 5, 'operation' => 'price_status',
+            'total' => 4, 'processed' => 3, 'created' => 1, 'updated' => 2, 'replaced' => 0, 'failed' => 1,
+            'automatic' => false, 'trigger_image_id' => null, 'trigger_product_id' => 12, 'source_product_id' => 13,
+            'synchronized' => true, 'payment_amount' => '0.00',
+        ];
+
+        $this->assertSame([
+            ['label' => 'Изменённые поля', 'value' => 'Цена; Активность; legacy_key'],
+            ['label' => 'Импорт (ID)', 'value' => '5'],
+            ['label' => 'Операция импорта', 'value' => 'Цены и статусы'],
+            ['label' => 'Всего строк', 'value' => '4'],
+            ['label' => 'Обработано строк', 'value' => '3'],
+            ['label' => 'Создано', 'value' => '1'],
+            ['label' => 'Обновлено', 'value' => '2'],
+            ['label' => 'Заменено', 'value' => '0'],
+            ['label' => 'Ошибок', 'value' => '1'],
+            ['label' => 'Автоматическое изменение', 'value' => 'Нет'],
+            ['label' => 'Причина: фото (ID)', 'value' => '—'],
+            ['label' => 'Причина: товар (ID)', 'value' => '12'],
+            ['label' => 'Исходный товар (ID)', 'value' => '13'],
+            ['label' => 'Синхронизировано из объединения', 'value' => 'Да'],
+            ['label' => 'Сумма оплаты', 'value' => '0.00'],
+        ], AuditEventPresenter::details(array_reverse($metadata, true) + ['unknown' => 'Не выводить']));
+        $this->assertSame([], AuditEventPresenter::details(['fields' => [], 'total' => [], 'unknown' => 'Не выводить']));
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $metadata
+     * @param  list<array{label: string, value: string}>  $expected
+     */
+    #[DataProvider('legacyDetails')]
+    public function test_legacy_and_incomplete_details(array $metadata, string $action, array $expected): void
+    {
+        $this->assertSame($expected, AuditEventPresenter::details($metadata, $action));
+    }
+
+    /** @return iterable<string, array{array<array-key, mixed>, string, list<array{label: string, value: string}>}> */
+    public static function legacyDetails(): iterable
+    {
+        yield 'empty event' => [[], '', []];
+        yield 'invalid sections' => [['values' => 'legacy', 'changes' => false], '', []];
+        yield 'missing old status' => [['to_status' => 'processing'], 'order.status-changed', [['label' => 'Статус заказа', 'value' => '— → В обработке']]];
+        yield 'frozen labels' => [['from_status' => 'new', 'to_status' => 'ready', 'from_status_label' => 'Создан', 'to_status_label' => 'Готов'], 'order.status-changed', [['label' => 'Статус заказа', 'value' => 'Создан → Готов']]];
+        yield 'contact statuses' => [['from_status' => 'new', 'to_status' => 'awaiting_client'], 'contact.status-changed', [['label' => 'Статус обращения', 'value' => 'Новое → Ожидает клиента']]];
+        yield 'unknown statuses' => [['from_status' => 'archived', 'to_status' => null], 'order.status-changed', [['label' => 'Статус заказа', 'value' => 'archived → —']]];
+        yield 'payment refunded' => [['from_payment_status' => 'paid', 'to_payment_status' => 'refunded'], '', [['label' => 'Статус оплаты', 'value' => 'Оплачен → Возврат']]];
+        yield 'payment pending' => [['to_payment_status' => 'pending'], '', [['label' => 'Статус оплаты', 'value' => '— → Ожидается оплата']]];
+        yield 'unknown payment status' => [['to_payment_status' => 'legacy_payment'], '', [['label' => 'Статус оплаты', 'value' => '— → legacy_payment']]];
+        yield 'removed assignee' => [['from_assignee_id' => 7, 'to_assignee_id' => null], '', [['label' => 'Ответственный (ID)', 'value' => '7 → —']]];
+        yield 'null assignee' => [['to_assignee_id' => null], '', [['label' => 'Ответственный (ID)', 'value' => '— → —']]];
+        yield 'operation labels' => [['operation' => ['product', 'image', 'group', 'legacy_operation']], '', [['label' => 'Операция импорта', 'value' => 'Товары; Фотографии; Объединения; legacy_operation']]];
+        yield 'unsupported scalar value' => [['values' => ['title' => new \stdClass]], '', []];
+    }
+
+    public function test_summary_preserves_identity_and_unknown_action_fallbacks(): void
+    {
+        $this->assertSame('Создан товар: SKU 00123 · Плитка', AuditEventPresenter::summary('product.created', ['sku' => '00123', 'name' => 'Плитка'], 'Product', 9));
+        $this->assertSame('product.legacy: Product #9', AuditEventPresenter::summary('product.legacy', [], 'Product', 9));
+        $this->assertSame('product.legacy', AuditEventPresenter::summary('product.legacy', [], null, null));
+        $this->assertSame('Создан товар: SKU 00123', AuditEventPresenter::summary('product.created', ['sku' => '00123'], null, null));
+        $this->assertSame('Создан товар: —', AuditEventPresenter::summary('product.created', ['name' => ''], 'Product', 9));
+    }
+
+    public function test_nested_sensitive_values_are_masked_before_presentation(): void
+    {
+        $log = app(AuditLogService::class)->record(null, 'product.updated', null, [
+            'values' => [
+                'title' => 'Связаться: person@example.test / +7 (999) 123-45-67',
+                'attributes' => [['title' => 'Контакт', 'value' => ['email' => 'nested@example.test', 'phone' => '+79991234567', 'token' => 'nested-secret']]],
+            ],
+            'changes' => ['password' => ['before' => 'old-secret', 'after' => 'new-secret']],
+            'unknown' => 'Не выводить',
+        ]);
+        $data = (new AuditLogResource(app(AuditLogQuery::class)->prepare($log->fresh())))->toArray(Request::create('/'));
+
+        $this->assertSame([
+            ['label' => 'Название', 'value' => 'Связаться: [redacted] / [redacted]'],
+            ['label' => 'Характеристики категории', 'value' => 'Контакт: Email: [redacted], phone: [redacted], token: [redacted]'],
+            ['label' => 'Пароль', 'value' => '[redacted]'],
+            ['label' => 'Действие', 'value' => 'Изменён товар'],
+        ], $data['details']);
+        $json = json_encode($data, JSON_THROW_ON_ERROR);
+        foreach (['person@example.test', 'nested@example.test', '999', 'nested-secret', 'old-secret', 'new-secret'] as $sensitive) {
+            $this->assertStringNotContainsString($sensitive, $json);
+        }
+    }
 
     public function test_product_identity_and_initial_values_survive_rename_and_deletion(): void
     {
