@@ -1,21 +1,18 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, useId, watch } from 'vue'
-import { FileImage, Trash2, X } from '@lucide/vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { Trash2 } from '@lucide/vue'
 import UiButton from '../../../components/ui/UiButton.vue'
-import UiAlert from '../../../components/ui/UiAlert.vue'
 import UiCheckbox from '../../../components/ui/UiCheckbox.vue'
-import UiDialog from '../../../components/ui/UiDialog.vue'
-import UiField from '../../../components/ui/UiField.vue'
-import UiFileDropzone from '../../../components/ui/UiFileDropzone.vue'
 import UiImagePreview from '../../../components/ui/UiImagePreview.vue'
-import UiInput from '../../../components/ui/UiInput.vue'
 import UiNotification from '../../../components/ui/UiNotification.vue'
 import { useAuthStore } from '../../../stores/auth'
 import { useInlineMediaUpload } from '../composables/useInlineMediaUpload'
 import { useMediaOptions } from '../composables/useMediaOptions'
 import type { Media } from '../types/media.types'
 import { contentImageUrl } from '../utils/contentImageUrl'
-import MediaOptionsSelect from './MediaOptionsSelect.vue'
+import MediaImageUpload from './MediaImageUpload.vue'
+import MediaImageLibrary from './MediaImageLibrary.vue'
+import MediaImageViewer from './MediaImageViewer.vue'
 
 const props = defineProps<{
   label: string
@@ -54,20 +51,8 @@ const mediaOptions = useMediaOptions('image', {
   selection: () => props.modelValue,
   initialFiles: () => (props.initialFile ? [props.initialFile] : undefined),
 })
-const {
-  selectedFiles,
-  selectionLoading,
-  selectionError,
-  remember,
-  loadSelection,
-} = mediaOptions
-const input = ref<HTMLInputElement | null>(null)
-const dropzone = ref<InstanceType<typeof UiFileDropzone> | null>(null)
-const libraryOpen = ref(false)
-const libraryButton = ref<InstanceType<typeof UiButton> | null>(null)
+const { selectedFiles, selectionLoading, remember } = mediaOptions
 const viewerOpen = ref(false)
-const viewerFailed = ref(false)
-const viewerTitleId = useId()
 const noImage = ref(props.modelValue === null)
 const noImageControl = ref<InstanceType<typeof UiCheckbox> | null>(null)
 const previousImage = ref(props.modelValue)
@@ -109,7 +94,6 @@ watch(upload.uploading, (value) => emit('uploading', value))
 watch(
   viewerOpen,
   (value) => {
-    viewerFailed.value = false
     if (value) upload.success.value = ''
     emit('previewOpen', value)
   },
@@ -131,39 +115,16 @@ function toggleNoImage(value: boolean) {
     emit('update:modelValue', previousImage.value)
   }
 }
-async function selectImage(value: number | null) {
-  if (!canSelect.value || controlsDisabled.value) return
+function selectImage(value: number | null) {
+  if (!canSelect.value || controlsDisabled.value || upload.file.value) return
   noImage.value = value === null
   emit('update:modelValue', value)
-  libraryOpen.value = false
-  await nextTick()
-  libraryButton.value?.$el.focus()
 }
 async function removeImage() {
   if (controlsDisabled.value || !canSelect.value) return
   toggleNoImage(true)
   await nextTick()
   noImageControl.value?.$el.querySelector('input')?.focus()
-}
-function chooseFiles(files: FileList | null) {
-  if (controlsDisabled.value || !canUpload.value || !files?.length) return
-  const file = files[0]!
-  if (
-    !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
-    file.size > 10 * 1024 * 1024
-  ) {
-    upload.error.value = 'Выберите JPEG, PNG или WebP размером не больше 10 МБ.'
-    if (input.value) input.value.value = ''
-    return
-  }
-  upload.chooseFile(file)
-  noImage.value = false
-}
-async function cancelFile() {
-  upload.cancel()
-  noImage.value = props.modelValue === null
-  await nextTick()
-  dropzone.value?.$el.focus()
 }
 </script>
 
@@ -245,110 +206,28 @@ async function cancelFile() {
         </p>
       </div>
       <div class="min-w-0 space-y-3">
-        <template v-if="canUpload">
-          <input
-            ref="input"
-            :key="upload.inputKey.value"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            class="sr-only"
-            tabindex="-1"
-            :aria-label="`Загрузить файл — ${label}`"
-            :disabled="controlsDisabled"
-            @change="chooseFiles(($event.target as HTMLInputElement).files)"
-          />
-          <UiFileDropzone
-            ref="dropzone"
-            :label="uploadLabel || 'Выберите или перетащите фото в эту область'"
-            drop-label="Отпустите фото для добавления"
-            description="Формат — JPEG, JPG, PNG, WebP. Размер — не больше 10 МБ."
-            format-label="IMG"
-            :disabled="controlsDisabled"
-            @choose="input?.click()"
-            @files="chooseFiles"
-          >
-            <template #icon
-              ><FileImage :size="44" :stroke-width="1.4"
-            /></template>
-          </UiFileDropzone>
-          <template v-if="upload.file.value">
-            <output
-              class="block break-words text-xs text-gray-500 [overflow-wrap:anywhere]"
-              aria-live="polite"
-              >{{ upload.file.value.name }}</output
-            >
-            <UiField label="Название файла" required
-              ><UiInput
-                v-model="upload.title.value"
-                maxlength="255"
-                :disabled="controlsDisabled"
-            /></UiField>
-            <UiField label="Описание загружаемого изображения" required
-              ><UiInput
-                v-model="upload.alt.value"
-                maxlength="255"
-                :disabled="controlsDisabled"
-            /></UiField>
-            <div class="flex flex-wrap gap-2">
-              <UiButton
-                type="button"
-                size="sm"
-                :loading="upload.uploading.value"
-                :disabled="disabled"
-                @click="upload.upload"
-                >Загрузить и выбрать</UiButton
-              >
-              <UiButton
-                type="button"
-                variant="surface"
-                size="sm"
-                :disabled="controlsDisabled"
-                @click="cancelFile"
-                >Отменить выбор файла</UiButton
-              >
-            </div>
-          </template>
-        </template>
-        <UiButton
-          v-if="canSelect"
-          ref="libraryButton"
-          type="button"
-          variant="surface"
-          size="sm"
-          :disabled="controlsDisabled || Boolean(upload.file.value)"
-          :aria-expanded="libraryOpen"
-          @click="libraryOpen = !libraryOpen"
-          >{{
-            libraryOpen ? 'Скрыть список изображений' : 'Выбрать из загруженных'
-          }}</UiButton
-        >
-        <MediaOptionsSelect
-          v-if="canSelect && libraryOpen"
-          :model-value="modelValue"
-          :state="mediaOptions"
-          :empty-label="
-            fallbackUrl
-              ? 'Исходное изображение'
-              : emptySelectionLabel || 'Без изображения'
-          "
+        <MediaImageUpload
+          v-if="canUpload"
+          :upload="upload"
           :label="label"
+          :upload-label="uploadLabel"
+          :disabled="disabled"
+          @chosen="noImage = false"
+          @cancelled="noImage = modelValue === null"
+        />
+        <MediaImageLibrary
+          :can-select="canSelect"
+          :state="mediaOptions"
+          :model-value="modelValue"
+          :label="label"
+          :fallback-url="fallbackUrl"
+          :empty-selection-label="emptySelectionLabel"
           :disabled="controlsDisabled"
+          :pending="Boolean(upload.file.value)"
+          :has-preview="Boolean(preview)"
+          :viewer-open="viewerOpen"
           @update:model-value="selectImage"
         />
-        <p v-if="selectionLoading" class="text-xs text-gray-500" role="status">
-          Загрузка выбранного изображения…
-        </p>
-        <template v-if="selectionError && !preview && !viewerOpen">
-          <UiNotification>{{ selectionError }}</UiNotification>
-          <UiButton
-            type="button"
-            variant="secondary"
-            size="sm"
-            :disabled="controlsDisabled"
-            @click="loadSelection"
-            >Повторить загрузку</UiButton
-          >
-        </template>
         <UiNotification v-if="upload.error.value && !viewerOpen">{{
           upload.error.value
         }}</UiNotification>
@@ -358,50 +237,16 @@ async function cancelFile() {
         <slot name="details" />
       </div>
     </div>
-    <Teleport to="body">
-      <UiDialog
-        :open="viewerOpen"
-        :labelledby="viewerTitleId"
-        overlay-class="z-[60] grid place-items-center"
-        panel-class="media-image-viewer flex h-dvh w-full flex-col bg-white p-4 sm:p-6"
-        @close="viewerOpen = false"
-      >
-        <div class="flex shrink-0 items-center justify-between gap-4">
-          <h2 :id="viewerTitleId" class="text-lg font-bold text-gray-500">
-            Просмотр изображения
-          </h2>
-          <UiButton
-            type="button"
-            variant="surface"
-            aria-label="Закрыть просмотр изображения"
-            @click="viewerOpen = false"
-            ><X :size="20"
-          /></UiButton>
-        </div>
-        <div class="mt-4 flex min-h-0 flex-1 items-center justify-center">
-          <img
-            v-if="displayedImage && !viewerFailed"
-            :src="displayedImage.url"
-            :alt="displayedImage.alt || label"
-            class="h-full w-full object-contain"
-            @error="viewerFailed = true"
-          />
-          <UiAlert v-else tone="error"
-            >Не удалось загрузить изображение.</UiAlert
-          >
-        </div>
-      </UiDialog>
-    </Teleport>
+    <MediaImageViewer
+      :open="viewerOpen"
+      :image="displayedImage"
+      :label="label"
+      @close="viewerOpen = false"
+    />
   </div>
 </template>
 
 <style scoped>
-:global(
-  .admin-dialog-content.media-image-viewer:not(.admin-navigation-dialog-panel)
-) {
-  max-height: 100dvh;
-  border-radius: 0;
-}
 .image-editor-preview {
   display: flex;
   width: var(--media-image-preview-size, calc(var(--admin-spacing-4) * 8));

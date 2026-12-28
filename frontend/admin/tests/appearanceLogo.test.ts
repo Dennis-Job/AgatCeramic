@@ -1,6 +1,8 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, expect, test, vi } from 'vitest'
 import MediaImageEditor from '../src/features/media/components/MediaImageEditor.vue'
+import MediaImageViewer from '../src/features/media/components/MediaImageViewer.vue'
+import MediaOptionsSelect from '../src/features/media/components/MediaOptionsSelect.vue'
 
 const state = vi.hoisted(() => ({
   permissions: [] as string[],
@@ -37,7 +39,7 @@ function editor(modelValue: number | null = null, restricted = true) {
       modelValue,
       requireManagePermission: restricted,
     },
-    global: { stubs: { UiDialog: true } },
+    global: { stubs: { UiDialog: true, teleport: true } },
   })
 }
 
@@ -137,5 +139,108 @@ test('a disabled image editor ignores dropped files without entering a pending s
   expect(wrapper.text()).not.toContain('Название файла')
   expect(wrapper.emitted('pending')).toBeUndefined()
   expect(state.uploadMedia).not.toHaveBeenCalled()
+  wrapper.unmount()
+})
+
+test('a pending local file blocks an already open library and cancellation restores selection', async () => {
+  state.permissions = ['media.manage']
+  const wrapper = editor(7)
+  await flushPromises()
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text() === 'Выбрать из загруженных')!
+    .trigger('click')
+  const dropzone = wrapper.findComponent({ name: 'UiFileDropzone' })
+  dropzone.vm.$emit('files', [
+    new File(['image'], 'tile.png', { type: 'image/png' }),
+  ])
+  await flushPromises()
+  expect(wrapper.emitted('pending')?.at(-1)).toEqual([true])
+  expect(wrapper.findComponent(MediaOptionsSelect).props('disabled')).toBe(true)
+  wrapper.findComponent(MediaOptionsSelect).vm.$emit('update:modelValue', 9)
+  await flushPromises()
+  expect(wrapper.emitted('update:modelValue')).toBeUndefined()
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text() === 'Отменить выбор файла')!
+    .trigger('click')
+  expect(wrapper.emitted('pending')?.at(-1)).toEqual([false])
+  expect(wrapper.findComponent(MediaOptionsSelect).props('disabled')).toBe(
+    false,
+  )
+  expect(wrapper.find('input[type="checkbox"]').element).toHaveProperty(
+    'checked',
+    false,
+  )
+  wrapper.unmount()
+})
+
+test('unmounting clears the parent pending, uploading and preview states', async () => {
+  state.permissions = ['media.manage']
+  const pending = vi.fn()
+  const uploading = vi.fn()
+  const previewOpen = vi.fn()
+  const wrapper = mount(MediaImageEditor, {
+    props: {
+      label: 'Изображение',
+      modelValue: null,
+      onPending: pending,
+      onUploading: uploading,
+      onPreviewOpen: previewOpen,
+    },
+    global: { stubs: { UiDialog: true, teleport: true } },
+  })
+  wrapper
+    .findComponent({ name: 'UiFileDropzone' })
+    .vm.$emit('files', [new File(['image'], 'tile.png', { type: 'image/png' })])
+  await flushPromises()
+  expect(pending).toHaveBeenLastCalledWith(true)
+  wrapper.unmount()
+  expect(pending).toHaveBeenLastCalledWith(false)
+  expect(uploading).toHaveBeenLastCalledWith(false)
+  expect(previewOpen).toHaveBeenLastCalledWith(false)
+})
+
+test('read-only selected-image errors remain visible and retryable', async () => {
+  const wrapper = editor(7)
+  await flushPromises()
+  expect(wrapper.text()).toContain('Не удалось загрузить выбранный файл.')
+  state.getMediaById.mockResolvedValue({
+    id: 7,
+    kind: 'image',
+    url: '/logo.png',
+    alt: 'Логотип',
+  })
+  await wrapper
+    .findAll('button')
+    .find((button) => button.text() === 'Повторить загрузку')!
+    .trigger('click')
+  await flushPromises()
+  expect(wrapper.find('img').attributes('src')).toBe('/logo.png')
+  expect(wrapper.text()).not.toContain('Не удалось загрузить выбранный файл.')
+  wrapper.unmount()
+})
+
+test('viewer reports image errors and retries on reopening without changing the source', async () => {
+  const wrapper = mount(MediaImageViewer, {
+    props: {
+      open: true,
+      image: { url: '/image.png', alt: 'Белая плитка' },
+      label: 'Изображение',
+    },
+    global: {
+      stubs: { teleport: true, UiDialog: { template: '<div><slot /></div>' } },
+    },
+  })
+  await wrapper.get('img').trigger('error')
+  expect(wrapper.text()).toContain('Не удалось загрузить изображение.')
+  expect(wrapper.find('img').exists()).toBe(false)
+  await wrapper.setProps({ open: false })
+  await wrapper.setProps({ open: true })
+  expect(wrapper.get('img').attributes('src')).toBe('/image.png')
+  await wrapper
+    .get('button[aria-label="Закрыть просмотр изображения"]')
+    .trigger('click')
+  expect(wrapper.emitted('close')).toHaveLength(1)
   wrapper.unmount()
 })

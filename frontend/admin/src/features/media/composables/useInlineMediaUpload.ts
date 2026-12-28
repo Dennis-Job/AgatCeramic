@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { getCurrentScope, onScopeDispose, ref } from 'vue'
 import { uploadMedia } from '../services/media'
 import type { Media } from '../types/media.types'
 
@@ -14,6 +14,15 @@ export function useInlineMediaUpload(
   const error = ref('')
   const success = ref('')
   const inputKey = ref(0)
+  let active = true
+  if (getCurrentScope()) {
+    onScopeDispose(() => {
+      active = false
+      file.value = null
+      title.value = ''
+      alt.value = ''
+    })
+  }
   function chooseFile(selectedFile: File | null): void {
     file.value = selectedFile
     title.value = file.value?.name.replace(/\.[^.]+$/, '') ?? ''
@@ -35,7 +44,7 @@ export function useInlineMediaUpload(
     chooseFile((event.target as HTMLInputElement).files?.[0] ?? null)
   }
   async function upload(): Promise<void> {
-    if (!file.value || uploading.value) return
+    if (!active || !file.value || uploading.value) return
     if (!title.value.trim() || (kind === 'image' && !alt.value.trim())) {
       error.value =
         kind === 'document'
@@ -53,6 +62,7 @@ export function useInlineMediaUpload(
         title.value.trim(),
         alt.value.trim(),
       )
+      if (!active) return
       onUploaded(media)
       file.value = null
       title.value = ''
@@ -60,6 +70,7 @@ export function useInlineMediaUpload(
       inputKey.value++
       success.value = successMessage
     } catch (reason) {
+      if (!active) return
       error.value =
         reason instanceof Error ? reason.message : 'Не удалось загрузить файл.'
     } finally {

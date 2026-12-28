@@ -258,6 +258,21 @@ test('image selector searches and loads only requested pages, keeping the chosen
     name: 'Изображение категории',
     exact: true,
   })
+  await dialog
+    .getByLabel('Загрузить файл — Изображение категории')
+    .setInputFiles(file)
+  await expect(trigger).toBeDisabled()
+  await expect(
+    dialog.getByRole('button', { name: 'Скрыть список изображений' }),
+  ).toBeDisabled()
+  await dialog.getByRole('button', { name: 'Отменить выбор файла' }).click()
+  await expect(
+    dialog.getByRole('button', {
+      name: 'Выберите или перетащите фото в эту область',
+      exact: true,
+    }),
+  ).toBeFocused()
+  await expect(trigger).toBeEnabled()
   await trigger.click()
   await expect(
     page.getByRole('button', { name: 'Другой файл (#100)' }),

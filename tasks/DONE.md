@@ -20,6 +20,61 @@
 
 ## Декабрь 2026
 
+### TASK-A158 — Выбор, загрузка и предпросмотр изображения
+
+- **Дата завершения.** 2026-12-28.
+- **Исходный план.** Разделить выбор из библиотеки, локальный файл и диалог просмотра
+  в `MediaImageEditor`, переиспользовать `useInlineMediaUpload` и `useMediaOptions`.
+- **Результат.** Фасад сохраняет props, события, права, fallback, очистку и восстановление
+  выбора. `MediaImageLibrary` владеет раскрытием медиатеки и возвратом фокуса после выбора,
+  `MediaImageUpload` — локальным файлом, проверкой формата, полями загрузки и отменой,
+  `MediaImageViewer` — полноэкранным диалогом и ошибкой изображения. Пока выбран локальный
+  файл, заблокирован и уже раскрытый selector. После отмены фокус возвращается в dropzone.
+  Общий upload освобождает ссылку на локальный файл при завершении scope и игнорирует
+  поздние успех/ошибку: закрытый редактор не выбирает файл. Новые object URL не создаются.
+- **Проверки.** До рефакторинга прошли 432 unit-теста и production build. Регрессионные
+  тесты до исправления воспроизвели сохранение File после завершения scope.
+  Итоговый `npm run check` прошёл: ESLint, Prettier, 439 unit-тестов в 73 файлах,
+  TypeScript и Vite production build. Проверены 59 сценариев Chromium в `media`,
+  `categoryImages`, `appearance`, `page-intro`, `page-seo` и `brandDocuments`:
+  права, выбор, очистка и восстановление, отмена, ошибки/повтор загрузки, pending/uploading,
+  Escape, возврат фокуса, touch, axe и ширины 320/640/768/1024/1280 px.
+  Первичный прогон — 59 passed; после уточнения блокировки — 58 passed и ошибка нового
+  тестового локатора изменившейся подписи кнопки. Локатор исправлен, затронутый сценарий
+  повторно прошёл; целевые ESLint и Prettier также прошли. Unit-тесты проверяют fallback
+  без подмены недоступного media id, read-only retry, ошибку/reopen viewer, сброс событий
+  при unmount и поздние ответы upload.
+- **Code Quality Guard.** Независимое ревью принято, блокирующих замечаний нет.
+  После дополнений ревьюер повторно проверил 12 целевых тестов. Рекомендация покрыть
+  раскрытую библиотеку при pending выполнена unit- и браузерной проверкой.
+  Фасад `MediaImageEditor` оставлен целым при 301 строке: script setup около 125 строк,
+  композиция поля, миниатюра и прежние локальные стили связаны; дальнейшее дробление
+  ради порога не выделяет самостоятельной ответственности. Новые компоненты,
+  composable и обработчики ниже порогов.
+- **UI Design Guard.** Независимое ревью принято. По реальным Chromium-снимкам проверены
+  empty/pending/error/success, полноэкранный просмотр, hover и touch на обязательных ширинах.
+  Замечание об активном виде раскрытого selector при pending исправлено:
+  `disabled || pending`; исправление подтверждено повторным ревью. Палитра,
+  размеры предпросмотра и UI primitives сохранены, блокирующих замечаний нет.
+- **Ограничения.** Chromium использует production SPA и mock API; реальный Laravel/Nuxt,
+  внешний стенд и полный E2E suite не запускались. Изменений БД, миграций и публичного
+  API нет. Начатый upload продолжает исполняться сервером после закрытия формы,
+  но его результат не связывается с закрытым редактором. Для локального E2E использован
+  временный IPv6 preview: IPv4 localhost в окружении недоступен. Штатный repository
+  hygiene в read-only Python Docker сохраняет пять прежних ошибок ссылок;
+  чистый `git archive cb0281da` подтвердил их и ещё четыре прежние ссылки на локальные
+  артефакты — всё учтено в [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  Новых ошибок ссылок нет, `git diff --check` прошёл.
+- **Файлы.** [MediaImageEditor](../frontend/admin/src/features/media/components/MediaImageEditor.vue),
+  [MediaImageLibrary](../frontend/admin/src/features/media/components/MediaImageLibrary.vue),
+  [MediaImageUpload](../frontend/admin/src/features/media/components/MediaImageUpload.vue),
+  [MediaImageViewer](../frontend/admin/src/features/media/components/MediaImageViewer.vue),
+  [useInlineMediaUpload](../frontend/admin/src/features/media/composables/useInlineMediaUpload.ts),
+  [тесты поля](../frontend/admin/tests/appearanceLogo.test.ts),
+  [тесты upload](../frontend/admin/tests/inlineMediaUpload.test.ts),
+  [браузерные проверки](../frontend/admin/e2e/categoryImages.spec.ts),
+  [архитектура](../docs/ARCHITECTURE.md#выбор-и-загрузка-изображений-admin).
+
 ### TASK-A157 — Состояние страницы и композиция редактора блоков
 
 - **Дата завершения.** 2026-12-28.
