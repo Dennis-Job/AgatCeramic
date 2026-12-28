@@ -1,26 +1,10 @@
-import { computed, getCurrentScope, onScopeDispose, ref, watch } from 'vue'
-import { usePaginatedCollection } from '../../../composables/usePaginatedCollection'
-import { useRecordActivity } from '../../../composables/useRecordActivity'
+import { computed } from 'vue'
 import { useAuthStore } from '../../../stores/auth'
-import { notifyAdminNotificationsChanged } from '../../notifications/services/notificationChanges'
-import {
-  addContactComment,
-  assignContact,
-  getContact,
-  getContactAssignees,
-  getContactComments,
-  getContactHistory,
-  getContacts,
-  getContactStatuses,
-  getContactStatusCounts,
-  updateContactStatus,
-} from '../services/contacts'
-import type {
-  Contact,
-  ContactAssignee,
-  ContactStatus,
-  ContactStatusCounts,
-} from '../types/contact.types'
+import type { Contact } from '../types/contact.types'
+import { useContactsList } from './useContactsList'
+import { useContactSelection } from './useContactSelection'
+import { useContactDictionaries } from './useContactDictionaries'
+import { useContactActions } from './useContactActions'
 
 export const contactTypeOptions = [
   { label: 'Все типы', value: '' },
@@ -31,355 +15,99 @@ export const contactTypeOptions = [
 
 export function useContactsWorkspace() {
   const auth = useAuthStore()
-  const list = usePaginatedCollection<Contact>(
-    'Не удалось загрузить обращения.',
-  )
-  const selected = ref<Contact | null>(null)
-  const activity = useRecordActivity(
-    () => selected.value?.id,
-    getContactHistory,
-    getContactComments,
-  )
-  const statuses = ref<ContactStatus[]>([])
-  const statusCounts = ref<ContactStatusCounts | null>(null)
-  const countsError = ref('')
-  const assignees = ref<ContactAssignee[]>([])
-  const search = ref('')
-  const type = ref('')
-  const status = ref('')
-  const unassigned = ref(false)
-  const assigneeFilter = ref('')
-  list.loading.value = true
-  let listRequested = false
-  const detailLoading = ref(false)
-  const detailError = ref('')
-  const saving = ref(false)
-  const statusLoading = ref(false)
-  const statusReady = ref(false)
-  const statusError = ref('')
-  const assigneeLoading = ref(false)
-  const assigneeReady = ref(false)
-  const assigneeError = ref('')
-  const actionError = ref('')
-  const commentBody = ref('')
-  const initialMeta = { current_page: 1, last_page: 1, per_page: 25, total: 0 }
-  const meta = computed(() => list.pagination.value ?? initialMeta)
-  let detailRequest = 0
-  let countsRequest = 0
-  let disposed = false
-  let selectedId: number | null = null
-  if (getCurrentScope())
-    onScopeDispose(() => {
-      disposed = true
-      detailRequest++
-      countsRequest++
-    })
   const canManage = computed(() => auth.hasPermission('contacts.manage'))
-  const currentStatus = computed(() =>
-    statuses.value.find((item) => item.code === selected.value?.status),
-  )
-  const allowedStatuses = computed(() =>
-    (currentStatus.value?.allowed_transitions ?? [])
-      .map((code) => statuses.value.find((item) => item.code === code))
-      .filter((item): item is ContactStatus => !!item),
-  )
-  const transitionReady = computed(
-    () =>
-      !!currentStatus.value &&
-      Array.isArray(currentStatus.value.allowed_transitions) &&
-      statusReady.value &&
-      !statusLoading.value &&
-      !statusError.value,
-  )
-  const canManageStatus = computed(
-    () =>
-      canManage.value &&
-      statusReady.value &&
-      !statusLoading.value &&
-      !statusError.value,
-  )
-  const canAssign = computed(
-    () =>
-      canManage.value &&
-      assigneeReady.value &&
-      !assigneeLoading.value &&
-      !assigneeError.value,
-  )
-  const statusOptions = computed(() => [
-    { label: 'Все статусы', value: '' },
-    ...statuses.value.map((item) => ({ label: item.name, value: item.code })),
-  ])
-  const assigneeOptions = computed(() => [
-    { label: 'Не назначен', value: '' },
-    ...assignees.value.map((item) => ({
-      label: item.name,
-      value: String(item.id),
-    })),
-  ])
-  const assigneeFilterOptions = computed(() => [
-    { value: '', label: 'Все сотрудники' },
-    { value: 'unassigned', label: 'Не назначен' },
-    ...assigneeOptions.value.filter((item) => item.value),
-  ])
-  const date = (value: string | null): string =>
-    value ? new Date(value).toLocaleString('ru-RU') : '—'
-  const statusName = (code: string): string =>
-    statuses.value.find((item) => item.code === code)?.name ?? code
-  const typeName = (value: string): string =>
-    contactTypeOptions.find((item) => item.value === value)?.label ?? value
+  const list = useContactsList()
+  const selection = useContactSelection()
+  const dictionaries = useContactDictionaries(canManage, selection.selected)
+  const actions = useContactActions({
+    canManage,
+    dictionaries,
+    selection,
+    reloadList: list.reload,
+    refreshStatusCounts: list.refreshStatusCounts,
+  })
+  let initialization: Promise<void> | undefined
 
-  async function refreshStatusCounts(): Promise<void> {
-    if (disposed) return
-    const request = ++countsRequest
-    countsError.value = ''
-    try {
-      const counts = await getContactStatusCounts()
-      if (request === countsRequest) statusCounts.value = counts
-    } catch (reason) {
-      if (request !== countsRequest) return
-      statusCounts.value = null
-      countsError.value =
-        reason instanceof Error
-          ? reason.message
-          : 'Не удалось загрузить счётчики обращений.'
+  function initialize(): Promise<void> {
+    if (!selection.isActive()) return Promise.resolve()
+    if (!initialization) {
+      initialization = initializeWorkspace().finally(() => {
+        initialization = undefined
+      })
     }
+    return initialization
   }
 
-  async function load(page = 1): Promise<void> {
-    listRequested = true
-    const filters = {
-      search: search.value,
-      type: type.value,
-      status: status.value,
-      assignee_id:
-        assigneeFilter.value && assigneeFilter.value !== 'unassigned'
-          ? assigneeFilter.value
-          : undefined,
-      unassigned:
-        assigneeFilter.value === 'unassigned' ||
-        (!assigneeFilter.value && unassigned.value),
-    }
-    await list.load(page, (requestedPage) =>
-      getContacts(filters, { page: requestedPage }),
-    )
+  async function initializeWorkspace(): Promise<void> {
+    const countsRefresh = list.refreshStatusCounts()
+    await dictionaries.initialize()
+    await Promise.all([list.loadInitial(), countsRefresh])
   }
 
-  async function loadDetails(id: number, request: number): Promise<void> {
-    detailLoading.value = true
-    detailError.value = ''
-    actionError.value = ''
-    try {
-      const contact = await getContact(id)
-      if (request !== detailRequest) return
-      const snapshot = await activity.fetchSnapshot(id)
-      if (request !== detailRequest) return
-      activity.replaceSnapshot(snapshot)
-      selected.value = contact
-    } catch (reason) {
-      if (request !== detailRequest) return
-      detailError.value =
-        reason instanceof Error
-          ? reason.message
-          : 'Не удалось загрузить детали обращения.'
-    } finally {
-      if (request === detailRequest) detailLoading.value = false
-    }
-  }
-
-  async function select(contact: Pick<Contact, 'id'>): Promise<void> {
-    if (selectedId !== contact.id) clearSelection()
-    selectedId = contact.id
-    saving.value = false
-    await loadDetails(contact.id, ++detailRequest)
+  function select(contact: Pick<Contact, 'id'>): Promise<void> {
+    if (!selection.isActive()) return Promise.resolve()
+    actions.reset(selection.getSelectedId() !== contact.id)
+    return selection.select(contact)
   }
 
   function clearSelection(): void {
-    detailRequest++
-    selectedId = null
-    selected.value = null
-    activity.replaceSnapshot()
-    detailLoading.value = false
-    detailError.value = ''
-    actionError.value = ''
-    commentBody.value = ''
-    saving.value = false
+    if (!selection.isActive()) return
+    actions.reset(true)
+    selection.clearSelection()
   }
 
-  async function changeStatus(targetStatus: string): Promise<void> {
-    if (
-      saving.value ||
-      detailLoading.value ||
-      !selected.value ||
-      !canManageStatus.value ||
-      !transitionReady.value ||
-      !allowedStatuses.value.some((item) => item.code === targetStatus)
-    )
-      return
-    const { id } = selected.value
-    const request = detailRequest
-    saving.value = true
-    actionError.value = ''
-    try {
-      await updateContactStatus(id, targetStatus)
-      notifyAdminNotificationsChanged()
-      await Promise.all([
-        refreshStatusCounts(),
-        request === detailRequest && loadDetails(id, request),
-        list.reload(),
-      ])
-    } catch (reason) {
-      if (request === detailRequest)
-        actionError.value =
-          reason instanceof Error
-            ? reason.message
-            : 'Не удалось изменить статус.'
-    } finally {
-      if (request === detailRequest) saving.value = false
-    }
-  }
+  const date = (value: string | null): string =>
+    value ? new Date(value).toLocaleString('ru-RU') : '—'
+  const typeName = (value: string): string =>
+    contactTypeOptions.find((item) => item.value === value)?.label ?? value
 
-  async function changeAssignee(value: string): Promise<void> {
-    if (
-      saving.value ||
-      detailLoading.value ||
-      !selected.value ||
-      !canAssign.value
-    )
-      return
-    const { id } = selected.value
-    const request = detailRequest
-    saving.value = true
-    actionError.value = ''
-    try {
-      await assignContact(id, value ? Number(value) : null)
-      await Promise.all([
-        request === detailRequest && loadDetails(id, request),
-        list.reload(),
-      ])
-    } catch (reason) {
-      if (request === detailRequest)
-        actionError.value =
-          reason instanceof Error
-            ? reason.message
-            : 'Не удалось назначить ответственного.'
-    } finally {
-      if (request === detailRequest) saving.value = false
-    }
-  }
-
-  async function submitComment(): Promise<void> {
-    if (
-      saving.value ||
-      detailLoading.value ||
-      !canManage.value ||
-      !selected.value ||
-      !commentBody.value.trim()
-    )
-      return
-    const { id } = selected.value
-    const body = commentBody.value
-    const request = detailRequest
-    saving.value = true
-    actionError.value = ''
-    try {
-      const comment = await addContactComment(id, body)
-      if (request !== detailRequest) return
-      if (commentBody.value === body) commentBody.value = ''
-      await activity.showComment(id, comment)
-    } catch (reason) {
-      if (request === detailRequest)
-        actionError.value =
-          reason instanceof Error
-            ? reason.message
-            : 'Не удалось добавить комментарий.'
-    } finally {
-      if (request === detailRequest) saving.value = false
-    }
-  }
-
-  async function initialize(): Promise<void> {
-    const countsRefresh = refreshStatusCounts()
-    statusError.value = ''
-    assigneeError.value = ''
-    statusReady.value = false
-    assigneeReady.value = false
-    statusLoading.value = true
-    try {
-      statuses.value = await getContactStatuses()
-      statusReady.value = true
-    } catch (reason) {
-      statusError.value =
-        reason instanceof Error
-          ? reason.message
-          : 'Не удалось загрузить статусы.'
-    } finally {
-      statusLoading.value = false
-    }
-    if (canManage.value) {
-      assigneeLoading.value = true
-      try {
-        assignees.value = await getContactAssignees()
-        assigneeReady.value = true
-      } catch (reason) {
-        assigneeError.value =
-          reason instanceof Error
-            ? reason.message
-            : 'Не удалось загрузить список ответственных.'
-      } finally {
-        assigneeLoading.value = false
-      }
-    }
-    await Promise.all([!listRequested && load(), countsRefresh])
-  }
-
-  watch([type, status, unassigned, assigneeFilter], () => void load())
   return {
-    contacts: list.items,
-    selected,
-    statuses,
-    statusCounts,
-    countsError,
-    assignees,
-    history: activity.history,
-    comments: activity.comments,
-    search,
-    type,
-    status,
-    unassigned,
-    assigneeFilter,
+    contacts: list.contacts,
+    selected: selection.selected,
+    statuses: dictionaries.statuses,
+    statusCounts: list.statusCounts,
+    countsError: list.countsError,
+    assignees: dictionaries.assignees,
+    history: selection.history,
+    comments: selection.comments,
+    search: list.search,
+    type: list.type,
+    status: list.status,
+    unassigned: list.unassigned,
+    assigneeFilter: list.assigneeFilter,
     loading: list.loading,
-    detailLoading,
-    detailError,
-    saving,
+    detailLoading: selection.detailLoading,
+    detailError: selection.detailError,
+    saving: actions.saving,
     error: list.error,
-    statusLoading,
-    statusReady,
-    statusError,
-    assigneeLoading,
-    assigneeReady,
-    assigneeError,
-    actionError,
-    commentBody,
-    meta,
+    statusLoading: dictionaries.statusLoading,
+    statusReady: dictionaries.statusReady,
+    statusError: dictionaries.statusError,
+    assigneeLoading: dictionaries.assigneeLoading,
+    assigneeReady: dictionaries.assigneeReady,
+    assigneeError: dictionaries.assigneeError,
+    actionError: actions.actionError,
+    commentBody: actions.commentBody,
+    meta: list.meta,
     canManage,
-    canManageStatus,
-    currentStatus,
-    allowedStatuses,
-    transitionReady,
-    canAssign,
-    statusOptions,
-    assigneeOptions,
-    assigneeFilterOptions,
+    canManageStatus: dictionaries.canManageStatus,
+    currentStatus: dictionaries.currentStatus,
+    allowedStatuses: dictionaries.allowedStatuses,
+    transitionReady: dictionaries.transitionReady,
+    canAssign: dictionaries.canAssign,
+    statusOptions: dictionaries.statusOptions,
+    assigneeOptions: dictionaries.assigneeOptions,
+    assigneeFilterOptions: dictionaries.assigneeFilterOptions,
     date,
-    statusName,
+    statusName: dictionaries.statusName,
     typeName,
-    load,
+    load: list.load,
     select,
     clearSelection,
-    changeStatus,
-    changeAssignee,
-    submitComment,
+    changeStatus: actions.changeStatus,
+    changeAssignee: actions.changeAssignee,
+    submitComment: actions.submitComment,
     initialize,
-    refreshStatusCounts,
+    refreshStatusCounts: list.refreshStatusCounts,
   }
 }
