@@ -6,9 +6,7 @@ import UiWordmark from '~/components/ui/UiWordmark.vue'
 import SiteNavigation from '~/components/shared/SiteNavigation.vue'
 import SiteMenuFooter from '~/components/shared/SiteMenuFooter.vue'
 import type { SiteAppearance, SiteLink } from '~/types/siteAppearance'
-import { searchNavigation } from '~/utils/navigation'
-
-type Panel = 'menu' | 'search' | null
+import { useSiteHeaderPanels } from '~/composables/useSiteHeaderPanels'
 
 const props = defineProps<{
   content?: SiteAppearance['header']
@@ -25,28 +23,40 @@ const props = defineProps<{
 const emit = defineEmits<{ openCart: [event: MouseEvent] }>()
 const navigation = computed(() => props.content?.navigation ?? [])
 
-const route = useRoute()
-const panel = ref<Panel>(null)
-const desktopNavigation = ref<InstanceType<typeof SiteNavigation> | null>(null)
-const drawerNavigation = ref<InstanceType<typeof SiteNavigation> | null>(null)
-const searchQuery = ref('')
-let panelTrigger: HTMLElement | null = null
-let pendingCartEvent: MouseEvent | null = null
-const menuPanel = ref<HTMLElement | null>(null)
-const searchPanel = ref<HTMLElement | null>(null)
-const searchInput = ref<HTMLInputElement | null>(null)
 const topbar = ref<HTMLElement | null>(null)
 const header = ref<HTMLElement | null>(null)
 const headerBottom = ref(0)
 const headerHeight = useSiteHeaderHeight()
 const headerAreaHeight = useSiteHeaderAreaHeight()
 const scrolled = ref(false)
-const backdropPanel = ref<Exclude<Panel, null>>('menu')
 const searchPosition = computed(() => ({
   '--search-top': `${headerBottom.value}px`,
 }))
 let headerObserver: ResizeObserver | undefined
-const leavingPanels = new Set<Element>()
+
+const {
+  panel,
+  backdropPanel,
+  desktopNavigation,
+  drawerNavigation,
+  menuPanel,
+  searchPanel,
+  searchInput,
+  searchQuery,
+  searchResults,
+  closePanel,
+  openPanel,
+  requestCart,
+  clearSearch,
+  activatePanel,
+  deactivatePanel,
+  finishPanelClose,
+} = useSiteHeaderPanels({
+  navigation,
+  header,
+  beforeOpen: updateHeaderBottom,
+  openCart: (event) => emit('openCart', event),
+})
 
 function updateHeaderBottom() {
   scrolled.value = window.scrollY > 10
@@ -72,126 +82,8 @@ function onResize() {
     closePanel()
 }
 
-const searchResults = computed(() =>
-  searchNavigation(navigation.value, searchQuery.value),
-)
-
-function closePanel() {
-  panel.value = null
-}
-
-function requestCart(event: MouseEvent) {
-  desktopNavigation.value?.close()
-  drawerNavigation.value?.close()
-  if (panel.value || leavingPanels.size) {
-    pendingCartEvent = event
-    panelTrigger = event.currentTarget as HTMLElement
-    closePanel()
-    return
-  }
-  emit('openCart', event)
-}
-
-function clearSearch() {
-  searchQuery.value = ''
-  searchInput.value?.focus({ preventScroll: true })
-}
-
-function openPanel(nextPanel: Exclude<Panel, null>, event: MouseEvent) {
-  desktopNavigation.value?.close()
-  if (!panel.value) panelTrigger = event.currentTarget as HTMLElement
-  updateHeaderBottom()
-  backdropPanel.value = nextPanel
-  searchQuery.value = ''
-  panel.value = nextPanel
-}
-
-function trapFocus(event: KeyboardEvent) {
-  const activePanel =
-    panel.value === 'menu' ? menuPanel.value : searchPanel.value
-  if (!activePanel) return
-
-  const focusable = Array.from(
-    activePanel.querySelectorAll<HTMLElement>(
-      'a[href], button:not([disabled]), input:not([disabled])',
-    ),
-  ).filter((element) => element.getClientRects().length > 0)
-  if (!focusable.length) return
-
-  const first = focusable[0]
-  const last = focusable[focusable.length - 1]
-  if (
-    event.shiftKey &&
-    (document.activeElement === first || document.activeElement === activePanel)
-  ) {
-    event.preventDefault()
-    last?.focus()
-  } else if (!event.shiftKey && document.activeElement === last) {
-    event.preventDefault()
-    first?.focus()
-  }
-}
-
-function onKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') {
-    if (
-      drawerNavigation.value?.close(true) ||
-      desktopNavigation.value?.close(true)
-    ) {
-      event.preventDefault()
-      return
-    }
-  }
-  if (!panel.value) return
-  if (event.key === 'Escape') closePanel()
-  if (event.key === 'Tab') trapFocus(event)
-}
-
-function activatePanel(element: Element) {
-  leavingPanels.delete(element)
-  ;(element as HTMLElement).inert = false
-}
-
-function deactivatePanel(element: Element) {
-  leavingPanels.add(element)
-  ;(element as HTMLElement).inert = true
-}
-
-function finishPanelClose(element: Element) {
-  leavingPanels.delete(element)
-  if (panel.value || leavingPanels.size) return
-  document.body.classList.remove('has-overlay')
-  if (panelTrigger?.isConnected && panelTrigger.getClientRects().length)
-    panelTrigger.focus({ preventScroll: true })
-  else
-    header.value
-      ?.querySelector<HTMLAnchorElement>('.wordmark')
-      ?.focus({ preventScroll: true })
-  if (pendingCartEvent) {
-    emit('openCart', pendingCartEvent)
-    pendingCartEvent = null
-  }
-}
-
-watch(panel, async (next) => {
-  if (!import.meta.client) return
-  if (next) document.body.classList.add('has-overlay')
-  await nextTick()
-  if (next === 'menu') menuPanel.value?.focus({ preventScroll: true })
-  if (next === 'search') searchPanel.value?.focus({ preventScroll: true })
-})
-
-watch(
-  () => route.fullPath,
-  () => {
-    pendingCartEvent = null
-    closePanel()
-  },
-)
-
 onMounted(() => {
   measureHeaderArea()
-  document.addEventListener('keydown', onKeydown)
   window.addEventListener('resize', onResize)
   window.addEventListener('scroll', updateHeaderBottom, { passive: true })
   headerObserver = new ResizeObserver(measureHeaderArea)
@@ -199,11 +91,9 @@ onMounted(() => {
   if (topbar.value) headerObserver.observe(topbar.value, { box: 'border-box' })
 })
 onUnmounted(() => {
-  document.removeEventListener('keydown', onKeydown)
   window.removeEventListener('resize', onResize)
   window.removeEventListener('scroll', updateHeaderBottom)
   headerObserver?.disconnect()
-  document.body.classList.remove('has-overlay')
 })
 </script>
 
