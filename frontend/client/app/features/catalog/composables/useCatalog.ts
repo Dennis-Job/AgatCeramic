@@ -2,11 +2,12 @@ import { fetchStandaloneCatalog } from '../services/catalog'
 import { useCatalogDraftFilters } from './useCatalogDraftFilters'
 import { catalogLocation } from '../utils/catalogLocation'
 import { validCatalogSort } from '../utils/catalogSort'
-import type {
-  AttributeFilter,
-  CatalogDraft,
-  CatalogQuery,
-} from '../types/catalog'
+import type { CatalogQuery } from '../types/catalog'
+import {
+  catalogDraftFromQuery,
+  catalogQueryFromDraft,
+  removeCatalogFilter,
+} from '../utils/catalogFilterQuery'
 
 const keys = [
   'category',
@@ -20,49 +21,6 @@ const keys = [
   'attributes',
   'page',
 ] as const
-
-function draftFrom(query: CatalogQuery): CatalogDraft {
-  let attributes: Record<string, AttributeFilter> = {}
-  try {
-    const parsed: unknown = JSON.parse(query.attributes || '{}')
-    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      attributes = Object.fromEntries(
-        Object.entries(parsed).flatMap(([id, raw]) => {
-          if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return []
-          const filter = raw as Record<string, unknown>
-          return [
-            [
-              id,
-              {
-                ...(Array.isArray(filter.values) &&
-                filter.values.every((value) => typeof value === 'string')
-                  ? { values: filter.values }
-                  : {}),
-                ...(typeof filter.min === 'string' ? { min: filter.min } : {}),
-                ...(typeof filter.max === 'string' ? { max: filter.max } : {}),
-                ...(typeof filter.text === 'string'
-                  ? { text: filter.text }
-                  : {}),
-              },
-            ],
-          ]
-        }),
-      )
-    }
-  } catch {
-    /* Invalid direct links remain in the request for server validation. */
-  }
-  return {
-    category: query.category || '',
-    brand: query.brand || '',
-    collection: query.collection || '',
-    price_from: query.price_from || '',
-    price_to: query.price_to || '',
-    in_stock: query.in_stock === '1',
-    is_on_sale: query.is_on_sale === '1',
-    attributes,
-  }
-}
 
 export function useCatalog(
   scope: { brand?: string; category?: string; collectionSlug?: string },
@@ -87,7 +45,7 @@ export function useCatalog(
     ...(scope.category ? { category: scope.category } : {}),
     ...(scope.collectionSlug ? { collection_slug: scope.collectionSlug } : {}),
   }))
-  const draft = ref(draftFrom(query.value))
+  const draft = ref(catalogDraftFromQuery(query.value))
   const invalidQuery = computed(() =>
     editableKeys.some(
       (key) =>
@@ -136,7 +94,7 @@ export function useCatalog(
   watch(query, (value) => {
     draftChoices.clear()
     syncingDraft = true
-    draft.value = draftFrom(value)
+    draft.value = catalogDraftFromQuery(value)
     syncingDraft = false
   })
   function navigate(value: CatalogQuery, automatic = false) {
@@ -146,55 +104,10 @@ export function useCatalog(
     })
   }
   function apply(automatic = false) {
-    const value: CatalogQuery = {}
-    const sort = validCatalogSort(query.value.sort)
-    if (sort) value.sort = sort
-    if (draft.value.category) value.category = draft.value.category
-    for (const key of [
-      'brand',
-      'collection',
-      'price_from',
-      'price_to',
-    ] as const)
-      if (draft.value[key].trim()) value[key] = draft.value[key].trim()
-    if (draft.value.in_stock) value.in_stock = '1'
-    if (draft.value.is_on_sale) value.is_on_sale = '1'
-    const attributes = Object.fromEntries(
-      Object.entries(draft.value.attributes).flatMap(([id, filter]) => {
-        if (!filter || typeof filter !== 'object') return []
-        const clean = {
-          ...(Array.isArray(filter.values) && filter.values.length
-            ? { values: filter.values }
-            : {}),
-          ...(filter.min?.trim() ? { min: filter.min.trim() } : {}),
-          ...(filter.max?.trim() ? { max: filter.max.trim() } : {}),
-          ...(filter.text?.trim() ? { text: filter.text.trim() } : {}),
-        }
-        return Object.keys(clean).length ? [[id, clean]] : []
-      }),
-    )
-    if (Object.keys(attributes).length)
-      value.attributes = JSON.stringify(attributes)
-    return navigate(value, automatic)
+    return navigate(catalogQueryFromDraft(draft.value, query.value), automatic)
   }
   function remove(key: string, attributeId?: string) {
-    const value = { ...query.value }
-    delete value.page
-    if (key === 'attributes' && attributeId) {
-      const attributes = { ...draftFrom(value).attributes }
-      delete attributes[attributeId]
-      if (Object.keys(attributes).length)
-        value.attributes = JSON.stringify(attributes)
-      else delete value.attributes
-    } else {
-      delete value[key]
-      if (key === 'brand') delete value.collection
-      if (key === 'category') {
-        delete value.attributes
-        delete value.collection
-      }
-    }
-    return navigate(value)
+    return navigate(removeCatalogFilter(query.value, key, attributeId))
   }
   function sort(value: string) {
     const next = { ...query.value }
@@ -206,7 +119,7 @@ export function useCatalog(
   function clearDraft(scope: CatalogQuery = {}) {
     draftChoices.clear()
     syncingDraft = true
-    draft.value = draftFrom(scope)
+    draft.value = catalogDraftFromQuery(scope)
     syncingDraft = false
   }
   function resetDraft() {

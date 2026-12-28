@@ -1,5 +1,7 @@
 import type { ComputedRef, Ref } from 'vue'
 import type { CatalogQuery, StandaloneCatalog } from '../types/catalog'
+import { parseCatalogAttributes } from '../utils/catalogFilterQuery'
+import { catalogAttributeChips } from '../utils/catalogAttributeLabels'
 import { formatMoney } from '~/utils/formatMoney'
 
 export function useCatalogAppliedFilters(
@@ -16,61 +18,11 @@ export function useCatalogAppliedFilters(
         return []
       if ((key === 'in_stock' || key === 'is_on_sale') && value !== '1')
         return []
-      if (key === 'attributes') {
-        try {
-          const attributes = JSON.parse(value) as Record<string, unknown>
-          return Object.entries(attributes).map(([id, raw]) => {
-            const attribute = filters.value.attributes.find(
-              (attribute) => String(attribute.id) === id,
-            )
-            const filter =
-              raw && typeof raw === 'object' && !Array.isArray(raw)
-                ? (raw as Record<string, unknown>)
-                : {}
-            const values = Array.isArray(filter.values)
-              ? filter.values
-                  .filter((value) => typeof value === 'string')
-                  .map(
-                    (value) =>
-                      attribute?.options.find(
-                        (option) => option.value === value,
-                      )?.label ||
-                      (attribute?.type === 'boolean'
-                        ? value === 'true'
-                          ? 'Да'
-                          : 'Нет'
-                        : value),
-                  )
-                  .join(', ')
-              : ''
-            const bounds = [
-              typeof filter.min === 'string' && filter.min
-                ? 'от ' + filter.min
-                : '',
-              typeof filter.max === 'string' && filter.max
-                ? 'до ' + filter.max
-                : '',
-            ]
-              .filter(Boolean)
-              .join(' ')
-            const detail =
-              values ||
-              (bounds
-                ? bounds + (attribute?.unit ? ' ' + attribute.unit : '')
-                : '') ||
-              (typeof filter.text === 'string' ? filter.text : '')
-            return {
-              key,
-              id,
-              label:
-                (attribute?.name || 'Характеристика ' + id) +
-                (detail ? ': ' + detail : ''),
-            }
-          })
-        } catch {
-          return [{ key, id: '', label: 'Характеристики' }]
-        }
-      }
+      if (key === 'attributes')
+        return catalogAttributeChips(
+          parseCatalogAttributes(value),
+          filters.value.attributes,
+        )
       const label =
         key === 'category'
           ? catalog.value?.categories.find((item) => item.slug === value)

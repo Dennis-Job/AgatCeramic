@@ -355,6 +355,15 @@ page-level загрузку, SEO и доменные сценарии из
 [типы каталога](../frontend/client/app/features/catalog/types/catalog.ts),
 [сервис каталога](../frontend/client/app/features/catalog/services/catalog.ts).
 
+URL-фильтры каталога преобразуются в черновик и обратно чистыми функциями
+[catalogFilterQuery.ts](../frontend/client/app/features/catalog/utils/catalogFilterQuery.ts).
+Общий разбор характеристик используется формой и применёнными фильтрами;
+[catalogAttributeLabels.ts](../frontend/client/app/features/catalog/utils/catalogAttributeLabels.ts)
+получает типизированные значения и отдельно разрешает подписи по справочнику.
+Это представление для UI: исходный query, включая неверный JSON и вложенные
+значения, передаётся API без исправления. `useCatalog` владеет реактивным
+состоянием, загрузкой и навигацией, Laravel — проверкой допустимости фильтров.
+
 Публичные страницы получают опубликованный контент. Для предпросмотра Admin
 открывает тот же Nuxt-рендер в защищённом маршруте. Сохранённый черновик
 загружается после подтверждения доступа и остаётся вне SSR payload.
