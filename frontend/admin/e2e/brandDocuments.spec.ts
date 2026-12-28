@@ -157,6 +157,78 @@ test('brand document search keeps an attached PDF and Enter does not save the fo
   expect(api.saves[0]?.document_ids).toEqual([document.id, uploaded.id])
 })
 
+test('document list recovers from an error and empty search, then saves multiple selection changes', async ({
+  page,
+  browserIssueGuard,
+}) => {
+  browserIssueGuard.allowApiError(503, '/api/v1/admin/media')
+  const api = await mockDocuments(page)
+  let failList = true
+  await page.route('**/api/v1/admin/media?*', (route) => {
+    const url = new URL(route.request().url())
+    if (url.searchParams.get('kind') !== 'document') return route.fallback()
+    if (failList) {
+      failList = false
+      return route.fulfill({
+        status: 503,
+        json: { error: { message: 'Список временно недоступен.' } },
+      })
+    }
+    const search = url.searchParams.get('search') || ''
+    const current = Number(url.searchParams.get('page') || 1)
+    return route.fulfill({
+      json: {
+        data:
+          search === 'каталог' ? (current === 1 ? [document] : [uploaded]) : [],
+        meta: {
+          current_page: current,
+          last_page: search === 'каталог' ? 2 : 1,
+          per_page: 25,
+          total: search === 'каталог' ? 26 : 0,
+        },
+      },
+    })
+  })
+  const { dialog, save } = await openForm(page, true)
+  await expect(dialog.getByRole('alert')).toContainText(
+    'Список временно недоступен.',
+  )
+  await dialog
+    .getByRole('button', { name: 'Повторить загрузку', exact: true })
+    .click()
+  await expect(
+    dialog.getByText('Документы не найдены.', { exact: true }),
+  ).toBeVisible()
+  const search = dialog.getByRole('searchbox', {
+    name: 'Поиск: Документы бренда',
+  })
+  await search.fill('каталог')
+  await dialog
+    .getByRole('button', { name: 'Показать ещё', exact: true })
+    .click()
+  await expect(search).toBeFocused()
+  const attached = dialog.getByRole('checkbox', {
+    name: `${document.title}, файл ${document.id}`,
+  })
+  const added = dialog.getByRole('checkbox', {
+    name: `${uploaded.title}, файл ${uploaded.id}`,
+  })
+  await added.press('Space')
+  await attached.press('Space')
+  await expect(added).toBeChecked()
+  await expect(attached).not.toBeChecked()
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 720 })
+    await page.screenshot({
+      path: `../../.tmp/a159-documents-list-${width}.png`,
+      animations: 'disabled',
+    })
+  }
+  await save.click()
+  await expect(dialog).toBeHidden()
+  expect(api.saves[0]?.document_ids).toEqual([uploaded.id])
+})
+
 for (const edit of [false, true]) {
   test(`brand ${edit ? 'edit' : 'create'} uploads PDF and saves its attachment`, async ({
     page,

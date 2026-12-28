@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import { FileImage } from '@lucide/vue'
-import UiButton from '../../../components/ui/UiButton.vue'
-import UiField from '../../../components/ui/UiField.vue'
 import UiFileDropzone from '../../../components/ui/UiFileDropzone.vue'
-import UiInput from '../../../components/ui/UiInput.vue'
 import type { useInlineMediaUpload } from '../composables/useInlineMediaUpload'
+import MediaUploadFields from './MediaUploadFields.vue'
 
 const props = defineProps<{
   upload: ReturnType<typeof useInlineMediaUpload>
@@ -73,35 +71,11 @@ async function cancelFile() {
       aria-live="polite"
       >{{ upload.file.value.name }}</output
     >
-    <UiField label="Название файла" required
-      ><UiInput
-        v-model="upload.title.value"
-        maxlength="255"
-        :disabled="controlsDisabled"
-    /></UiField>
-    <UiField label="Описание загружаемого изображения" required
-      ><UiInput
-        v-model="upload.alt.value"
-        maxlength="255"
-        :disabled="controlsDisabled"
-    /></UiField>
-    <div class="flex flex-wrap gap-2">
-      <UiButton
-        type="button"
-        size="sm"
-        :loading="upload.uploading.value"
-        :disabled="disabled"
-        @click="upload.upload"
-        >Загрузить и выбрать</UiButton
-      >
-      <UiButton
-        type="button"
-        variant="surface"
-        size="sm"
-        :disabled="controlsDisabled"
-        @click="cancelFile"
-        >Отменить выбор файла</UiButton
-      >
-    </div>
+    <MediaUploadFields
+      :upload="upload"
+      kind="image"
+      :disabled="disabled"
+      @cancel="cancelFile"
+    />
   </template>
 </template>

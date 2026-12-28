@@ -20,6 +20,58 @@
 
 ## Декабрь 2026
 
+### TASK-A159 — Поле ссылки на изображение или документ
+
+- **Дата завершения.** 2026-12-28.
+- **Исходный план.** Отделить поиск и подгрузку документов от выбора изображения
+  в `MediaReferenceField`, переиспользовать совпадающие механизмы загрузки из TASK-A158
+  и сохранить одиночный/множественный выбор.
+- **Результат.** Фасад сохраняет props, permissions, fallback и события `modelValue`,
+  `pending`, `uploading`. `MediaDocumentLibrary` отвечает за поиск, пагинацию, повтор,
+  множественный выбор PDF и возврат фокуса после последней страницы. `MediaReferenceUpload`
+  содержит PDF-dropzone и обычный input изображения. Общие название, описание изображения
+  и действия загрузки вынесены в `MediaUploadFields` и переиспользованы `MediaImageUpload`.
+  Асинхронное состояние остаётся в существующих `useMediaOptions`/`useInlineMediaUpload`.
+  Строка поиска хранится в фасаде, чтобы переживать временное размонтирование списка
+  при внешнем `loadOptions`. Отмена и закрытие освобождают pending/uploading;
+  поздний upload не изменяет закрытую форму.
+- **Проверки.** Девять новых тестов поля прошли на исходной реализации до рефакторинга.
+  Итоговый `npm run check` прошёл: ESLint, Prettier, 451 unit-тест в 74 файлах,
+  TypeScript и Vite production build. Двенадцать тестов поля покрывают пустой список,
+  поиск, пагинацию, ошибку/повтор, выбранные файлы вне выдачи, снятие нескольких файлов,
+  поздние ответы, права, upload PDF/image, отмену и закрытие, fallback и внешний загрузчик.
+  В Chromium проверены 69 сценариев `brandDocuments`, `brandOverview`, `banners`, `media`,
+  `categoryImages`, `appearance`, `page-intro`, `page-seo`: первый прогон — 68 passed,
+  новый тест остановился на клике по скрытому native checkbox. Тест исправлен на
+  клавиатурный Space, повтор нового сценария прошёл. Целевые ESLint/Prettier после
+  исправления также прошли. Проверены клавиатура, Escape, возврат фокуса, touch,
+  axe и ширины 320/640/768/1024/1280 px.
+- **Code Quality Guard.** Независимое ревью принято. Ревьюер выявил потерю строки поиска
+  при `document + loadOptions`: дефект воспроизведён тестом и исправлен хранением query
+  в фасаде; исправление подтверждено повторным ревью и 28 независимо запущенными целевыми
+  тестами. Изменённые production-компоненты, script setup, composables и обработчики
+  ниже порогов. Блокирующих замечаний нет.
+- **UI Design Guard.** Независимое ревью принято по исходникам и свежим Chromium-снимкам
+  empty/pending/error/success и множественного выбора. PDF проверены на 320/1280 px,
+  редактор изображения — на всех пяти обязательных ширинах. Оформление, UI primitives,
+  подписи, focus и штатная прокрутка сохранены; новых overflow не обнаружено.
+- **Ограничения.** Браузерные проверки используют production SPA и mock API;
+  реальный Laravel/Nuxt, внешний стенд и полный E2E suite не запускались.
+  Использован временный IPv6 preview и установленный Chromium вне sandbox: процессы
+  внутри sandbox не были доступны браузеру. БД, миграции и API не менялись.
+  Repository hygiene в read-only Python Docker сохраняет пять прежних ошибок ссылок;
+  чистый `git archive bd59b363` подтвердил их и ещё четыре ссылки на локальные артефакты.
+  Все учтены в [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах),
+  новых ошибок нет. `git diff --check` прошёл.
+- **Файлы.** [MediaReferenceField](../frontend/admin/src/features/media/components/MediaReferenceField.vue),
+  [MediaDocumentLibrary](../frontend/admin/src/features/media/components/MediaDocumentLibrary.vue),
+  [MediaReferenceUpload](../frontend/admin/src/features/media/components/MediaReferenceUpload.vue),
+  [MediaUploadFields](../frontend/admin/src/features/media/components/MediaUploadFields.vue),
+  [MediaImageUpload](../frontend/admin/src/features/media/components/MediaImageUpload.vue),
+  [unit-тесты](../frontend/admin/tests/mediaReferenceField.test.ts),
+  [браузерные проверки](../frontend/admin/e2e/brandDocuments.spec.ts),
+  [архитектура](../docs/ARCHITECTURE.md#выбор-и-загрузка-изображений-admin).
+
 ### TASK-A158 — Выбор, загрузка и предпросмотр изображения
 
 - **Дата завершения.** 2026-12-28.
