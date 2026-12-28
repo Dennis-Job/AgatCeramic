@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { Plus, Trash2 } from '@lucide/vue'
+import { computed, ref } from 'vue'
+import { Trash2 } from '@lucide/vue'
 import ConfirmDialog from '../../../components/shared/ConfirmDialog.vue'
 import AdminEditorLayout from '../../../components/shared/AdminEditorLayout.vue'
 import AdminStickyActions from '../../../components/shared/AdminStickyActions.vue'
@@ -10,9 +9,8 @@ import UiBadge from '../../../components/ui/UiBadge.vue'
 import UiButton from '../../../components/ui/UiButton.vue'
 import UiEmptyState from '../../../components/ui/UiEmptyState.vue'
 import UiLoadingState from '../../../components/ui/UiLoadingState.vue'
-import UiPagination from '../../../components/ui/UiPagination.vue'
-import { usePages } from '../composables/usePages'
-import { getPage } from '../services/pages'
+import { usePagesWorkspace } from '../composables/usePagesWorkspace'
+import PagesNavigation from './PagesNavigation.vue'
 import type { ContentPage } from '../types/page.types'
 import HomePageWorkspace from './HomePageWorkspace.vue'
 import type {
@@ -24,13 +22,22 @@ import { systemPageSlugs } from '../validation/page'
 import PageBlocksEditor from './PageBlocksEditor.vue'
 import DraftPreview from '../../content-preview/components/DraftPreview.vue'
 
-const pages = usePages()
-const route = useRoute()
-const router = useRouter()
-const deleting = ref<ContentPage | null>(null)
-const fetchedPage = ref<ContentPage | null>(null)
-const selectedLoading = ref(false)
-const selectedError = ref('')
+const {
+  pages,
+  deleting,
+  fetchedPage,
+  selectedLoading,
+  selectedError,
+  selectedId,
+  selectedPage,
+  isHomeSelected,
+  previewRevision,
+  blocksSaved,
+  removeSelected,
+  submitPage,
+  publishSelected,
+  confirmDelete,
+} = usePagesWorkspace()
 const blocksPending = ref(false)
 const blockEditor = ref<PageEditorHandle | null>(null)
 const homeEditor = ref<HomePageWorkspaceHandle | null>(null)
@@ -45,98 +52,6 @@ function homeSaved(page: ContentPage): void {
   homePage.value = page
   previewRevision.value++
 }
-const previewRevision = ref(0)
-const isHomeSelected = computed(() => route.query.page === 'home')
-const selectedId = computed(() => {
-  const value = route.query.page
-  if (typeof value !== 'string' || !/^\d+$/.test(value)) return null
-  return Number(value)
-})
-const selectedPage = computed(
-  () =>
-    fetchedPage.value ??
-    pages.items.value.find((page) => page.id === selectedId.value),
-)
-function blocksSaved(page: ContentPage): void {
-  previewRevision.value++
-  fetchedPage.value = page
-  const index = pages.items.value.findIndex((item) => item.id === page.id)
-  if (index !== -1) pages.items.value[index] = page
-}
-const contentPages = computed(() =>
-  pages.items.value.filter((page) => page.slug !== 'home'),
-)
-let selectedRequest = 0
-
-watch(selectedPage, (page) => {
-  if (page?.slug === 'home')
-    void router.replace({
-      path: '/content',
-      query: { ...route.query, page: 'home' },
-    })
-})
-
-watch([selectedId, () => pages.pagination.value], async ([id, pagination]) => {
-  const request = ++selectedRequest
-  fetchedPage.value = null
-  selectedError.value = ''
-  pages.publishError.value = ''
-  selectedLoading.value = false
-  if (
-    id === null ||
-    !pagination ||
-    deleting.value?.id === id ||
-    pages.items.value.some((page) => page.id === id)
-  )
-    return
-  selectedLoading.value = true
-  try {
-    const result = await getPage(id)
-    if (request === selectedRequest) fetchedPage.value = result
-  } catch (reason) {
-    if (request === selectedRequest)
-      selectedError.value =
-        reason instanceof Error
-          ? reason.message
-          : 'Не удалось загрузить страницу.'
-  } finally {
-    if (request === selectedRequest) selectedLoading.value = false
-  }
-})
-
-async function removeSelected(): Promise<void> {
-  if (deleting.value && (await pages.remove(deleting.value))) {
-    deleting.value = null
-    await router.replace({
-      path: '/content',
-      query: { ...route.query, page: undefined },
-    })
-  }
-}
-
-async function submitPage(): Promise<void> {
-  const saved = await pages.submit()
-  if (saved) {
-    blocksSaved(saved)
-    await router.replace({
-      path: '/content',
-      query: { ...route.query, page: String(saved.id) },
-    })
-  }
-}
-
-async function publishSelected(withdraw = false): Promise<void> {
-  if (!selectedPage.value) return
-  const result = await pages.publish(selectedPage.value, withdraw)
-  if (result && selectedId.value === result.id) fetchedPage.value = result
-}
-
-function confirmDelete(page: ContentPage): void {
-  pages.deleteError.value = ''
-  deleting.value = page
-}
-
-onMounted(() => pages.load())
 </script>
 
 <template>
@@ -197,118 +112,19 @@ onMounted(() => pages.load())
         </AdminStickyActions>
       </template>
       <template #navigation>
-        <section class="min-w-0" aria-labelledby="site-pages-title">
-          <header class="mb-4">
-            <div class="flex items-center justify-between gap-2">
-              <h2 id="site-pages-title" class="font-semibold text-gray-500">
-                Страницы сайта
-              </h2>
-              <UiButton
-                size="sm"
-                variant="secondary"
-                aria-label="Добавить страницу"
-                :disabled="pages.busy.value || blocksPending"
-                @click="pages.openEditor()"
-                ><Plus :size="17" aria-hidden="true"
-              /></UiButton>
-            </div>
-          </header>
-          <nav class="space-y-1" aria-label="Выбор страницы сайта">
-            <RouterLink
-              :to="{
-                path: '/content',
-                query: { ...route.query, page: 'home' },
-              }"
-              class="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-gray-50 admin-focus"
-              :class="
-                isHomeSelected
-                  ? 'bg-primary-50 text-primary-500'
-                  : 'text-gray-500'
-              "
-              :aria-current="isHomeSelected ? 'page' : undefined"
-              >Главная
-              <span class="block text-xs font-normal text-gray-500"
-                >/</span
-              ></RouterLink
-            >
-            <UiLoadingState
-              v-if="pages.loading.value"
-              label="Загрузка страниц…"
-            />
-            <template v-else>
-              <RouterLink
-                v-if="
-                  fetchedPage &&
-                  !pages.items.value.some((page) => page.id === fetchedPage?.id)
-                "
-                :to="{
-                  path: '/content',
-                  query: { ...route.query, page: String(fetchedPage.id) },
-                }"
-                class="block min-w-0 break-words rounded-lg bg-primary-50 px-3 py-2 text-sm text-primary-500 admin-focus"
-                aria-current="page"
-                >{{ fetchedPage.title
-                }}<span class="block break-all text-xs text-gray-500"
-                  >/{{ fetchedPage.slug }}</span
-                ></RouterLink
-              >
-              <RouterLink
-                v-for="page in contentPages"
-                :key="page.id"
-                :to="{
-                  path: '/content',
-                  query: { ...route.query, page: String(page.id) },
-                }"
-                class="block min-w-0 rounded-lg px-3 py-2 text-sm hover:bg-gray-50 admin-focus"
-                :class="
-                  selectedId === page.id
-                    ? 'bg-primary-50 text-primary-500'
-                    : 'text-gray-500'
-                "
-                :aria-current="selectedId === page.id ? 'page' : undefined"
-                ><span class="block break-words font-medium">{{
-                  page.title
-                }}</span
-                ><span class="block break-all text-xs text-gray-500"
-                  >/{{ page.slug }} ·
-                  {{ page.is_published ? 'Опубликована' : 'Черновик' }}
-                  {{
-                    page.has_unpublished_changes ? ' · Есть изменения' : ''
-                  }}</span
-                ></RouterLink
-              >
-              <p
-                v-if="
-                  !pages.items.value.length &&
-                  !pages.error.value &&
-                  pages.pagination.value?.total === 0
-                "
-                class="px-3 py-2 text-sm text-gray-500"
-                role="status"
-              >
-                Страниц пока нет.
-              </p>
-            </template>
-          </nav>
-          <UiNotification v-if="pages.error.value">{{
-            pages.error.value
-          }}</UiNotification>
-          <UiButton
-            v-if="pages.error.value"
-            class="mt-2"
-            size="sm"
-            variant="secondary"
-            :disabled="blocksPending"
-            @click="pages.load()"
-            >Повторить загрузку</UiButton
-          >
-          <UiPagination
-            v-if="pages.pagination.value"
-            :meta="pages.pagination.value"
-            :loading="pages.loading.value || blocksPending"
-            @change="pages.load"
-          />
-        </section>
+        <PagesNavigation
+          :items="pages.items.value"
+          :pagination="pages.pagination.value"
+          :loading="pages.loading.value"
+          :error="pages.error.value"
+          :busy="pages.busy.value"
+          :pending="blocksPending"
+          :fetched-page="fetchedPage"
+          :selected-id="selectedId"
+          :is-home-selected="isHomeSelected"
+          @create="pages.openEditor()"
+          @load="pages.load"
+        />
       </template>
       <template #editor>
         <div class="min-w-0">

@@ -739,6 +739,25 @@ test('typed blocks preserve edits, order, state and publication; upload retries 
   await page
     .getByRole('button', { name: 'Удалить блок 1', exact: true })
     .click()
+  const deletion = page.getByRole('dialog', { name: 'Удалить блок?' })
+  await expect(deletion).toBeVisible()
+  expect(await deletion.locator('..').boundingBox()).toEqual({
+    x: 0,
+    y: 0,
+    width: 1280,
+    height: 900,
+  })
+  await page.screenshot({
+    path: test.info().outputPath('block-delete-dialog.png'),
+  })
+  await page.keyboard.press('Escape')
+  await expect(deletion).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: 'Удалить блок 1', exact: true }),
+  ).toBeFocused()
+  await page
+    .getByRole('button', { name: 'Удалить блок 1', exact: true })
+    .click()
   await page
     .getByRole('dialog', { name: 'Удалить блок?' })
     .getByRole('button', { name: 'Удалить', exact: true })
@@ -1227,6 +1246,94 @@ test('home block and SEO files retain independent pending guards until both are 
     path: test.info().outputPath('home-independent-files.png'),
     fullPage: true,
   })
+})
+
+test('discarding a page releases independent block, intro and SEO files while cancelling keeps them', async ({
+  page,
+}) => {
+  const state = await fixture(page)
+  const data = blankBlockData()
+  state.stored().blocks = [
+    { id: 'about', type: 'about', enabled: true, data: data.about },
+  ]
+  const nextPage: ContentPage = {
+    ...state.stored(),
+    id: 8,
+    title: 'Следующая страница',
+    slug: 'next-page',
+    blocks: [],
+  }
+  await page.route('**/api/v1/admin/pages', (route) =>
+    route.fulfill({
+      json: {
+        data: [state.stored(), nextPage],
+        meta: { current_page: 1, last_page: 1, per_page: 25, total: 2 },
+      },
+    }),
+  )
+  await page.goto('/content?page=7&block=about')
+  const save = page.getByRole('button', {
+    name: 'Сохранить черновик блоков',
+    exact: true,
+  })
+  const tabs = page.getByRole('tablist', { name: 'Редактор страницы' })
+  const file = {
+    name: 'preview.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('synthetic-selected-file'),
+  }
+  const fields = [
+    ['Блоки', 'Загрузить файл — Изображение блока'],
+    ['Настройки', 'Загрузить файл — Изображение вступительного блока'],
+    ['SEO', 'Загрузить файл — Изображение Open Graph'],
+  ] as const
+  for (const [tab, label] of fields) {
+    await tabs.getByRole('tab', { name: tab, exact: true }).click()
+    await page.getByLabel(label, { exact: true }).setInputFiles(file)
+  }
+  const oldInputs = await page.locator('input[type="file"]').elementHandles()
+  expect(oldInputs).toHaveLength(3)
+  await expect(save).toBeDisabled()
+  const target = page.getByRole('link', { name: /Следующая страница/ })
+  page.once('dialog', (dialog) => dialog.dismiss())
+  await target.click()
+  await expect(page).toHaveURL(/page=7/)
+  for (const [tab, label] of fields) {
+    await tabs.getByRole('tab', { name: tab, exact: true }).click()
+    expect(
+      await page
+        .getByLabel(label, { exact: true })
+        .evaluate((input: HTMLInputElement) => input.files?.[0]?.name),
+    ).toBe(file.name)
+    await expect(
+      page.getByRole('button', { name: 'Отменить выбор файла', exact: true }),
+    ).toBeVisible()
+  }
+  page.once('dialog', (dialog) => dialog.accept())
+  await target.click()
+  await expect(page).toHaveURL(/page=8/)
+  await expect(
+    page.getByRole('heading', { name: nextPage.title, exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByText('Несохранённые изменения ещё не вошли в предпросмотр.'),
+  ).toHaveCount(0)
+  await expect(save).toBeDisabled()
+  for (const input of oldInputs)
+    expect(await input.evaluate((element) => element.isConnected)).toBe(false)
+  await page.getByRole('link', { name: /О компании — материалы/ }).click()
+  for (const [tab, label] of fields) {
+    await tabs.getByRole('tab', { name: tab, exact: true }).click()
+    expect(
+      await page
+        .getByLabel(label, { exact: true })
+        .evaluate((input: HTMLInputElement) => input.files?.length),
+    ).toBe(0)
+    await expect(
+      page.getByRole('button', { name: 'Отменить выбор файла', exact: true }),
+    ).toHaveCount(0)
+  }
+  expect(state.writes).toEqual([])
 })
 
 test('a content manager configures accordion sections and saves their order', async ({

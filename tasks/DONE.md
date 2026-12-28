@@ -20,6 +20,65 @@
 
 ## Декабрь 2026
 
+### TASK-A157 — Состояние страницы и композиция редактора блоков
+
+- **Дата завершения.** 2026-12-28.
+- **Исходный план.** Отделить выбор и загрузку страницы от списка в `PagesWorkspace`,
+  разделить список блоков, настройки и SEO в `PageBlocksEditor`, сохранив существующие
+  composables и редакторы типов блоков.
+- **Результат.** `usePagesWorkspace` координирует выбор по URL, загрузку, команды страниц
+  и обновление preview; `PagesNavigation` отображает список и пагинацию. `PageBlockList`
+  владеет выбором типа нового блока и отображением списка, `PageSettingsPanel` — настройками
+  и вступлением, `PageSeoPanel` — индексацией и SEO. Общий черновик, выбранный блок,
+  вкладки и guard переходов остаются в `PageBlocksEditor`. Панели используют прежний
+  `v-show`, сохраняются keys и независимые pending/uploading файлов блока, вступления и SEO.
+  Запоздалые ответы игнорируются при смене страницы и после остановки watcher.
+  Публичные props/events/expose, маршруты, права, сохранение/публикация и стили сохранены;
+  backend, API и схема БД не менялись. Владение секциями уточнено в инструкциях Admin.
+- **Фиксация поведения.** На исходной версии `0c68417d` прошли production build,
+  профильные unit-тесты и 31 Chromium-сценарий. Девять новых unit-проверок выбора страницы,
+  прямого URL, обратного порядка ответов/ошибок, повторной загрузки и перехода на главную
+  прошли до и после рефакторинга. Новый браузерный сценарий также прошёл на исходной сборке:
+  отмена перехода сохраняет три выбранных файла, подтверждённый переход размонтирует
+  прежние поля, а возврат открывает пустые поля без старых pending-состояний.
+- **Проверки Admin.** `npm run check` прошёл: ESLint без предупреждений, Prettier,
+  432 unit-теста в 72 файлах, `vue-tsc` и Vite production build. Итоговый профильный
+  Playwright-прогон — 81 Chromium-сценарий: страницы, блоки, главная, вступление, SEO,
+  рабочие области, закреплённые действия, навигация и права. Проверены добавление,
+  выбор, порядок и удаление блоков, сохранение, публикация, отказы и повтор загрузки,
+  файлы, клавиатура и focus, axe и ширины 320/640/768/1024/1280 px.
+  После дополнения E2E и исправления размещения диалога повторно прошли профильные
+  ESLint/Prettier. Решение сверено с Vue 3.5.44 и документацией по
+  [component v-model](https://vuejs.org/guide/components/v-model.html) и
+  [очистке watcher](https://vuejs.org/guide/essentials/watchers.html#side-effect-cleanup).
+- **Code Quality Guard.** Независимое ревью принято. Выявлен и устранён сдвиг backdrop
+  при вложении диалога удаления в панель с `space-y-3`: подтверждение возвращено на
+  прежний уровень вне вкладок. Ревьюер подтвердил исправление; Chromium проверил
+  полное покрытие viewport, Escape, возврат фокуса и удаление. Блокирующих замечаний нет.
+  Изменённые Vue-компоненты и script setup ниже порогов; `usePagesWorkspace` ниже 200 строк.
+  Его функция длиннее 40 строк как композиция состояния, watchers и коротких команд;
+  дополнительное дробление не даёт самостоятельной ответственности.
+- **UI Design Guard.** Независимое ревью принято. Все 66 общих baseline/final PNG
+  побайтово совпадают. Визуально проверены блоки 320/640 px, гармошка 768 px,
+  настройки 1024 px, главная 1280 px, SEO 320/1280 px и диалог удаления 1280×900 px.
+  Утверждённая палитра и UI-kit сохранены, блокирующих замечаний нет.
+- **Ограничения.** Браузерные проверки используют локальную production-сборку с mock API
+  и тестовым HTML в preview iframe; реальный Laravel/Nuxt, внешний стенд и полный E2E suite
+  не запускались. Штатный repository hygiene в read-only Python Docker сохраняет пять
+  прежних ошибок ссылок TASK-A170. Чистый `git archive 0c68417d` подтверждает те же пять
+  и ещё четыре ссылки на локальные артефакты, уже учтённые в TASK-A170. Новых ошибок нет;
+  `git diff --check` прошёл.
+- **Файлы.** [PagesWorkspace](../frontend/admin/src/features/pages/components/PagesWorkspace.vue),
+  [usePagesWorkspace](../frontend/admin/src/features/pages/composables/usePagesWorkspace.ts),
+  [PagesNavigation](../frontend/admin/src/features/pages/components/PagesNavigation.vue),
+  [PageBlocksEditor](../frontend/admin/src/features/pages/components/PageBlocksEditor.vue),
+  [PageBlockList](../frontend/admin/src/features/pages/components/PageBlockList.vue),
+  [PageSettingsPanel](../frontend/admin/src/features/pages/components/PageSettingsPanel.vue),
+  [PageSeoPanel](../frontend/admin/src/features/pages/components/PageSeoPanel.vue),
+  [unit-тесты](../frontend/admin/tests/pagesWorkspace.test.ts),
+  [браузерные проверки](../frontend/admin/e2e/content-blocks.spec.ts),
+  [инструкции Admin](../frontend/admin/AGENTS.md).
+
 ### TASK-A156 — Границы редакторов страниц и главной
 
 - **Дата завершения.** 2026-12-24.
