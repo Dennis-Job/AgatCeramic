@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { setResponseStatus } from 'h3'
 import PageError from '~/components/shared/PageError.vue'
 import PageIntro from '~/components/shared/PageIntro.vue'
 import PageState from '~/components/shared/PageState.vue'
@@ -14,15 +13,15 @@ import ProductCardList from '~/features/product/components/ProductCardList.vue'
 import CatalogCategories from './CatalogCategories.vue'
 import CatalogBrandNavigation from './CatalogBrandNavigation.vue'
 import CatalogFilterForm from './CatalogFilterForm.vue'
-import { useCatalog } from '../composables/useCatalog'
-import { catalogSortOptions, validCatalogSort } from '../utils/catalogSort'
-import { useCatalogLoadMore } from '../composables/useCatalogLoadMore'
+import { catalogSortOptions } from '../utils/catalogSort'
 import { useCatalogSeo } from '../composables/useCatalogSeo'
+import { useCatalogWorkspace } from '../composables/useCatalogWorkspace'
+import { useCatalogListing } from '../composables/useCatalogListing'
+import { useCatalogPageContext } from '../composables/useCatalogPageContext'
 import { useStickyCatalogNavigation } from '../composables/useStickyCatalogNavigation'
 import type { PublicCategory } from '../types/catalog'
 import type { ContentPage } from '~/types/contentPage'
 import type { SiteAppearance } from '~/types/siteAppearance'
-import { useCatalogAppliedFilters } from '../composables/useCatalogAppliedFilters'
 import type { PublicBrand } from '~/features/brands/types/brand'
 
 const props = defineProps<{
@@ -43,7 +42,6 @@ const visibleOptionsLimit = computed(() =>
 )
 const { navigation, headerHeight, pinned, revealFocusedControl } =
   useStickyCatalogNavigation()
-const drawer = ref(false)
 const {
   data: responseCatalog,
   status,
@@ -59,178 +57,59 @@ const {
   refreshDraftFilters,
   selectCategory,
   resetDraft,
-  restoreDraft,
-  apply,
-  reset,
-  resetFilters,
   remove,
-  sort,
   pageLink,
   ready,
-} = useCatalog(
-  {
-    brand: props.collection?.brand_slug ?? props.brand?.slug,
-    category: props.category?.slug,
-    collectionSlug: props.collection?.slug,
-  },
-  () => drawer.value,
-)
-await useCatalogOpening().waitFor(ready, status.value === 'pending')
-const previousCatalog = shallowRef(responseCatalog.value)
-watch(responseCatalog, (value) => {
-  if (value) previousCatalog.value = value
+  drawer,
+  openFilters,
+  closeFilters,
+  commit,
+  sorting,
+  clear,
+  clearFilters,
+} = useCatalogWorkspace({
+  brand: props.collection?.brand_slug ?? props.brand?.slug,
+  category: props.category?.slug,
+  collectionSlug: props.collection?.slug,
 })
-const catalog = computed(() => responseCatalog.value || previousCatalog.value)
-const listingPending = computed(
-  () => status.value === 'idle' || status.value === 'pending',
-)
-const invalidFilters = computed(() => error.value?.statusCode === 422)
-const showPageError = computed(
-  () =>
-    !props.preview && !catalog.value && error.value && !invalidFilters.value,
-)
-const more = useCatalogLoadMore(catalog, query, listingPending)
+await useCatalogOpening().waitFor(ready, status.value === 'pending')
 const {
+  catalog,
+  listingPending,
+  invalidFilters,
+  showPageError,
   products,
-  loading: loadingMore,
-  error: moreError,
+  loadingMore,
+  moreError,
   hasMore,
-  total: listingTotal,
+  listingTotal,
   nextPage,
   nextCount,
-} = more
-const loadingMessage = computed(() => {
-  if (listingPending.value)
-    return catalog.value ? 'Обновляем список товаров…' : 'Загружаем товары…'
-  return loadingMore.value ? 'Загружаем ещё товары…' : ''
-})
-const moreControl = ref<HTMLElement | null>(null)
-const moreCounter = ref<HTMLElement | null>(null)
-watch(
-  hasMore,
-  async (value) => {
-    if (import.meta.server || value || !loadingMore.value) return
-    const active = document.activeElement
-    if (
-      !value &&
-      loadingMore.value &&
-      active &&
-      moreControl.value?.contains(active)
-    ) {
-      await nextTick()
-      if (
-        document.activeElement === document.body ||
-        document.activeElement === active
-      )
-        moreCounter.value?.focus({ preventScroll: true })
-    }
-  },
-  { flush: 'sync' },
+  loadingMessage,
+  moreControl,
+  moreCounter,
+  loadNext,
+} = useCatalogListing(
+  responseCatalog,
+  status,
+  error,
+  query,
+  () => !!props.preview,
 )
-function loadNext(event: MouseEvent) {
-  if (
-    event.button ||
-    event.ctrlKey ||
-    event.metaKey ||
-    event.shiftKey ||
-    event.altKey
-  )
-    return
-  event.preventDefault()
-  void more.loadMore()
-}
-const event = useRequestEvent()
-if (event && error.value && !props.preview)
-  setResponseStatus(event, invalidFilters.value ? 422 : 503)
-const usesScopedCategories = computed(
-  () => !!(props.brand || props.collection || props.preview),
-)
-const hasBrandScope = computed(
-  () =>
-    !!(props.brand || props.collection) ||
-    (!!props.preview && !!query.value.brand),
-)
-const categoryScope = computed(() =>
-  props.collection ? 'collection' : hasBrandScope.value ? 'brand' : undefined,
-)
-const draftCategoryScope = computed(() =>
-  props.collection
-    ? 'collection'
-    : usesScopedCategories.value && draft.value.brand
-      ? 'brand'
-      : undefined,
-)
-const scopeCategories = computed(
-  () =>
-    (usesScopedCategories.value &&
-      catalog.value?.category_navigation?.categories) ||
-    catalog.value?.categories ||
-    [],
-)
-const scopeTotal = computed(() => catalog.value?.category_navigation?.total)
-const listingTitle = computed(() =>
-  props.category
-    ? 'Товары категории'
-    : scopeCategories.value.find(
-        (category) => category.slug === query.value.category,
-      )?.name || (props.collection ? 'Все товары коллекции' : 'Все товары'),
-)
-const categoryIntro = computed(() =>
-  props.category?.imageUrl
-    ? { imageUrl: props.category.imageUrl, imageAlt: props.category.name }
-    : null,
-)
-const draftCategories = computed(() =>
-  usesScopedCategories.value
-    ? draftNavigation.value?.categories ||
-      (draft.value.brand === (query.value.brand || '')
-        ? scopeCategories.value
-        : [])
-    : scopeCategories.value,
-)
-const scoped = computed(() => !!(query.value.brand || query.value.category))
-const catalogLink = computed(() => {
-  const sort = validCatalogSort(query.value.sort)
-  return `${props.preview ? route.path : '/catalog'}${sort ? '?sort=' + encodeURIComponent(sort) : ''}#catalog-products`
-})
-function openFilters() {
-  restoreDraft()
-  drawer.value = true
-}
-function closeFilters() {
-  drawer.value = false
-  restoreDraft()
-}
-const sorting = computed({
-  get: () => query.value.sort || 'name_asc',
-  set: (value) => {
-    void sort(value)
-  },
-})
-const appliedChips = useCatalogAppliedFilters(catalog, query)
-const chips = computed(() =>
-  appliedChips.value.filter((chip) => {
-    if (chip.key === 'brand') return !(props.brand || props.collection)
-    if (chip.key === 'category') return !props.category
-    return true
-  }),
-)
-const emptyScope = computed(
-  () =>
-    (props.collection && scopeTotal.value === 0) ||
-    (props.category && catalog.value?.meta.total === 0 && !chips.value.length),
-)
-async function commit(close?: () => void, automatic = false) {
-  await apply(automatic)
-  close?.()
-}
-async function clear(close?: () => void) {
-  await reset()
-  close?.()
-}
-async function clearFilters() {
-  await resetFilters()
-}
+const {
+  hasBrandScope,
+  categoryScope,
+  draftCategoryScope,
+  scopeCategories,
+  scopeTotal,
+  listingTitle,
+  categoryIntro,
+  draftCategories,
+  scoped,
+  catalogLink,
+  chips,
+  emptyScope,
+} = useCatalogPageContext(props, catalog, query, draft, draftNavigation)
 if (!props.preview) {
   useCatalogSeo(props, {
     response: responseCatalog,

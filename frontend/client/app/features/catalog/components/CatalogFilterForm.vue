@@ -7,6 +7,8 @@ import UiRange from '~/components/ui/UiRange.vue'
 import CatalogAttributeFilter from './CatalogAttributeFilter.vue'
 import PageState from '~/components/shared/PageState.vue'
 import type { CatalogDraft, CatalogFilters } from '../types/catalog'
+import { useCatalogPriceRange } from '../composables/useCatalogPriceRange'
+import { useCatalogFilterApply } from '../composables/useCatalogFilterApply'
 
 const props = defineProps<{
   filters: CatalogFilters
@@ -27,114 +29,15 @@ const emit = defineEmits<{
   retry: []
 }>()
 const form = ref<HTMLFormElement | null>(null)
-const route = useRoute()
-const priceBounds = computed(() => {
-  const range = props.filters.price_range
-  if (!range) return null
-  const min = Math.round(Number(range.min) * 100)
-  const max = Math.round(Number(range.max) * 100)
-  if (
-    !Number.isSafeInteger(min) ||
-    !Number.isSafeInteger(max) ||
-    min < 0 ||
-    max < min
-  )
-    return null
-  return { min, max }
-})
-const sliderFrom = computed({
-  get: () =>
-    Math.min(
-      sliderTo.value,
-      Math.max(
-        priceBounds.value?.min ?? 0,
-        Math.round(
-          Number(
-            model.value.price_from || props.filters.price_range?.min || 0,
-          ) * 100,
-        ) || 0,
-      ),
-    ),
-  set: (value: number) => {
-    model.value.price_from = (value / 100).toFixed(2)
-  },
-})
-const sliderTo = computed({
-  get: () =>
-    Math.max(
-      priceBounds.value?.min ?? 0,
-      Math.min(
-        priceBounds.value?.max ?? 0,
-        Math.round(
-          Number(model.value.price_to || props.filters.price_range?.max || 0) *
-            100,
-        ) || 0,
-      ),
-    ),
-  set: (value: number) => {
-    model.value.price_to = (value / 100).toFixed(2)
-  },
-})
-function priceHint(value?: string) {
-  return value
-    ? Number(value).toLocaleString('ru-RU', { maximumFractionDigits: 2 })
-    : undefined
-}
-function sliderPrice(value: number) {
-  return (value / 100).toLocaleString('ru-RU', {
-    style: 'currency',
-    currency: 'RUB',
-  })
-}
-let timer: ReturnType<typeof setTimeout> | undefined
-let media: MediaQueryList | undefined
-function cancel() {
-  clearTimeout(timer)
-  timer = undefined
-}
-function validPrices() {
-  const { price_from: from, price_to: to } = model.value
-  if ([from, to].some((value) => value && !/^\d+(?:\.\d{1,2})?$/.test(value)))
-    return false
-  const cents = (value: string) => {
-    const [integer = '', decimal = ''] = value.split('.')
-    return BigInt(integer + decimal.padEnd(2, '0'))
-  }
-  return !from || !to || cents(from) <= cents(to)
-}
-function queueApply(delay = 0) {
-  if (!props.autoApply) return
-  cancel()
-  timer = setTimeout(() => {
-    timer = undefined
-    if (
-      window.matchMedia('(min-width: 1024px)').matches &&
-      form.value?.checkValidity() &&
-      validPrices()
-    )
-      emit('apply', true)
-  }, delay)
-}
-function submit() {
-  cancel()
-  const automatic =
-    !!props.autoApply && window.matchMedia('(min-width: 1024px)').matches
-  if (automatic && (!form.value?.checkValidity() || !validPrices())) return
-  emit('apply', automatic)
-}
-function reset() {
-  cancel()
-  emit('reset')
-}
-watch(() => route.fullPath, cancel)
-onMounted(() => {
-  media = window.matchMedia('(min-width: 1024px)')
-  media.addEventListener('change', cancel)
-})
-onBeforeUnmount(() => {
-  cancel()
-  media?.removeEventListener('change', cancel)
-})
+const { priceBounds, sliderFrom, sliderTo, priceHint, sliderPrice } =
+  useCatalogPriceRange(model, () => props.filters)
+const { queueApply, submit, reset } = useCatalogFilterApply(
+  model,
+  form,
+  () => !!props.autoApply,
+  (automatic) => emit('apply', automatic),
+  () => emit('reset'),
+)
 </script>
 
 <template>

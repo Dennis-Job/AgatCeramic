@@ -508,6 +508,17 @@ reload и история работают как прежде; восстано�
 Escape/фон/крестик отменяют изменения. Отложенное desktop-применение
 отменяется при смене route, resize, reset или unmount.
 
+`CatalogPageBody` собирает страницу из существующих компонентов. Локальный
+`useCatalogWorkspace` согласует мобильный черновик с применённым URL через
+`useCatalog`; `useCatalogPageContext` определяет контекст категории, бренда,
+коллекции и предпросмотра, навигацию и chips. `useCatalogListing` сохраняет
+предыдущую выдачу на время обновления, состояния загрузки/ошибки и фокус при
+подгрузке через `useCatalogLoadMore`. SEO остаётся в `useCatalogSeo`.
+В `CatalogFilterForm` денежный диапазон принадлежит `useCatalogPriceRange`,
+точная проверка цен — `catalogPrices`, а отложенное применение и очистка
+таймера/подписки — `useCatalogFilterApply`. Эти модули не меняют визуальные
+правила desktop и мобильной панели.
+
 Проверки: catalog-auto-filters и регрессии каталога/размеров/цветов/брендов/
 mobile/preview, задержанный API, debounce/Enter/invalid ranges, история,
 scroll/resize и независимый UI Design Guard на пяти ширинах.

@@ -20,6 +20,55 @@
 
 ## Декабрь 2026
 
+### TASK-A163 — Управление выдачей и мобильными фильтрами каталога
+
+- **Дата завершения.** 2026-12-28.
+- **Исходный план.** Отделить в `CatalogPageBody` контекст категории, бренда и коллекции,
+  управление мобильным черновиком и состояния выдачи. Переиспользовать
+  `useCatalogDraftFilters`, `useCatalogLoadMore` и `useCatalogSeo`; разграничить проверку
+  цен и отложенное применение в `CatalogFilterForm` с lifecycle cleanup.
+- **Результат.** `useCatalogWorkspace` согласует открытие/отмену/применение мобильного
+  черновика и сортировку через существующий `useCatalog`, который продолжает использовать
+  `useCatalogDraftFilters`. `useCatalogPageContext` определяет контекст страницы, навигацию,
+  chips и пустую область. `useCatalogListing` отвечает за предыдущую выдачу при обновлении,
+  загрузку/ошибку, SSR-статус и подгрузку/фокус через `useCatalogLoadMore`. `useCatalogSeo`
+  сохранён. Диапазон цены выделен в `useCatalogPriceRange`, точная decimal-проверка —
+  в `catalogPrices`, debounce/submit/reset и очистка таймера/подписки — в `useCatalogFilterApply`.
+  Разметка и CSS обоих компонентов идентичны исходной версии после нормализации LF;
+  URL, API, SEO, защищённый preview и схема БД не менялись.
+- **Проверки.** До новой сборки 13 сценариев на существующем production output:
+  `catalog-auto-filters`, `catalog-mobile-draft` и четыре новых `catalog-workspace`.
+  На итоговой версии прошли Nuxt typecheck, полный format:check, 19 unit-тестов,
+  production build, отдельный Prettier новых тестов и git diff --check.
+  Production Chromium: 100/100 сценариев в 12 файлах каталога, автофильтров,
+  мобильного черновика, подгрузки, URL, SEO/JSON-LD, брендов, категорий, коллекций и preview.
+  Проверены SSR/гидратация, первое открытие/обновление, история, медленная сеть,
+  отмена устаревших запросов/таймеров при route/resize/unmount, пустая выдача,
+  ошибки/retry, Apply/cancel/reopen, клавиатура и возврат фокуса.
+- **Ревью качества.** Независимый Code Quality Guard: блокирующих замечаний нет.
+  Пороги разобраны: `CatalogPageBody` остаётся композицией существующих разметки и CSS;
+  setup сокращён до 120 строк, `CatalogFilterForm` — до 39 строк. Новые composables
+  короче 200 строк; длинные функции собирают связанное реактивное состояние и подписки,
+  дополнительное дробление ради метрик не требуется. Поведение подтверждено итоговыми тестами.
+- **UI Design Guard.** Независимое ревью пройдено без блокирующих замечаний.
+  Проверены скриншоты каталога/панели и бренда на 320, 640, 768, 1024 и 1280 px,
+  категорий/коллекций/preview на 320/1280 px, загрузка, ошибка, восстановление,
+  подгрузка и hover. Сохранены общие controls, утверждённые цвета, motion и фокус.
+- **Ограничения.** Проверен Chromium с mock API; реальный Laravel, устройства и другие
+  браузеры отдельно не проверялись. Отдельного lint-скрипта в Client нет.
+  Проверка документации не проходит из-за пяти прежних ссылок из
+  [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах):
+  тот же список подтверждён с подстановкой исходных Markdown из Git HEAD.
+  Известный контраст `.image-empty` описан в UI-kit; утверждённая палитра не менялась.
+- **Файлы.** [CatalogPageBody](../frontend/client/app/features/catalog/components/CatalogPageBody.vue),
+  [CatalogFilterForm](../frontend/client/app/features/catalog/components/CatalogFilterForm.vue),
+  [composables каталога](../frontend/client/app/features/catalog/composables)
+  (`useCatalogWorkspace`, `useCatalogPageContext`, `useCatalogListing`, `useCatalogPriceRange`,
+  `useCatalogFilterApply`), [проверка цен](../frontend/client/app/features/catalog/utils/catalogPrices.ts),
+  [unit-тесты цен](../frontend/client/e2e/catalog-prices.test.mjs),
+  [регрессии workspace](../frontend/client/e2e/catalog-workspace.spec.ts),
+  [UI-kit](../docs/CLIENT_UI_KIT.md), журналы TODO/IN_PROGRESS/DONE.
+
 ### TASK-A162 — Единый разбор и запись фильтров характеристик в URL
 
 - **Дата завершения.** 2026-12-28.
