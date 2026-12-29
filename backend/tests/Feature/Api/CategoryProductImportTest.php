@@ -417,6 +417,72 @@ class CategoryProductImportTest extends TestCase
         $this->assertDatabaseMissing('products', ['name' => 'Черновик без характеристик']);
     }
 
+    #[DataProvider('instructionWorkbooks')]
+    public function test_instruction_requires_attributes_for_inactive_products_in_every_download(bool $editing, bool $errors): void
+    {
+        Storage::fake('local');
+        Queue::fake();
+        [$category, $color] = $this->catalog();
+        $category->attributes()->updateExistingPivot($color->id, ['is_required' => true]);
+        $actor = $this->actor();
+        $product = Product::factory()->create(['category_id' => $category->id, 'is_active' => false]);
+        $url = '/api/v1/admin/products/import-template?category_id='.$category->id.'&editing='.(int) $editing;
+        if ($errors) {
+            $values = $this->values('Неактивный товар без цвета') + ['is_active' => 'Нет'];
+            if ($editing) {
+                $values['sku'] = $product->sku;
+            }
+            $import = $this->storedImport($actor, $category, [$values], $editing);
+            $this->app->call([new ProcessProductImport($import->id), 'handle']);
+            $this->assertSame(1, $import->refresh()->failed_rows);
+            $url = '/api/v1/admin/product-imports/'.$import->id.'/errors';
+        }
+
+        $response = $this->actingAs($actor)->get($url)->assertOk();
+        $path = $response->baseResponse->getFile()->getPathname();
+        $zip = new ZipArchive;
+        try {
+            $this->assertTrue($zip->open($path));
+            $workbook = $this->xml($zip->getFromName('xl/workbook.xml'));
+            $this->assertCount(1, $workbook->query('//*[local-name()="sheet" and @name="Инструкция" and @sheetId="3"]'));
+            $sheet = $this->xml($zip->getFromName('xl/worksheets/sheet3.xml'));
+            $text = $sheet->evaluate('string(//*[local-name()="row" and @r="3"])');
+            $this->assertSame('Характеристики со звёздочкой обязательны для всех товаров, включая неактивные.', $text);
+        } finally {
+            $zip->close();
+            unlink($path);
+        }
+    }
+
+    /** @return iterable<string, array{bool, bool}> */
+    public static function instructionWorkbooks(): iterable
+    {
+        yield 'creation template' => [false, false];
+        yield 'editing template' => [true, false];
+        yield 'creation errors' => [false, true];
+        yield 'editing errors' => [true, true];
+    }
+
+    public function test_category_template_accepts_required_attributes_for_inactive_products(): void
+    {
+        Storage::fake('local');
+        [$category, $color, $features] = $this->catalog();
+        $category->attributes()->updateExistingPivot($color->id, ['is_required' => true]);
+        $category->attributes()->updateExistingPivot($features->id, ['is_required' => true]);
+        $import = $this->storedImport($this->actor(), $category, [
+            $this->values('Неактивная плитка') + ['is_active' => 'Нет', 'attribute.color' => 'Белый', 'attribute.features.1' => 'Матовая'],
+        ]);
+
+        app(CategoryProductImportService::class)->process($import, Storage::disk('local')->path($import->path));
+
+        $this->assertSame(1, $import->refresh()->created_rows);
+        $this->assertSame(0, $import->failed_rows);
+        $product = Product::query()->where('name', 'Неактивная плитка')->sole();
+        $this->assertFalse($product->is_active);
+        $this->assertSame('white', $product->attributeValues()->where('attribute_id', $color->id)->value('value'));
+        $this->assertSame(['matte'], $product->attributeValues()->where('attribute_id', $features->id)->value('value'));
+    }
+
     public function test_blank_and_populated_templates_preserve_excel_compatible_structure(): void
     {
         [$category] = $this->catalog();
