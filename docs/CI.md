@@ -21,7 +21,7 @@ Client в шагах `actions/setup-node` закреплён Node 24.19.0.
 ### Проверки Admin на Windows
 
 Отдельный workflow [Admin Windows approved UI](../.github/workflows/admin-windows-ui.yml)
-запускается при push в `main` и pull request с изменениями в `frontend/admin/`
+запускается при push в `main` и pull request с изменениями в `frontend/admin/`, `frontend/shared/`
 или в самом workflow, а также вручную. Его job `Approved palette and Windows
 baselines` выполняет unit-тесты, сборку и сценарии Chromium из
 `approvedPalette.spec.ts` и `adminBaseline.spec.ts`.
@@ -92,13 +92,19 @@ npm run build
 
 ## Проверки Admin и визуальные эталоны
 
-В `frontend/admin` команда `npm run format:check` запускает `prettier . --check`.
+В `frontend/admin` команда `npm run format:check` запускает `prettier . ../shared --check`.
 Она охватывает поддерживаемые Prettier файлы в каталоге Admin, включая `src/`,
 тесты и корневые конфигурации вроде `tsconfig.json`. ESLint и Prettier исключают
 `.tmp/` с локальными отчётами, трассировками и тестовыми сборками. Тот же каталог
 исключён из Git по корневому [`.gitignore`](../.gitignore).
 [Конфигурация ESLint](../frontend/admin/eslint.config.js),
 [исключения Prettier](../frontend/admin/.prettierignore).
+
+Общие чистые [утилиты Frontend](../frontend/shared/README.md) входят в lint Admin
+и format checks обоих приложений. Общие тестовые примеры выполняются в каждом
+unit suite через его локальные адаптеры. Сборки независимы: из checkout нужны
+приложение и соседний каталог shared, зависимости устанавливаются отдельно.
+Compose монтирует shared только для чтения; готовые dist/.output автономны.
 
 С 2026-10-13 текущая macOS-палитра утверждена владельцем также для Windows.
 Проверка axe включает `color-contrast`. Helper сверяет цветовой контракт,

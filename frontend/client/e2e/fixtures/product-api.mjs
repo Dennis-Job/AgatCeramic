@@ -179,6 +179,9 @@ export function handleProducts(request, response, url, scenario) {
   return send({
     data: {
       ...product,
+      ...(scenario === 'product-exact-money'
+        ? { price: '900719925474099.93', old_price: null }
+        : {}),
       ...(scenario === 'product-collection-inactive-brand'
         ? { brand: { ...brand, page_available: false } }
         : {}),

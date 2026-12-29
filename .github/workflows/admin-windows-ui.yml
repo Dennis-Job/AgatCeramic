@@ -5,10 +5,12 @@ on:
     branches: [main]
     paths:
       - frontend/admin/**
+      - frontend/shared/**
       - .github/workflows/admin-windows-ui.yml
   pull_request:
     paths:
       - frontend/admin/**
+      - frontend/shared/**
       - .github/workflows/admin-windows-ui.yml
   workflow_dispatch:
 

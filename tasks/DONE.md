@@ -20,6 +20,72 @@
 
 ## Декабрь 2026
 
+### TASK-A166 — Согласованное форматирование и валидация Admin и Client
+
+- **Дата завершения.** 2026-12-29.
+- **Исходный план.** Сопоставить утилиты телефонов, денег, дат и чистых проверок;
+  закрепить общие примеры, объединить только совпадающие контракты, сохранить
+  независимые сборки, UI-kit, точные API-данные и целые количества.
+- **Результат.** Чистые `phone` и `formatMoney` перенесены в `frontend/shared`,
+  прежние локальные пути экспорта сохранены. Телефонные правила и поведение
+  Admin совпадают с HEAD до переноса. Client теперь точно показывает строки
+  с двумя копейками: `900719925474099.93` даёт `900 719 925 474 099,93 ₽`
+  вместо `900 719 925 474 099,90 ₽`. Для канонических строк используются BigInt
+  целой части и исходные копейки; Number fallback остальных входов сохранён.
+  API, модели ввода, расчёт серверных итогов, БД и permissions не менялись.
+  Даты/ISO, ввод сумм и доменные проверки оставлены отдельно с обоснованием
+  в [контрактах общего каталога](../frontend/shared/README.md).
+- **Сборка и инструменты.** Общий runtime не зависит от приложений, Vue или DOM.
+  Каждое приложение собирает исходники своим toolchain без общего install;
+  готовые dist/.output автономны. Shared включён в lint Admin, format checks
+  обоих приложений, Windows UI workflow и пять Compose mounts только для чтения.
+- **Проверки.** До переноса Admin прошёл 8/8 целевых тестов; общий Client-тест
+  воспроизвёл потерю копеек. После — Admin lint, полные format checks обоих
+  приложений и Prettier новых E2E, обе production-сборки, Nuxt typecheck,
+  489/489 Admin unit и 24/24 Client unit. Проверены пустые/неверные значения,
+  ноль, отрицательные и большие суммы, копейки, телефон с префиксом,
+  неоднозначные старые номера, московская граница суток/года и ISO-фильтры.
+  Production Chromium: 39/39 Client-сценариев (телефоны, товар, корзина,
+  checkout, SSR, гидратация, точный денежный вывод и возврат по истории),
+  5/5 Admin-сценариев ввода и точной отправки денежных строк.
+  Проверены ширины 320/640/768/1024/1280 px, keyboard, disabled/readonly,
+  неполный телефон и отклонение дробных количеств, включая м².
+  Nuxt development/iframe/DevTools — 2/2; `docker compose config --quiet` пройден.
+  В дополнительной Admin dev-пробе адаптер и shared `phone.ts` загружаются
+  и трансформируются с HTTP 200.
+- **Ревью качества.** Независимый Code Quality Guard пройден; замечание к
+  разрешению lint-конфига в контейнерной раскладке `/app` + `/shared` устранено
+  и подтверждено повторно. Ревьюер независимо выполнил новые Admin 3/3 и Client
+  3/3 unit-теста. `editPhoneInput` оставлен целиком сверх порога 40 строк:
+  одна чистая операция согласованно возвращает value/display/caret;
+  ответственности и поведение при переносе не изменены.
+- **UI Design Guard.** Независимое ревью пройдено без блокирующих замечаний;
+  просмотрены 10 скриншотов Admin/Client на пяти ширинах. Vue, HTML, CSS,
+  палитры и отдельные UI-kit сохранены. Гонка в новом E2E устранена ожиданием
+  URL перед возвратом; полный целевой прогон после этого прошёл.
+- **Ограничения.** Браузерные проверки — Chromium с mock API; реальный Laravel,
+  Docker runtime, устройства и другие браузеры отдельно не проверялись.
+  Отдельного lint-скрипта Client нет. Проверка документации до и после сохраняет
+  пять прежних ошибок ссылок из [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  Полная страница Admin в дополнительной dev-пробе не проверена из-за таймаута;
+  тот же сбой подтверждён с исходными utils из HEAD и вынесен в
+  [TASK-A177](TODO.md#task-a177--холодная-загрузка-admin-в-vite-dev-на-windows).
+- **Файлы.** [Общие утилиты и контракты](../frontend/shared/README.md),
+  [общие примеры](../frontend/shared/tests/formattingCases.ts), адаптеры
+  [Admin phone](../frontend/admin/src/utils/phone.ts),
+  [Admin money](../frontend/admin/src/utils/formatMoney.ts),
+  [Client phone](../frontend/client/app/utils/phone.ts),
+  [Client money](../frontend/client/app/utils/formatMoney.ts),
+  [Admin unit](../frontend/admin/tests/sharedFormatting.test.ts),
+  [Client unit](../frontend/client/e2e/shared-formatting.test.mjs),
+  [SSR/browser E2E](../frontend/client/e2e/shared-formatting.spec.ts),
+  [mock товара](../frontend/client/e2e/fixtures/product-api.mjs), package scripts
+  обоих приложений, [Compose](../compose.yaml),
+  [Windows workflow](../.github/workflows/admin-windows-ui.yml),
+  [архитектура](../docs/ARCHITECTURE.md), [CI](../docs/CI.md),
+  [Admin UI-kit](../frontend/admin/src/components/shared/UI_KIT.md),
+  [Client UI-kit](../docs/CLIENT_UI_KIT.md), TODO/DONE.
+
 ### TASK-A165 — Измерения шапки и положение панелей при прокрутке
 
 - **Дата завершения.** 2026-12-28.

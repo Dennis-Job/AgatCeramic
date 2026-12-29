@@ -226,6 +226,7 @@ services:
       VITE_API_BASE_URL: /api/v1
     volumes:
       - ./frontend/admin:/app
+      - ./frontend/shared:/shared:ro
       - admin_smoke_node_modules:/app/node_modules
       - admin_smoke_dist:/app/dist
 
@@ -267,6 +268,7 @@ services:
       PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
     volumes:
       - ./frontend/admin:/app
+      - ./frontend/shared:/shared:ro
       - admin_smoke_node_modules:/app/node_modules
       - admin_smoke_playwright_browsers:/ms-playwright
       - admin_smoke_state:/smoke-state:ro
@@ -351,6 +353,7 @@ services:
       && exec npm run dev -- --host 0.0.0.0 --port=5173"
     volumes:
       - ./frontend/admin:/app
+      - ./frontend/shared:/shared:ro
       - admin_node_modules:/app/node_modules
     # Host QA artifacts can stall Vite while scanning a Windows bind mount.
     tmpfs:
@@ -373,6 +376,7 @@ services:
       PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
     volumes:
       - ./frontend/admin:/app
+      - ./frontend/shared:/shared:ro
       - admin_e2e_node_modules:/app/node_modules
       - admin_playwright_browsers:/ms-playwright
 
@@ -388,6 +392,7 @@ services:
       NUXT_API_BASE_INTERNAL: http://backend:8000/api/v1
     volumes:
       - ./frontend/client:/app
+      - ./frontend/shared:/shared:ro
       - client_node_modules:/app/node_modules
     ports:
       - "${CLIENT_PORT:-3000}:3000"
