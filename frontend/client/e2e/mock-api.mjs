@@ -830,6 +830,26 @@ createServer(async (request, response) => {
     })
   }
   if (url.pathname === '/api/v1/home-page') {
+    if (scenario === 'hero-lifecycle')
+      return send({
+        data: {
+          ...home,
+          blocks: home.blocks.map((block) =>
+            block.type === 'hero'
+              ? {
+                  ...block,
+                  data: {
+                    ...block.data,
+                    slides: [
+                      slides[0],
+                      { ...slides[0], id: 2, title: 'Второй слайд' },
+                    ],
+                  },
+                }
+              : block,
+          ),
+        },
+      })
     if (scenario.startsWith('mini-catalog'))
       return send({
         data: { ...home, blocks: [...home.blocks, miniCatalogBlock()] },
