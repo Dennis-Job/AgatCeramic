@@ -8,6 +8,7 @@ type NavigationHandle = { close: (restoreFocus?: boolean) => boolean }
 interface HeaderPanelOptions {
   navigation: Ref<SiteNavigationItem[]>
   header: Ref<HTMLElement | null>
+  desktopViewport: Ref<boolean>
   beforeOpen: () => void
   openCart: (event: MouseEvent) => void
 }
@@ -134,6 +135,10 @@ export function useSiteHeaderPanels(options: HeaderPanelOptions) {
     if (next !== panel.value) return
     if (next === 'menu') menuPanel.value?.focus({ preventScroll: true })
     if (next === 'search') searchPanel.value?.focus({ preventScroll: true })
+  })
+
+  watch(options.desktopViewport, (desktop) => {
+    if (desktop && panel.value === 'menu') closePanel()
   })
 
   watch(

@@ -7,6 +7,7 @@ import SiteNavigation from '~/components/shared/SiteNavigation.vue'
 import SiteMenuFooter from '~/components/shared/SiteMenuFooter.vue'
 import type { SiteAppearance, SiteLink } from '~/types/siteAppearance'
 import { useSiteHeaderPanels } from '~/composables/useSiteHeaderPanels'
+import { useSiteHeaderMeasurements } from '~/composables/useSiteHeaderMeasurements'
 
 const props = defineProps<{
   content?: SiteAppearance['header']
@@ -23,16 +24,17 @@ const props = defineProps<{
 const emit = defineEmits<{ openCart: [event: MouseEvent] }>()
 const navigation = computed(() => props.content?.navigation ?? [])
 
-const topbar = ref<HTMLElement | null>(null)
-const header = ref<HTMLElement | null>(null)
-const headerBottom = ref(0)
-const headerHeight = useSiteHeaderHeight()
-const headerAreaHeight = useSiteHeaderAreaHeight()
-const scrolled = ref(false)
+const {
+  topbar,
+  header,
+  headerBottom,
+  scrolled,
+  desktopViewport,
+  updateHeaderBottom,
+} = useSiteHeaderMeasurements()
 const searchPosition = computed(() => ({
   '--search-top': `${headerBottom.value}px`,
 }))
-let headerObserver: ResizeObserver | undefined
 
 const {
   panel,
@@ -54,46 +56,9 @@ const {
 } = useSiteHeaderPanels({
   navigation,
   header,
+  desktopViewport,
   beforeOpen: updateHeaderBottom,
   openCart: (event) => emit('openCart', event),
-})
-
-function updateHeaderBottom() {
-  scrolled.value = window.scrollY > 10
-  if (header.value) {
-    const bounds = header.value.getBoundingClientRect()
-    headerBottom.value = bounds.bottom
-    headerHeight.value = bounds.height
-  }
-}
-
-function measureHeaderArea() {
-  updateHeaderBottom()
-  headerAreaHeight.value =
-    headerHeight.value + (topbar.value?.getBoundingClientRect().height ?? 0)
-}
-
-function onResize() {
-  updateHeaderBottom()
-  if (
-    !window.matchMedia('(max-width: 1024px)').matches &&
-    panel.value === 'menu'
-  )
-    closePanel()
-}
-
-onMounted(() => {
-  measureHeaderArea()
-  window.addEventListener('resize', onResize)
-  window.addEventListener('scroll', updateHeaderBottom, { passive: true })
-  headerObserver = new ResizeObserver(measureHeaderArea)
-  if (header.value) headerObserver.observe(header.value, { box: 'border-box' })
-  if (topbar.value) headerObserver.observe(topbar.value, { box: 'border-box' })
-})
-onUnmounted(() => {
-  window.removeEventListener('resize', onResize)
-  window.removeEventListener('scroll', updateHeaderBottom)
-  headerObserver?.disconnect()
 })
 </script>
 

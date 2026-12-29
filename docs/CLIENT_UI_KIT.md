@@ -244,7 +244,13 @@ scroll lock снимается после выхода, фокус возвра�
 Состоянием меню/поиска, запросом и результатами поиска, клавиатурой, фокусом и
 завершением переходов владеет
 [`useSiteHeaderPanels`](../frontend/client/app/composables/useSiteHeaderPanels.ts).
-`SiteHeader` сохраняет разметку, стили и измерения. Открытие корзины передаётся
+`SiteHeader` сохраняет разметку и стили. Измерениями шапки и верхней полосы,
+viewport-положением поиска, высотой шапки для закреплённых категорий и суммарной
+высотой с верхней полосой для первого экрана, подписками scroll/resize и
+`ResizeObserver` с очисткой владеет
+[`useSiteHeaderMeasurements`](../frontend/client/app/composables/useSiteHeaderMeasurements.ts).
+Он отслеживает появление и замену DOM-элементов; решение закрыть меню при
+переходе к desktop остаётся в `useSiteHeaderPanels`. Открытие корзины передаётся
 наружу событием после ухода панелей; shared-компонент и composable не зависят
 от бизнес-состояния корзины. Проверки — `header-panels.spec.ts` вместе с
 `header-navigation`, `navigation-submenus`, `overlay-motion` и `ui-kit`.
