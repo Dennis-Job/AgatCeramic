@@ -15,7 +15,7 @@ Client в шагах `actions/setup-node` закреплён Node 24.19.0.
 | Redis queue delivery | Реальные import, storage cleanup и order confirmation jobs через отдельный Redis worker и PostgreSQL 17 |
 | Admin full-stack smoke | Production build Admin, реальный Sanctum session/CSRF flow, Laravel, PostgreSQL 17 и Redis 7.4 без browser API mocks |
 | Admin checks | `npm ci`, audit production-зависимостей, ESLint без warnings, Prettier format check, Vitest component/unit-тесты, TypeScript/Vite build, Playwright E2E в Chromium и axe accessibility scan |
-| Client checks | `npm ci`, audit production-зависимостей, Prettier format check, Nuxt typecheck, unit-тесты вариантов товара, SSR build и production Playwright E2E в Chromium, включая content, preview и axe |
+| Client checks | `npm ci`, audit production-зависимостей, Prettier format check, Nuxt typecheck, все unit-тесты `e2e/*.test.mjs`, SSR build и production Playwright E2E в Chromium, включая content, preview и axe |
 | Compose bootstrap | Валидация `compose.yaml`, проверка зависимостей запуска Admin smoke, clean-volume и stale-volume smoke для общего Composer volume и отдельных Admin/Client npm volumes |
 
 ### Проверки Admin на Windows
@@ -57,6 +57,13 @@ CI=true npm run test:e2e
 
 Текстовые файлы Frontend используют LF по правилам `.gitattributes`. Prettier
 запускается со стандартной настройкой конца строки.
+
+Отдельного ESLint gate у Client нет: `typecheck` проверяет типы, а
+`format:check` — форматирование. Они не заменяют ручное ревью обязанностей,
+длины функций и раздельную оценку script/template/style Vue по
+[регламенту качества](CODE_QUALITY_REVIEW.md#пороги-для-разбора).
+Во frontend автоматический контроль новых нарушений и сложности ещё
+планируется в [TASK-A169](../tasks/TODO.md#task-a169--контроль-новых-нарушений-и-сложности-кода-в-ci).
 
 ### Аудит зависимостей Client
 
