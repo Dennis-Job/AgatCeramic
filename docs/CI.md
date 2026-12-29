@@ -11,6 +11,7 @@ Client в шагах `actions/setup-node` закреплён Node 24.19.0.
 | --- | --- |
 | Repository security | Внутренние Markdown-ссылки и tracked artifacts, проверка database dumps/backups в дереве и publication refs, Gitleaks scan полной истории с маскированием находок |
 | Backend checks | Composer manifest и audit, OpenAPI 3.1 semantic/compatibility gates, Laravel Pint, architecture guard, Larastan, два прогона тестов на SQLite, миграции и integration tests на PostgreSQL 17, проверка Redis cache |
+| Differential code quality | Сравнение PHP/TypeScript/Vue с Git-базой: новые запрещённые зависимости блокируют, новые и ухудшенные превышения и копии требуют разбора; JSON сохраняется как artifact. |
 | Backend feature suite (PostgreSQL) | Все Laravel feature tests на отдельной PostgreSQL 17 database в фиксированном случайном порядке |
 | Redis queue delivery | Реальные import, storage cleanup и order confirmation jobs через отдельный Redis worker и PostgreSQL 17 |
 | Admin full-stack smoke | Production build Admin, реальный Sanctum session/CSRF flow, Laravel, PostgreSQL 17 и Redis 7.4 без browser API mocks |
@@ -62,8 +63,8 @@ CI=true npm run test:e2e
 `format:check` — форматирование. Они не заменяют ручное ревью обязанностей,
 длины функций и раздельную оценку script/template/style Vue по
 [регламенту качества](CODE_QUALITY_REVIEW.md#пороги-для-разбора).
-Во frontend автоматический контроль новых нарушений и сложности ещё
-планируется в [TASK-A169](../tasks/TODO.md#task-a169--контроль-новых-нарушений-и-сложности-кода-в-ci).
+Новые превышения, повторы и явные запрещённые зависимости дополнительно
+показывает [дифференциальный контроль](#дифференциальный-контроль-качества).
 
 ### Аудит зависимостей Client
 
@@ -130,6 +131,69 @@ composer architecture
 
 Блокирующие правила, review-сигналы и политика временного allowlist описаны в
 [`ARCHITECTURE.md`](ARCHITECTURE.md#автоматические-границы).
+
+## Дифференциальный контроль качества
+
+Пакет [scripts/code-quality](../scripts/code-quality/README.md) не меняет сборки
+Admin и Client. После установки Composer dependencies в `backend/`:
+
+```bash
+npm ci --prefix scripts/code-quality --ignore-scripts
+npm run lint --prefix scripts/code-quality
+npm test --prefix scripts/code-quality
+npm run format:check --prefix scripts/code-quality
+node scripts/code-quality/check.mjs --base HEAD --json .tmp/code-quality/report.json
+```
+
+`--base` обязателен: `HEAD` сравнивает незакоммиченные правки, SHA или Git ref —
+все изменения относительно выбранной ревизии. Локально учитываются staged,
+unstaged и неигнорируемые untracked исходники, удалённые файлы исключаются.
+CI использует base SHA pull request, `before` для push, для ручного запуска
+параметр `quality_base` либо родителя `HEAD`. Для нового ref с нулевым `before`
+также берётся родитель. Неполная история, отсутствующая база или родитель,
+ошибка parsing/анализатора завершают проверку с ошибкой; сравнение с пустой
+базой или текущим HEAD не подставляется молча.
+
+Проверяются production-исходники `backend/app`, `frontend/admin/src`,
+`frontend/client/app`, `frontend/client/server` и `frontend/shared`.
+Тесты, `.d.ts`, зависимости и build output не сканируются. Одинаковые сегодняшние
+правила применяются к обеим версиям, код из базы не исполняется.
+
+- TypeScript Compiler API считает длину функций и цикломатическую сложность
+  (ветвления, циклы, catch, `?:`, `&&`, `||`, `??`); вложенные функции считаются
+  отдельно. Пороги 40 строк / сложность 10, composable 200 строк.
+- Vue compiler-sfc отделяет scripts, template и каждый style. Для Vue >300 строк,
+  Nuxt page >150 и script setup >150 выводится сигнал; размер файла сопровождается
+  разбором по блокам. Template/style не считаются TypeScript-функциями.
+- jscpd сообщает повторяемые блоки от 5 строк и 70 tokens в PHP, scripts,
+  templates и styles. Совпадения декларативных DTO, разметки и двух утверждённых
+  UI-kit остаются поводом для разбора, не требованием объединить разные контракты.
+- PHP получает зависимости и review-метрики из существующего ArchitectureGuard.
+  Его отдельный `composer architecture` продолжает блокировать все действующие
+  нарушения по прежним правилам, независимо от дифференциального отчёта.
+
+Идентичность замечания не включает строку: добавление пустых строк не создаёт
+новую проблему. Для старого превышения рост любой метрики отмечается как
+`WORSENED REVIEW`. Отчёт содержит новые и существующие находки, файл, строку,
+правило и причину. `--show-existing` также печатает прежние находки в консоль.
+Новые запрещённые зависимости дают exit 1, технический сбой — exit 2;
+размеры, сложность и копии сами по себе не меняют exit 0. Правила зависимостей
+перечислены в [архитектуре](ARCHITECTURE.md#дифференциальные-границы-frontend).
+
+В CI JSON доступен в artifact `code-quality-report`, краткий итог — в step
+summary, полные новые сигналы — в логе. Локальная команда использует тот же
+entrypoint, правила и формат. Размеры и совпадения разбираются согласно
+[регламенту ревью](CODE_QUALITY_REVIEW.md#решение-по-замечаниям-и-закрытие-задачи).
+
+Ограничения: static imports, re-exports, import types, literal dynamic imports
+и `require` проверяются синтаксически; Nuxt auto-import, вычисляемый import,
+семантические re-export-цепочки и произвольные aliases требуют ручного ревью.
+Распознаются относительные пути и стандартные Client `~`, `@`, `~~`, `@@`.
+DOM side effects без явного импорта, CSS `@import` и неизвестные внешние библиотеки
+остаются ручной проверкой. Source symlinks отклоняются в обеих версиях.
+Переименование файла/функции и изменение границ найденного клона могут показать
+сигнал повторно. Anonymous callbacks различаются порядком внутри контекста.
+Базовый долг не является разрешением на его расширение.
 
 ## Целостность документации и репозитория
 

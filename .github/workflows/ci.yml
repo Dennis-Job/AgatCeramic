@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      quality_base:
+        description: Git revision for the differential code quality report (default HEAD parent)
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -14,6 +19,55 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  code-quality:
+    name: Differential code quality
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, dom, fileinfo, xml, xmlreader, zip
+          coverage: none
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.19.0'
+          cache: npm
+          cache-dependency-path: scripts/code-quality/package-lock.json
+
+      - name: Install existing PHP parser and pinned quality tooling
+        run: |
+          composer install --working-dir=backend --no-interaction --prefer-dist --no-progress --no-scripts
+          npm ci --prefix scripts/code-quality --ignore-scripts
+
+      - name: Test quality rules and formatting
+        run: |
+          npm run lint --prefix scripts/code-quality
+          npm test --prefix scripts/code-quality
+          npm run format:check --prefix scripts/code-quality
+
+      - name: Compare code quality with base revision
+        env:
+          BASE_SHA: ${{ inputs.quality_base || github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE_SHA" ] || [[ "$BASE_SHA" =~ ^0+$ ]]; then
+            BASE_SHA=$(git rev-parse --verify HEAD^)
+          fi
+          node scripts/code-quality/check.mjs --base "$BASE_SHA" --json .tmp/code-quality/report.json
+
+      - name: Preserve code quality report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: code-quality-report
+          path: .tmp/code-quality/report.json
+          if-no-files-found: warn
+          retention-days: 7
+
   repository-security:
     name: Repository security
     runs-on: ubuntu-24.04

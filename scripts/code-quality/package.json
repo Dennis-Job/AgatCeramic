@@ -1,0 +1,21 @@
+{
+  "name": "@agatceramic/code-quality",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node check.mjs",
+    "lint": "eslint . --max-warnings 0",
+    "test": "node --test tests/*.test.mjs",
+    "format:check": "prettier --check .",
+    "format": "prettier --write ."
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@vue/compiler-sfc": "3.5.41",
+    "eslint": "10.17.0",
+    "globals": "16.5.0",
+    "jscpd": "4.0.8",
+    "prettier": "3.9.9",
+    "typescript": "6.0.2"
+  }
+}
