@@ -172,4 +172,10 @@ details[open] .accordion__open {
     }
   }
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .accordion--enhanced details::details-content {
+    transition: none;
+  }
+}
 </style>
