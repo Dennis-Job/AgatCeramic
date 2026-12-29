@@ -149,7 +149,9 @@ pixel-diff threshold не менялись. В обоих окружениях �
 - [frontend/client/app/composables/useContentPage.ts](../frontend/client/app/composables/useContentPage.ts)
 - [frontend/client/app/composables/useHomePageContent.ts](../frontend/client/app/composables/useHomePageContent.ts)
 - [frontend/client/app/composables/usePublicApiConfig.ts](../frontend/client/app/composables/usePublicApiConfig.ts)
-- [frontend/client/app/features/content/components/CatalogListing.vue](../frontend/client/app/features/content/components/CatalogListing.vue)
+- `frontend/client/app/features/content/components/CatalogListing.vue` — исторический файл
+  из ревизии `2dd0b494`; удалён в `1cdff2ca` при замене CMS-каталога на
+  [MiniCatalog](../frontend/client/app/features/content/components/MiniCatalog.vue).
 - [frontend/client/app/features/content/components/ContentPageView.vue](../frontend/client/app/features/content/components/ContentPageView.vue)
 - [frontend/client/app/features/content/components/PageBlocks.vue](../frontend/client/app/features/content/components/PageBlocks.vue)
 - [frontend/client/app/features/content/components/StoreContacts.vue](../frontend/client/app/features/content/components/StoreContacts.vue)

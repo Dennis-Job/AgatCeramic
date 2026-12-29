@@ -12,8 +12,9 @@ Docker Desktop. Данные PostgreSQL лежали в `tmpfs`. Объём в 2
 скрытые товары, категории, бренды и коллекции, товары без цены и без остатка,
 повторяющиеся имена и цены, карточки с изображениями и SEO. Характеристики
 включают два `select`, `multiselect`, `decimal` и `boolean`.
-[Предыдущий замер](ADMIN_PRODUCT_QUERY_PERFORMANCE_2026-11-25.md) ·
-[Фикстура](../scripts/benchmarks/public-catalog/fixture.sql)
+[Предыдущий замер](ADMIN_PRODUCT_QUERY_PERFORMANCE_2026-11-25.md).
+Фикстура использовалась из локального файла
+`scripts/benchmarks/public-catalog/fixture.sql`, который не входит в Git.
 
 Публичной области каталога соответствовали 180 340 товаров. Среди всех строк
 11 764 товара скрыты, 6 896 без цены, 147 692 в наличии, 18 181 в распродаже,
@@ -157,6 +158,11 @@ workers на `Gather` и `jit = on`.
 [Догрузка](../frontend/client/app/features/catalog/composables/useCatalogLoadMore.ts)
 
 ## Воспроизведение
+
+Ниже сохранён порядок исходного замера. В чистой копии репозитория он
+невоспроизводим без локальной `scripts/benchmarks/public-catalog/fixture.sql`:
+скрипт запуска копирует её в PostgreSQL. SQL-фикстура отсутствует в истории Git;
+без неё нельзя подтвердить повторение состава данных и результатов этого отчёта.
 
 Из корня репозитория в PowerShell 7 с запущенным Docker Desktop и зависимостями
 Laravel из `composer.lock`, установленными в `backend/vendor`. Подготовьте

@@ -20,6 +20,35 @@
 
 ## Декабрь 2026
 
+### TASK-A170 — Восстановление пяти ссылок в исторических отчётах
+
+- **Дата завершения.** 2026-12-29.
+- **Результат.** Исправлены пять исходных ссылок и четыре ссылки на локальные
+  материалы, отсутствующие в Git. Два якоря UI-033 ведут к актуальному заголовку.
+  Для двух упоминаний удалённого CatalogListing сохранены историческое имя,
+  ревизии и пояснение замены CMS-каталога. Ссылка на ContentCatalogSnapshotService
+  заменена уточнением о локальном варианте v32.6 без неподтверждённого преемника.
+  Временные отчёты и SQL-фикстура обозначены как локальные материалы;
+  ограничение повторения замера TASK-A128 из чистой копии указано явно.
+- **Проверки.** На исходной ревизии `cd8d979d` штатная проверка воспроизвела
+  пять ошибок в рабочем каталоге и девять в чистом `git archive HEAD`.
+  После исправлений `python scripts/check-repository-hygiene.py` в Python 3.13
+  прошла в обоих вариантах: 255 Markdown-файлов и 2329 tracked-файлов, ошибок нет.
+  В чистый архив накладывались только изменённые Markdown-файлы. Контейнер работал
+  без сети, репозиторий подключался только для чтения. `git diff --check` прошёл.
+- **Ревью.** Независимый ревьюер проверил точность, согласованность, историю Git
+  и охват всех девяти ссылок; блокирующих замечаний нет. По рекомендации историческое
+  пояснение в записи индикатора вынесено из списка файлов в отдельное поле.
+  Код, интерфейс, API и проверки не изменялись; Code Quality Guard и UI Design Guard
+  для этой правки не требуются.
+- **Ограничения.** Исходные локальные логи и SQL-фикстура не добавлялись в Git;
+  результаты исторических замеров не воспроизводились. Тесты и сборки приложений
+  не запускались: изменения затрагивают только документацию.
+- **Файлы.** [Отчёт о брендах](../docs/BRAND_PAGES_2026-11-18.md),
+  [отчёт каталога](../docs/CATALOG_2026-11-12.md),
+  [замер PostgreSQL](../docs/TASK_A128_CATALOG_POSTGRES_2026-12-10.md),
+  [отчёт TASK-C002](../docs/TASK_C002_REPORT.md), `tasks/TODO.md`, `tasks/DONE.md`.
+
 ### TASK-A179 — Проверка пауз и жизненного цикла слайдера главной
 
 - **Дата завершения.** 2026-12-29.
@@ -58,7 +87,7 @@
   без реального backend. Скрытие вкладки эмулируется через visibilityState
   и событие visibilitychange; таймеры и слушатели проверяются отдельно.
   Полный Client E2E suite не запускался. Общая проверка Markdown по-прежнему
-  находит пять старых ссылок из [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах);
+  находит пять старых ссылок из [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах);
   тот же набор подтверждён на исходных версиях документов из `b124608a`.
 - **Материалы.** [Исходное замечание аудита](../docs/AUDIT_FOLLOWUP_2026-12-29.md#task-a179-homehero-countdown-lifecycle),
   [Playwright Clock](https://playwright.dev/docs/clock).
@@ -104,7 +133,7 @@
   Runtime приложений, БД, миграции и API не менялись; их полные suites не запускались.
   Проверка ссылок сохраняет пять прежних ошибок в рабочем каталоге и девять
   на исходном Git-снимке без локальных материалов; новых ошибок, включая новые файлы,
-  нет. Все прежние ссылки учтены в [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  нет. Все прежние ссылки учтены в [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
 
 ### TASK-A167 — Повторное ревью сложности и границ модулей
 
@@ -188,7 +217,7 @@
 - **Ограничения.** Браузерные проверки — Chromium с mock API; реальный Laravel,
   Docker runtime, устройства и другие браузеры отдельно не проверялись.
   Отдельного lint-скрипта Client нет. Проверка документации до и после сохраняет
-  пять прежних ошибок ссылок из [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  пять прежних ошибок ссылок из [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
   Полная страница Admin в дополнительной dev-пробе не проверена из-за таймаута;
   тот же сбой подтверждён с исходными utils из HEAD и вынесен в
   [TASK-A177](TODO.md#task-a177--холодная-загрузка-admin-в-vite-dev-на-windows).
@@ -245,7 +274,7 @@
 - **Ограничения.** Браузерные проверки выполнены в Chromium с mock API;
   реальный Laravel, устройства и другие браузеры отдельно не проверялись.
   Отдельного lint-скрипта Client нет. Проверка документации сохраняет пять
-  прежних ошибок ссылок из [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах);
+  прежних ошибок ссылок из [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах);
   совпадение проверено с исходными изменяемыми Markdown из Git HEAD.
 - **Файлы.** [SiteHeader](../frontend/client/app/components/shared/SiteHeader.vue),
   [измерения](../frontend/client/app/composables/useSiteHeaderMeasurements.ts),
@@ -293,7 +322,7 @@
 - **Ограничения.** Браузерные проверки выполнены в Chromium с mock API;
   реальный Laravel, устройства и другие браузеры отдельно не проверялись.
   Отдельного lint-скрипта в Client нет. Проверка документации выявляет те же пять
-  прежних битых ссылок из [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах);
+  прежних битых ссылок из [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах);
   совпадение подтверждено с подстановкой исходных Markdown из Git HEAD.
 - **Файлы.** [SiteHeader](../frontend/client/app/components/shared/SiteHeader.vue),
   [useSiteHeaderPanels](../frontend/client/app/composables/useSiteHeaderPanels.ts),
@@ -337,7 +366,7 @@
 - **Ограничения.** Проверен Chromium с mock API; реальный Laravel, устройства и другие
   браузеры отдельно не проверялись. Отдельного lint-скрипта в Client нет.
   Проверка документации не проходит из-за пяти прежних ссылок из
-  [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах):
+  [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах):
   тот же список подтверждён с подстановкой исходных Markdown из Git HEAD.
   Известный контраст `.image-empty` описан в UI-kit; утверждённая палитра не менялась.
 - **Файлы.** [CatalogPageBody](../frontend/client/app/features/catalog/components/CatalogPageBody.vue),
@@ -392,7 +421,7 @@
   реальный Laravel/БД, отдельный preview и полный Client E2E suite не запускались.
   Repository hygiene на итоговой версии и при подстановке исходных Markdown из `HEAD`
   сообщает одни и те же пять прежних ошибок ссылок из
-  [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах);
+  [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах);
   новых ошибок ссылок нет.
 - **Файлы.** [Преобразования query](../frontend/client/app/features/catalog/utils/catalogFilterQuery.ts),
   [подписи характеристик](../frontend/client/app/features/catalog/utils/catalogAttributeLabels.ts),
@@ -440,7 +469,7 @@
   оказался недоступен браузеру. Итоговый прогон вне sandbox завершился успешно
   (29 passed). Отмена ограничена применением ответа: начатая серверная запись
   может завершиться. Миграции и OpenAPI не менялись. Repository hygiene сохраняет
-  пять прежних ошибок ссылок из [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  пять прежних ошибок ссылок из [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
   Изолированный `git archive HEAD` подтвердил их и ещё четыре прежние ссылки
   на локальные артефакты, отсутствующие в архиве. Новых ошибок ссылок нет;
   `git diff --check` прошёл.
@@ -495,7 +524,7 @@
   зависло. Итоговый прогон 30 сценариев вне sandbox с отдельным временным preview
   завершился успешно. Миграции и OpenAPI не менялись.
   Repository hygiene сохраняет пять прежних ошибок ссылок из
-  [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах);
+  [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах);
   чистый `git archive 36dbf47e` подтвердил их и ещё четыре ссылки на локальные артефакты.
   Новых ошибок нет; `git diff --check` прошёл.
 - **Файлы.** [Фасад](../frontend/admin/src/features/contacts/composables/useContactsWorkspace.ts),
@@ -547,7 +576,7 @@
   внутри sandbox не были доступны браузеру. БД, миграции и API не менялись.
   Repository hygiene в read-only Python Docker сохраняет пять прежних ошибок ссылок;
   чистый `git archive bd59b363` подтвердил их и ещё четыре ссылки на локальные артефакты.
-  Все учтены в [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах),
+  Все учтены в [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах),
   новых ошибок нет. `git diff --check` прошёл.
 - **Файлы.** [MediaReferenceField](../frontend/admin/src/features/media/components/MediaReferenceField.vue),
   [MediaDocumentLibrary](../frontend/admin/src/features/media/components/MediaDocumentLibrary.vue),
@@ -601,7 +630,7 @@
   временный IPv6 preview: IPv4 localhost в окружении недоступен. Штатный repository
   hygiene в read-only Python Docker сохраняет пять прежних ошибок ссылок;
   чистый `git archive cb0281da` подтвердил их и ещё четыре прежние ссылки на локальные
-  артефакты — всё учтено в [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  артефакты — всё учтено в [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
   Новых ошибок ссылок нет, `git diff --check` прошёл.
 - **Файлы.** [MediaImageEditor](../frontend/admin/src/features/media/components/MediaImageEditor.vue),
   [MediaImageLibrary](../frontend/admin/src/features/media/components/MediaImageLibrary.vue),
@@ -772,7 +801,7 @@
   реальный backend/worker и внешнее окружение не проверялись. Полная проверка
   repository hygiene сохраняет пять прежних ошибок ссылок; чистая копия исходной
   `b7e75ed2` подтверждает их и ещё четыре ссылки на локальные артефакты —
-  [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
   Новых ошибок ссылок нет. `git diff --check` прошёл.
 - **Файлы.** [Общий workspace](../frontend/admin/src/features/products/components/ProductExcelImportWorkspace.vue),
   [цены/статусы](../frontend/admin/src/features/products/components/ProductPriceStatusImportWorkspace.vue),
@@ -831,7 +860,7 @@
   `composer audit --locked` сохраняет 53 предупреждения для 13 пакетов при неизменных
   manifest/lock — [TASK-A171](TODO.md#task-a171--устранение-предупреждений-composer-audit).
   Repository hygiene сохраняет пять прежних ошибок ссылок исходной `543f9178`, новых нет —
-  [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
   Первый запуск Playwright не нашёл Chromium из-за подмены пути профиля в sandbox;
   повтор с установленным браузером прошёл.
 - **Файлы.** [Controller](../backend/app/Http/Controllers/Api/V1/CatalogController.php),
@@ -890,7 +919,7 @@
   выполнен с `memory_limit=1G`. `composer audit --locked` возвращает 53 предупреждения
   для 13 пакетов при неизменных manifest/lock — [TASK-A171](TODO.md#task-a171--устранение-предупреждений-composer-audit).
   Repository hygiene сохраняет ровно пять ошибок исходной `5679aecc`, новых нет —
-  [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
 - **Файлы.** [Проверки создания и обновления](../backend/tests/Feature/ProductMutationBoundaryTest.php),
   [проверки удаления](../backend/tests/Feature/ProductDeletionBoundaryTest.php),
   [архитектура](../docs/ARCHITECTURE.md#границы-предметных-сценариев), журналы задач.
@@ -934,7 +963,7 @@
   `composer audit --locked` возвращает 53 предупреждения для 13 пакетов, как и `4f460195`
   ([TASK-A171](TODO.md#task-a171--устранение-предупреждений-composer-audit)).
   Repository hygiene возвращает те же пять ошибок ссылок, что и `4f460195`
-  ([TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах)); новых нет.
+  ([TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах)); новых нет.
 - **Файлы.** [RichTextContent](../backend/app/Support/RichTextContent.php),
   [RichTextNodeValidator](../backend/app/Support/RichTextNodeValidator.php),
   [unit-тесты](../backend/tests/Unit/Support/RichTextContentTest.php),
@@ -975,7 +1004,7 @@
   для 13 пакетов; результат воспроизведён на исходном manifest/lock `89dedede` —
   [TASK-A171](TODO.md#task-a171--устранение-предупреждений-composer-audit).
   Проверка ссылок сохраняет прежние ошибки —
-  [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
   Полный PostgreSQL feature suite, браузер и отдельный HTTP-сервер не запускались;
   изменения запросов, миграций и UI отсутствуют.
 - **Файлы.** [Presenter](../backend/app/Support/AuditEventPresenter.php),
@@ -1014,7 +1043,7 @@
 - **Ограничения.** `composer audit --locked` сообщает 53 предупреждения для 13 пакетов
   неизменённого lock-файла — [TASK-A171](TODO.md#task-a171--устранение-предупреждений-composer-audit).
   Проверка ссылок находит пять прежних ошибок в рабочей папке и девять в чистом
-  `git archive efcfda8c`; новых ошибок нет — [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  `git archive efcfda8c`; новых ошибок нет — [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
   Браузер и отдельный HTTP-сервер не запускались; полный PostgreSQL feature suite
   не запускался, проверен набор обращений. Изменений SQL и миграций нет.
 - **Файлы.** [Controller](../backend/app/Http/Controllers/Api/V1/Admin/ContactRequestController.php),
@@ -1061,7 +1090,7 @@
 - **Ограничения.** `composer audit --locked` сообщает 48 предупреждений для 13 пакетов
   неизменённого lock-файла — [TASK-A171](TODO.md#task-a171--устранение-предупреждений-composer-audit).
   Проверка ссылок находит пять прежних ошибок в рабочей папке и девять в чистом
-  `git archive e645eb57`; новых ошибок нет — [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  `git archive e645eb57`; новых ошибок нет — [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
   Отдельный HTTP-сервер, worker и браузер не запускались; полный PostgreSQL feature suite
   не запускался, проверен публичный каталог. SQLite не подтверждает точность SQL NUMERIC.
 - **Файлы.** [Request](../backend/app/Http/Requests/Api/V1/PublicCatalogRequest.php),
@@ -1117,7 +1146,7 @@
 - **Ограничения.** `composer audit --locked` сообщает 53 прежних предупреждения
   для 13 пакетов неизменённого lock-файла — [TASK-A171](TODO.md#task-a171--устранение-предупреждений-composer-audit).
   Проверка документации находит прежние нерабочие ссылки, подтверждённые на чистой
-  исходной ревизии `a317da00` — [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  исходной ревизии `a317da00` — [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
   Отдельный queue worker, HTTP-сервер и браузер не запускались: очередь и UI не менялись.
 - **Файлы.** [Сервис](../backend/app/Services/ProductGroupManagementService.php),
   [валидатор](../backend/app/Services/ProductGroupCompositionValidator.php),
@@ -1164,7 +1193,7 @@
   [TASK-A171](TODO.md#task-a171--устранение-предупреждений-composer-audit).
   Repository hygiene сообщает пять прежних ошибок ссылок; чистый архив HEAD
   воспроизвёл те же ошибки и ещё четыре ссылки на локальные артефакты —
-  [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
   Эти общие проверки остаются неуспешными до исправления своих задач.
 - **Файлы.** [Сервис](../backend/app/Services/HomePageManagementService.php),
   [тесты](../backend/tests/Feature/Api/HomePageManagementTest.php),
@@ -1215,7 +1244,7 @@
   [TASK-A171](TODO.md#task-a171--устранение-предупреждений-composer-audit).
   Repository hygiene сообщает пять прежних ошибок ссылок; чистый архив HEAD
   воспроизвёл те же ошибки и ещё четыре ссылки на локальные артефакты —
-  [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
   Эти общие проверки остаются неуспешными до исправления своих задач.
 - **Файлы.** [Сервис](../backend/app/Services/ProductExportService.php),
   [колонки](../backend/app/Support/ProductExportColumns.php),
@@ -1266,7 +1295,7 @@
   lock-файла — [TASK-A171](TODO.md#task-a171--устранение-предупреждений-composer-audit).
   Repository hygiene сообщает пять прежних ошибок ссылок; чистый архив HEAD
   воспроизвёл те же ошибки и ещё четыре ссылки на локальные артефакты —
-  [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
   Эти общие проверки остаются неуспешными до исправления своих задач.
 - **Файлы.** [Reader](../backend/app/Services/ProductGroupWorkbookReader.php),
   [чтение листов](../backend/app/Services/ProductGroupWorkbookSheetReader.php),
@@ -1309,7 +1338,7 @@
   `composer audit --locked` сообщает 53 предупреждения для 13 пакетов —
   [TASK-A171](TODO.md#task-a171--устранение-предупреждений-composer-audit).
   Repository hygiene сообщает пять прежних ошибок ссылок —
-  [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
   Сравнение с чистым архивом HEAD подтвердило те же ошибки и ещё четыре отсутствующих
   локальных материала. Эти общие gates остаются неуспешными до исправления своих задач.
 - **Файлы.** [Reader](../backend/app/Services/ProductWorkbookReader.php),
@@ -1353,7 +1382,7 @@
 - **Ограничения общих gates.** `composer audit --locked` сообщает 43 предупреждения
   для 13 пакетов неизменного lock-файла — [TASK-A171](TODO.md#task-a171--устранение-предупреждений-composer-audit).
   Прежние ошибки ссылок repository hygiene учтены в
-  [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
   Сравнение с `git archive HEAD` подтвердило отсутствие новых ошибок: пять в рабочем
   каталоге, девять в исходном архиве из-за четырёх отсутствующих локальных материалов.
   Эти общие gates остаются неуспешными до исправления соответствующих задач.
@@ -1395,7 +1424,7 @@
   13 пакетов при неизменном lock-файле — [TASK-A171](TODO.md#task-a171--устранение-предупреждений-composer-audit).
   Repository hygiene: пять прежних битых ссылок в рабочем каталоге, подтверждённых
   на исходной ревизии; в чистом архиве ещё четыре ссылки на локальные артефакты —
-  [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
   Эти общие gates остаются неуспешными до исправления соответствующих задач.
 - **Условия запуска и ограничения.** Исходный `composer test` остановился на прежнем
   тесте большого изображения при стандартных 128 МБ; оба полных прогона выполнены
@@ -1507,7 +1536,7 @@
 - **Проверки.** `ProductImportTest|CategoryProductImportTest` на SQLite в памяти:
   54 теста, 582 assertions. OpenAPI lint/conventions, обратная совместимость с `d005d75d`
   и `git diff --check` прошли. Проверка документации даёт те же пять ошибок, что исходный
-  HEAD `d005d75d`; новых ошибок нет — прежние учтены в [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  HEAD `d005d75d`; новых ошибок нет — прежние учтены в [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
   Гарантии сверены с кодом, существующими PostgreSQL/Redis-тестами TASK-A138,
   актуальными подсказками Admin, листом «Инструкция» и документацией Laravel 13
   по [транзакциям](https://laravel.com/php/docs/13.x/database#database-transactions)
@@ -1552,7 +1581,7 @@
   `composer audit --locked` сообщает 53 предупреждения для 13 пакетов неизменённого lock-файла —
   [TASK-A171](TODO.md#task-a171--устранение-предупреждений-composer-audit).
   Проверка документации выявляет те же пять ошибок, что и на исходном HEAD —
-  [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
 - **Файлы.** [Сценарии импорта](../backend/tests/Integration/ProductImportQueueTest.php),
   [восстановление](../backend/tests/Integration/ProductImportQueueRecoveryTest.php),
   [фикстуры импорта](../backend/tests/Integration/ProductImportQueueTestCase.php),
@@ -1591,7 +1620,7 @@
   Схема БД и OpenAPI не менялись. Аудит неизменённых Composer-зависимостей сообщил
   53 предупреждения для 13 пакетов — [TASK-A171](TODO.md#task-a171--устранение-предупреждений-composer-audit).
   Проверка документации выявила пять прежних ошибок ссылок, подтверждённых на
-  исходной версии `02bb31c9` — [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  исходной версии `02bb31c9` — [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
 - **Файлы.** [Сервис импорта категории](../backend/app/Services/CategoryProductImportService.php),
   [тесты шаблонов](../backend/tests/Feature/Api/CategoryProductImportTest.php),
   [правила API](../docs/API.md#товары), [план аудита](TODO.md).
@@ -1618,7 +1647,7 @@
   Аудит неизменённых Composer-зависимостей сообщил 52 предупреждения для 12 пакетов.
   Обновление зависимостей учтено в [TASK-A171](TODO.md#task-a171--устранение-предупреждений-composer-audit).
   Проверка документации выявила пять ранее известных ошибок ссылок из
-  [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
 - **Файлы.** [Сервис общего импорта](../backend/app/Services/GenericProductImportService.php),
   [тесты коллекций](../backend/tests/Feature/Api/ProductCollectionImportTest.php),
   [правила импорта](../docs/API.md#коллекции-товаров), [план аудита](TODO.md).
@@ -1645,7 +1674,7 @@
   Аудит неизменённых Composer-зависимостей сообщил 52 предупреждения для 12 пакетов.
   Обновление зависимостей учтено в [TASK-A171](TODO.md#task-a171--устранение-предупреждений-composer-audit).
   Общая проверка документации по-прежнему выявляет пять ошибок ссылок из
-  [TASK-A170](TODO.md#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
+  [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
 - **Файлы.** [Сервис общего импорта](../backend/app/Services/GenericProductImportService.php),
   [тесты импорта](../backend/tests/Feature/Api/ProductImportTest.php), [план аудита](TODO.md).
 
@@ -1977,8 +2006,11 @@
 - **Материалы.** [Редактор контента](../docs/CONTENT_WORKSPACE_UX.md#блок-каталог),
   [контракт и порядок выпуска](../docs/OPENAPI_MIGRATION_PLAN.md#v326--мини-каталог-в-контенте-страниц),
   [редактор вкладок](../frontend/admin/src/features/pages/components/MiniCatalogEditor.vue),
-  [витрина](../frontend/client/app/features/content/components/MiniCatalog.vue),
-  [копирование карточки](../backend/app/Services/ContentCatalogSnapshotService.php).
+  [витрина](../frontend/client/app/features/content/components/MiniCatalog.vue).
+- **Историческое уточнение.** Копирование карточки относится к локальному варианту
+  v32.6, заменённому до выпуска в [TASK-C009](#task-c009--рекламная-подборка-существующих-товаров).
+  Упоминавшийся путь `backend/app/Services/ContentCatalogSnapshotService.php`
+  отсутствует в сохранённой истории Git; подтверждённого преемника сервиса копирования нет.
 
 ### Цвет логотипов в карусели брендов
 
@@ -2550,12 +2582,14 @@
   ([app.vue](../frontend/client/app/app.vue), [useCatalogOpening](../frontend/client/app/composables/useCatalogOpening.ts)),
   общий [UiLoadingStatus](../frontend/client/app/components/ui/UiLoadingStatus.vue),
   подключение в [CatalogPageBody](../frontend/client/app/features/catalog/components/CatalogPageBody.vue)
-  и CMS ([CatalogListing](../frontend/client/app/features/content/components/CatalogListing.vue),
+  и CMS (`CatalogListing.vue` в ревизии `4432a301`,
   [PageBlocks](../frontend/client/app/features/content/components/PageBlocks.vue)),
   проверки [фильтров](../frontend/client/e2e/catalog-auto-filters.spec.ts),
   [мобильного применения](../frontend/client/e2e/catalog-mobile-draft.spec.ts)
   и [подгрузки](../frontend/client/e2e/catalog-load-more.spec.ts).
 - **Правила интерфейса.** [Client UI-kit](../docs/CLIENT_UI_KIT.md#автоматическая-desktop-фильтрация--ui-037--2026-11-18).
+- **Историческое уточнение.** `frontend/client/app/features/content/components/CatalogListing.vue`
+  удалён в `1cdff2ca` при замене CMS-каталога на MiniCatalog.
 
 ### TASK-A108 — Защита правок товара при публикации и скрытии
 
@@ -4892,7 +4926,7 @@
   `catalogLocation.ts`, `useCatalog.ts`, `CatalogPageBody.vue`, `CatalogFilterForm.vue`,
   `CatalogBrandNavigation.vue`. Регрессии: `brand-pages.spec.ts`, `catalog-brand-scope.spec.ts`,
   `product-pages.spec.ts`, `product-collections.spec.ts`. Правило обновлено в
-  [UI-033](../docs/CLIENT_UI_KIT.md#страницы-брендов-и-категории--ui-033--уточнено-2026-11-24).
+  [UI-033](../docs/CLIENT_UI_KIT.md#страницы-брендов-и-категории--ui-033--уточнено-2026-12-22).
 
 ### TASK-120 — Переходы к бренду и коллекции из карточки товара
 
