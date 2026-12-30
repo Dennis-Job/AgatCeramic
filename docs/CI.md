@@ -219,6 +219,11 @@ Gitleaks 8.30.1 загружается только с официального 
 сканирует `--all`; вывод находок всегда полностью редактируется. Версия и checksum обновляются
 одновременно после проверки официального release manifest.
 
+[`.gitleaksignore`](../.gitleaksignore) содержит два точных исторических fingerprint
+для технической фразы `API, debounce/Enter/invalid ranges` в `CLIENT_UI_KIT.md`.
+Каждое исключение фиксирует commit, path, rule и line. Оно не исключает файл целиком
+или новые находки в других коммитах; default rules и полное сканирование истории сохраняются.
+
 ## Запуск зависимостей в Compose
 
 Compose smoke запускает [`scripts/test-compose-dependency-bootstrap.sh`](../scripts/test-compose-dependency-bootstrap.sh)
