@@ -209,7 +209,7 @@ class AuditPresentationTest extends TestCase
 
     public function test_saved_field_changes_are_readable_and_secrets_remain_masked(): void
     {
-        $product = Product::factory()->create();
+        $product = Product::factory()->create(['sku' => 'AUDIT-PRICE-CHANGE']);
         $log = app(AuditLogService::class)->record(User::factory()->create(), 'product.updated', $product, [
             'changes' => ['price' => ['before' => '2400.00', 'after' => '2650.00']],
             'password' => 'do-not-store-this',
