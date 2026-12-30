@@ -1,3 +1,5 @@
+import type { PaginatedResponse } from '../../../services/pagination'
+
 export type EmployeeRole = { id: number; name: string; slug: string }
 
 export type Employee = {
@@ -24,7 +26,4 @@ export type EmployeePayload = Omit<EmployeeForm, 'role_ids'> & {
   role_ids?: number[]
 }
 
-export type EmployeePage = {
-  data: Employee[]
-  meta: { current_page: number; last_page: number; total: number }
-}
+export type EmployeePage = PaginatedResponse<Employee>

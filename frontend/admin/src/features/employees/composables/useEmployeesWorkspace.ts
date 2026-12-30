@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { usePaginatedCollection } from '../../../composables/usePaginatedCollection'
 import { useAuthStore } from '../../../stores/auth'
 import {
   deleteEmployee,
@@ -25,14 +26,18 @@ const emptyForm = (): EmployeeForm => ({
 export function useEmployeesWorkspace() {
   const auth = useAuthStore()
   const router = useRouter()
-  const employees = ref<Employee[]>([])
+  const list = usePaginatedCollection<Employee>(
+    'Не удалось загрузить сотрудников.',
+  )
+  const employees = list.items
   const roles = ref<EmployeeRole[]>([])
   const search = ref('')
   const status = ref('')
-  const loading = ref(true)
+  const loading = list.loading
+  loading.value = true
   const rolesLoading = ref(false)
   const rolesReady = ref(false)
-  const error = ref('')
+  const error = list.error
   const rolesError = ref('')
   const formError = ref('')
   const deleteError = ref('')
@@ -96,18 +101,9 @@ export function useEmployeesWorkspace() {
   }
 
   async function load(): Promise<void> {
-    loading.value = true
-    error.value = ''
-    try {
-      employees.value = (await getEmployees(search.value, status.value)).data
-    } catch (reason) {
-      error.value =
-        reason instanceof Error
-          ? reason.message
-          : 'Не удалось загрузить сотрудников.'
-    } finally {
-      loading.value = false
-    }
+    const query = search.value
+    const statusFilter = status.value
+    await list.load(1, () => getEmployees(query, statusFilter))
   }
 
   async function loadRoles(): Promise<void> {
