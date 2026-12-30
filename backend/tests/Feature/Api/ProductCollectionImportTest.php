@@ -85,12 +85,16 @@ class ProductCollectionImportTest extends TestCase
         ?string $expectedCollection,
         bool $unassigned = false,
         bool $create = false,
+        bool $archivedAttribute = true,
     ): void {
         [$category, $brand, $original, $product] = $this->catalog();
+        ProductCollection::factory()->for(Brand::factory())->create(['name' => 'Весна']);
         $other = ProductCollection::factory()->for($brand)->create(['name' => 'Весна']);
-        $archived = Attribute::factory()->create(['name' => 'Коллекция', 'slug' => 'kollektsiya', 'type' => 'string']);
-        $category->attributes()->attach($archived, ['is_required' => true]);
-        $product->attributeValues()->create(['attribute_id' => $archived->id, 'value' => 'Архив']);
+        if ($archivedAttribute) {
+            $archived = Attribute::factory()->create(['name' => 'Коллекция', 'slug' => 'kollektsiya', 'type' => 'string']);
+            $category->attributes()->attach($archived, ['is_required' => true]);
+            $product->attributeValues()->create(['attribute_id' => $archived->id, 'value' => 'Архив']);
+        }
         if ($unassigned) {
             $product->update(['collection_id' => null]);
         }
@@ -125,7 +129,12 @@ class ProductCollectionImportTest extends TestCase
         $result = Product::query()->where('name', 'Плитка из XLSX')->sole();
         $this->assertSame($create ? 'new-collection-tile' : $product->slug, $result->slug);
         $this->assertSame($expectedId, $result->collection_id);
-        $this->assertSame('Архив', $product->attributeValues()->sole()->value);
+        if ($archivedAttribute) {
+            $this->assertSame('Архив', $product->attributeValues()->sole()->value);
+        } else {
+            $this->assertDatabaseCount('attributes', 0);
+            $this->assertDatabaseCount('product_attribute_values', 0);
+        }
         $this->assertSame('completed', $item->refresh()->status);
         $this->importStatus($actor, $import)
             ->assertJsonPath('data.total_rows', 1)
@@ -137,7 +146,7 @@ class ProductCollectionImportTest extends TestCase
             ->assertJsonPath('data.has_error_file', false);
     }
 
-    /** @return array<string, array{array<string, ?string>, ?string, 2?: bool, 3?: bool}> */
+    /** @return array<string, array{array<string, ?string>, ?string, 2?: bool, 3?: bool, 4?: bool}> */
     public static function collectionChanges(): array
     {
         return [
@@ -148,13 +157,21 @@ class ProductCollectionImportTest extends TestCase
             'create with collection' => [['collection_name' => 'Весна'], 'Весна', false, true],
             'legacy alias changes collection' => [['attribute.kollektsiya' => 'Весна'], 'Весна'],
             'matching columns change collection' => [['collection_name' => 'Весна', 'attribute.kollektsiya' => 'Весна'], 'Весна'],
+            'legacy alias assigns without archived attribute' => [['attribute.kollektsiya' => 'Весна'], 'Весна', true, false, false],
+            'legacy alias changes without archived attribute' => [['attribute.kollektsiya' => 'Весна'], 'Весна', false, false, false],
+            'legacy alias creates without archived attribute' => [['attribute.kollektsiya' => 'Весна'], 'Весна', false, true, false],
+            'legacy alias clears without archived attribute' => [['attribute.kollektsiya' => null], null, false, false, false],
+            'matching columns without archived attribute' => [['collection_name' => 'Весна', 'attribute.kollektsiya' => 'Весна'], 'Весна', false, false, false],
         ];
     }
 
-    public function test_generic_queue_reports_invalid_collections_without_changing_products(): void
+    #[DataProvider('archivedAttributeCatalogs')]
+    public function test_generic_queue_reports_invalid_collections_without_changing_products(bool $archivedAttribute): void
     {
         [$category, $brand, $original, $product] = $this->catalog();
-        Attribute::factory()->create(['name' => 'Коллекция', 'slug' => 'kollektsiya', 'type' => 'string']);
+        if ($archivedAttribute) {
+            Attribute::factory()->create(['name' => 'Коллекция', 'slug' => 'kollektsiya', 'type' => 'string']);
+        }
         ProductCollection::factory()->for(Brand::factory())->create(['name' => 'Чужая']);
         ProductCollection::factory()->for($brand)->create(['name' => 'Закрытая', 'is_active' => false]);
 
@@ -190,6 +207,32 @@ class ProductCollectionImportTest extends TestCase
             $reportRows[] = [$error['row'], $error['name'], implode("\n", $error['messages'])];
         }
         $this->assertSame($reportRows, $this->errorReportRows($actor, $import));
+    }
+
+    /** @return array<string, array{bool}> */
+    public static function archivedAttributeCatalogs(): array
+    {
+        return ['with archived attribute' => [true], 'without archived attribute' => [false]];
+    }
+
+    public function test_legacy_collection_alias_does_not_allow_unknown_attributes(): void
+    {
+        [$category, $brand, $collection, $product] = $this->catalog();
+        $import = $this->uploadGenericImport($this->actor(), [[
+            'id' => $product->id, 'name' => 'Не должно сохраниться', 'slug' => $product->slug,
+            'category_id' => $category->id, 'brand_id' => $brand->id,
+            'attribute.kollektsiya' => $collection->name, 'attribute.unknown' => 'Значение',
+        ]]);
+
+        try {
+            $this->runQueuedImport($import);
+            $this->fail('Unknown attributes must be rejected before importing products.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(['Неизвестные характеристики: unknown.'], $exception->errors()['file']);
+        }
+        $this->assertSame($product->name, $product->fresh()->name);
+        $this->assertDatabaseCount('products', 1);
+        $this->assertFalse($import->items()->exists());
     }
 
     /** @param list<array<string, mixed>> $rows */

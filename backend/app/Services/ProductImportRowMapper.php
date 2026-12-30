@@ -41,7 +41,8 @@ final class ProductImportRowMapper
 
         $attributes = Attribute::query()->with('options')->whereIn('slug', $slugs)->get()
             ->mapWithKeys(static fn (Attribute $attribute): array => [$attribute->slug => $attribute]);
-        $missing = $slugs->diff(array_keys($attributes->all()));
+        // The collection alias is resolved separately, even without an archived attribute record.
+        $missing = $slugs->diff(array_keys($attributes->all()))->diff(['kollektsiya']);
         if ($missing->isNotEmpty()) {
             throw ValidationException::withMessages(['file' => ['Неизвестные характеристики: '.$missing->implode(', ').'.']]);
         }
