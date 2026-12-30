@@ -20,6 +20,37 @@
 
 ## Декабрь 2026
 
+### TASK-A186 — Устранение предупреждений npm audit Client
+
+- **Дата завершения.** 2026-12-30.
+- **Результат.** На исходном `a9ab5e8b` production audit воспроизведён с exit 1:
+  2 moderate, 1 high и 1 critical для четырёх пакетов. В lock-файле обновлены
+  `minimatch` 11.0.9 → 11.0.31, `node-forge` 1.4.4 → 1.6.0,
+  `tar` 8.1.7 → 8.2.3, `vite` 8.3.5 → 8.3.7 и необходимые зависимости
+  (Rolldown 1.2.19, PostCSS 8.5.35 и связанные узлы). Новых исключений audit
+  и overrides нет; `package.json`, Nuxt 4.6.4 и Nitro 2.13.6 сохранены.
+  Выбран [исправленный выпуск Vite 8.3.7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7)
+  в исходной ветке: автоматически выбранный 8.4.6 вызвал
+  `INVALID_EXTERNAL_ID` для `unctx` при SSR-сборке. Итоговый build проходит.
+- **Проверки.** Node 24.19.0 / npm 11.17.0, Windows: чистый `npm ci`
+  с неизменным SHA-256 lock-файла; полный и production audit — 0 уязвимостей;
+  `npm ls --all --omit=optional`, format check, Nuxt typecheck, 37 unit-тестов
+  и SSR build прошли. Полный production Chromium suite — 353/353,
+  dev Chromium smoke — 2/2. ZIP через `archiver.glob()`/`directory()`
+  проверен по именам, содержимому и CRC; `tar` — созданием/распаковкой `.tar.gz`.
+  Repository hygiene и `git diff --check` прошли.
+- **Ревью качества.** Независимый Code Quality Guard повторно проверил
+  итоговый lock: 76 входящих semver-связей, engines, сохранение прежних
+  платформенных bindings и новый optional WASI fallback. Блокирующих замечаний
+  нет. Пороги размера и сложности исходников неприменимы к lock-файлу.
+  UI Design Guard не требуется: исходники, стили и контракты UI не менялись.
+- **Ограничения.** Chromium использует синтетический API и установленный браузер
+  вне Windows sandbox; реальный Laravel, Linux/macOS и GitHub CI не запускались.
+  npm сообщил о непокрытом allowScripts postinstall `esbuild@0.28.2`;
+  дополнительных разрешений не добавляли, сборка прошла. Логи и временные smoke
+  находятся в `.tmp/task-a186*`.
+- **Файлы.** `frontend/client/package-lock.json`, `tasks/TODO.md`, `tasks/DONE.md`.
+
 ### TASK-A171 — Устранение предупреждений Composer audit
 
 - **Дата завершения.** 2026-12-30.
@@ -111,7 +142,7 @@
   завершённые целевой и полный прогоны использовали внешний запуск тех же серверов
   с исходными настройками браузера и тестов. `npm audit --omit=dev --audit-level=high`
   остаётся неуспешным на прежних зависимостях; manifest/lock совпадают с исходной
-  ревизией, отдельное исправление записано в [TASK-A186](TODO.md#task-a186--устранение-предупреждений-npm-audit-client).
+  ревизией, отдельное исправление записано в [TASK-A186](#task-a186--устранение-предупреждений-npm-audit-client).
 - **Файлы.** [AccordionBlock.vue](../frontend/client/app/features/content/components/AccordionBlock.vue),
   [accordion-motion.spec.ts](../frontend/client/e2e/accordion-motion.spec.ts),
   [правило UI-kit](../docs/CLIENT_UI_KIT.md#гармошка-на-контентных-страницах), журналы задач.
