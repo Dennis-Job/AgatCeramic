@@ -89,6 +89,18 @@ Excel-импорта, а также повторной проверки посл
 проверяет актуальное состояние внутри атомарной операции. Разбор строк Excel
 остаётся в workbook reader/planner и не дублирует проверки состояния каталога.
 
+### Перенос старых вариантов товаров
+
+Перенос legacy-вариантов в самостоятельные товары выполняет
+[`StandaloneProductMigrationService`](../backend/app/Services/StandaloneProductMigrationService.php).
+[`catalog:migrate-standalone-products`](../backend/app/Console/Commands/MigrateStandaloneProducts.php)
+передаёт опции, отображает сообщения и преобразует результат в exit code. Сервис владеет
+выборкой, единым правилом осей `inferAxes`, транзакцией на карточку, mapping вариантов,
+группами, историей slug и клонированием изображений. При отказе откатывается текущая
+карточка и удаляются только её копии файлов; ранее завершённые карточки сохраняются.
+Режим без опций остаётся read-only. Порядок применения и финализации описан в
+[API guide](API.md#product-groups).
+
 ### Автоматические границы
 
 `composer architecture` из `backend/` разбирает `app/**/*.php` через PHP Parser.
