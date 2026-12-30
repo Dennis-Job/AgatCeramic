@@ -232,3 +232,93 @@ test('legacy groups URL keeps the single characteristics navigation entry active
     isNavigationLinkActive(link, { path: '/attribute-groups', query: {} }),
   ).toBe(true)
 })
+
+// Characterization of direct calls, not a supported UI sequence: the workspace
+// hides delete actions during load and modal deletion cannot start a reload.
+for (const target of ['attribute', 'group'] as const) {
+  test.each(['GET first', 'DELETE first'])(
+    `direct ${target} deletion overlapping a refresh: %s`,
+    async (order) => {
+      const workspace = useAttributesWorkspace()
+      await workspace.load()
+      workspace.selectedGroup.value = '1'
+      if (target === 'attribute')
+        workspace.deletingAttribute.value = workspace.attributes.value[0]!
+      else workspace.deletingGroup.value = group
+
+      const get = deferred<Attribute[]>()
+      const remove = deferred<void>()
+      api.getAllAttributes.mockReturnValueOnce(get.promise)
+      const deleteApi =
+        target === 'attribute' ? api.deleteAttribute : api.deleteAttributeGroup
+      deleteApi.mockReturnValueOnce(remove.promise)
+      const loading = workspace.load()
+      const deleting = workspace.confirmDelete()
+      const finishGet = async () => {
+        get.resolve([{ ...attribute }])
+        await loading
+      }
+      const finishDelete = async () => {
+        remove.resolve()
+        await deleting
+      }
+      if (order === 'GET first') {
+        await finishGet()
+        await finishDelete()
+      } else {
+        await finishDelete()
+        await finishGet()
+      }
+
+      expect(deleteApi).toHaveBeenCalledExactlyOnceWith(1)
+      expect(workspace.loading.value).toBe(false)
+      expect(workspace.deletingBusy.value).toBe(false)
+      expect(workspace.deletingAttribute.value).toBeNull()
+      expect(workspace.deletingGroup.value).toBeNull()
+      expect(workspace.error.value).toBe('')
+      if (target === 'attribute') {
+        expect(workspace.attributes.value.map((item) => item.id)).toEqual(
+          order === 'GET first' ? [] : [1],
+        )
+      } else {
+        expect(workspace.groups.value.map((item) => item.id)).toEqual(
+          order === 'GET first' ? [] : [1],
+        )
+        expect(workspace.attributes.value[0]!.attribute_group_id).toBe(
+          order === 'GET first' ? null : 1,
+        )
+        expect(workspace.selectedGroup.value).toBe('ungrouped')
+      }
+    },
+  )
+
+  test(`failed ${target} deletion retains its dialog and data for retry`, async () => {
+    const workspace = useAttributesWorkspace()
+    await workspace.load()
+    workspace.selectedGroup.value = '1'
+    if (target === 'attribute')
+      workspace.deletingAttribute.value = workspace.attributes.value[0]!
+    else workspace.deletingGroup.value = group
+    const deleteApi =
+      target === 'attribute' ? api.deleteAttribute : api.deleteAttributeGroup
+    deleteApi.mockRejectedValueOnce(new Error('Удаление отклонено'))
+    await workspace.confirmDelete()
+    expect(workspace.error.value).toBe('Удаление отклонено')
+    expect(workspace.deletingBusy.value).toBe(false)
+    expect(workspace.attributes.value).toHaveLength(2)
+    expect(workspace.attributes.value[0]!.attribute_group_id).toBe(1)
+    expect(workspace.groups.value).toEqual([group])
+    expect(workspace.selectedGroup.value).toBe('1')
+    expect(
+      target === 'attribute'
+        ? workspace.deletingAttribute.value?.id
+        : workspace.deletingGroup.value?.id,
+    ).toBe(1)
+    deleteApi.mockResolvedValueOnce(undefined)
+    await workspace.confirmDelete()
+    expect(deleteApi).toHaveBeenCalledTimes(2)
+    expect(workspace.error.value).toBe('')
+    expect(workspace.deletingAttribute.value).toBeNull()
+    expect(workspace.deletingGroup.value).toBeNull()
+  })
+}

@@ -2,8 +2,13 @@ import type { Page } from './fixtures'
 import { attribute, attributeGroup, mockCatalogApi } from './catalogApi'
 import type { Attribute } from '../src/features/attributes/types/attribute.types'
 import type { AttributeGroup } from '../src/features/attribute-groups/types/attributeGroup.types'
+import type { DeferredApiRequests } from './deferredApi'
 
-type WorkspaceOptions = { longText?: boolean; empty?: boolean }
+type WorkspaceOptions = {
+  longText?: boolean
+  empty?: boolean
+  deferred?: DeferredApiRequests
+}
 type RecordedPatch = { id: number; body: Record<string, unknown> }
 
 function paginated<T>(items: T[], url: URL) {
@@ -104,6 +109,7 @@ export async function mockAttributesWorkspace(
       const url = new URL(request.url())
       const path = url.pathname.replace('/api/v1', '')
       const method = request.method()
+      await options.deferred?.wait(`${method} ${path}`)
       if (path === '/admin/attributes' && method === 'GET') {
         await route.fulfill({ json: paginated(attributes, url) })
         return
@@ -134,6 +140,38 @@ export async function mockAttributesWorkspace(
         return
       }
       const attributeId = path.match(/^\/admin\/attributes\/(\d+)$/)?.[1]
+      const groupId = path.match(/^\/admin\/attribute-groups\/(\d+)$/)?.[1]
+      if ((attributeId || groupId) && method === 'DELETE') {
+        if (attributeId) {
+          const index = attributes.findIndex(
+            (item) => item.id === Number(attributeId),
+          )
+          if (index < 0)
+            throw new Error(`Unknown fixture attribute ${attributeId}`)
+          attributes.splice(index, 1)
+        } else {
+          const index = groups.findIndex((item) => item.id === Number(groupId))
+          if (index < 0) throw new Error(`Unknown fixture group ${groupId}`)
+          groups.splice(index, 1)
+          for (const item of attributes)
+            if (item.attribute_group_id === Number(groupId))
+              item.attribute_group_id = null
+        }
+        await route.fulfill({ status: 204 })
+        return
+      }
+      if (groupId && method === 'PATCH') {
+        const index = groups.findIndex((item) => item.id === Number(groupId))
+        const current = groups[index]
+        if (!current) throw new Error(`Unknown fixture group ${groupId}`)
+        const updated = {
+          ...current,
+          ...(request.postDataJSON() as Partial<AttributeGroup>),
+        }
+        groups[index] = updated
+        await route.fulfill({ json: { data: updated } })
+        return
+      }
       if (attributeId && method === 'PATCH') {
         const id = Number(attributeId)
         const body = request.postDataJSON() as Record<string, unknown>
