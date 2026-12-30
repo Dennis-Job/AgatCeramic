@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Support\XlsxReaderCleanup;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Validation\ValidationException;
 use OpenSpout\Reader\XLSX\Options;
 use OpenSpout\Reader\XLSX\Reader;
 use OpenSpout\Reader\XLSX\RowIterator;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -22,18 +24,25 @@ final class ProductWorkbookReader
         private readonly ProductWorkbookHeaderParser $headers,
         private readonly ProductWorkbookSheetReader $sheets,
         private readonly XlsxReaderCleanup $cleanup,
+        private readonly Filesystem $files,
     ) {}
 
     /** @return Workbook */
     public function read(string $path): array
     {
-        $options = new Options;
-        // Errors and durable queue checkpoints must refer to physical Excel rows.
-        $options->SHOULD_PRESERVE_EMPTY_ROWS = true;
-        $reader = new Reader($options);
+        $temporaryDirectory = sys_get_temp_dir().'/agat-workbook-'.bin2hex(random_bytes(16));
+        $reader = null;
         $rows = null;
 
         try {
+            if (! $this->files->makeDirectory($temporaryDirectory, 0700)) {
+                throw new RuntimeException('Не удалось создать временный каталог чтения XLSX.');
+            }
+            $options = new Options;
+            // Errors and durable queue checkpoints must refer to physical Excel rows.
+            $options->SHOULD_PRESERVE_EMPTY_ROWS = true;
+            $options->setTempFolder($temporaryDirectory);
+            $reader = new Reader($options);
             $reader->open($path);
 
             return $this->readSheets($reader, $rows);
@@ -42,7 +51,13 @@ final class ProductWorkbookReader
         } catch (Throwable) {
             throw ValidationException::withMessages(['file' => ['Не удалось прочитать XLSX-файл. Проверьте, что файл не повреждён.']]);
         } finally {
-            $this->cleanup->close($reader, $rows);
+            try {
+                $this->cleanup->close($reader, $rows);
+            } finally {
+                // OpenSpout skips cache cleanup when open() fails partway through initialization.
+                unset($rows, $reader);
+                $this->files->deleteDirectory($temporaryDirectory);
+            }
         }
     }
 
