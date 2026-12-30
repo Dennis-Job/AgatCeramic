@@ -16,7 +16,7 @@ final class ExportRetentionTombstonesCommand extends Command
 
     public function handle(RetentionPolicy $policy): int
     {
-        $after = $this->option('after');
+        $after = $this->input->getOption('after');
         if ($after !== null && ! is_string($after)) {
             throw new InvalidArgumentException('Expected an ISO-8601 timestamp for --after.');
         }

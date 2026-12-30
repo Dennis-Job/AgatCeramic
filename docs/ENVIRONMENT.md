@@ -76,6 +76,14 @@ process каждый сервис сравнивает сохранённый в
 версией package manager/runtime. Fingerprint записывается атомарно только после успешного
 `composer install` или `npm ci`.
 
+Composer для всех backend-сервисов закреплён в
+[`Dockerfile`](../infrastructure/docker/backend/Dockerfile). При обновлении зависимостей
+используйте поддерживаемый Composer с [официальной страницы загрузки](https://getcomposer.org/download/)
+и проверяйте `composer audit --locked` без исключений. Обновляйте Larastan/PHPStan
+согласованно с Laravel: новые типы framework могут требовать совместимого анализатора.
+После изменения версии Composer также пересоберите образы и перезапустите связанные
+сервисы через `docker compose up --build`; fingerprint учитывает версию Composer.
+
 Lock-файлы также входят в Docker image как rebuild inputs. Поэтому обычная команда
 `docker compose up --build` после изменения lock-файла создаёт новый image, пересоздаёт связанные
 контейнеры и синхронизирует сохранённые dependency volumes до запуска Laravel, queue worker,

@@ -108,7 +108,7 @@ class ProductManagementService
                 $this->storageCleanupService->schedule($image->disk, $image->path);
             }
             $product->delete();
-            if ($group !== null && $group->exists && $groupBefore !== null) {
+            if ($group !== null && $group->exists) {
                 $this->auditLogService->recordUpdated($actor, 'product-group.updated', $group, $groupBefore, ['trigger_product_id' => $product->id]);
             }
 

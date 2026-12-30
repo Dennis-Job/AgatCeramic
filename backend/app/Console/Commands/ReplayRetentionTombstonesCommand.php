@@ -24,7 +24,7 @@ final class ReplayRetentionTombstonesCommand extends Command
         TombstoneReplayService $service,
         RetentionEvidenceService $evidence,
     ): int {
-        $path = $this->argument('path');
+        $path = $this->input->getArgument('path');
         if (! is_string($path) || ! is_file($path) || ! is_readable($path)) {
             throw new InvalidArgumentException('Tombstone journal is not a readable file.');
         }

@@ -16,7 +16,7 @@ RUN apt-get update \
     && apt-get purge --yes --auto-remove $PHPIZE_DEPS \
     && rm -rf /var/lib/apt/lists/* /tmp/phpredis /tmp/phpredis.tar.gz
 
-COPY --from=composer:2.8 /usr/bin/composer /usr/local/bin/composer
+COPY --from=composer:2.11.4 /usr/bin/composer /usr/local/bin/composer
 
 COPY infrastructure/docker/backend/uploads.ini /usr/local/etc/php/conf.d/uploads.ini
 COPY --chmod=755 infrastructure/docker/install-locked-dependencies.sh /usr/local/bin/install-locked-dependencies

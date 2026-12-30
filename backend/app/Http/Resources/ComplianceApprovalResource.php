@@ -20,7 +20,7 @@ class ComplianceApprovalResource extends ApiResource
             'decided_on' => $this->decided_on->format('Y-m-d'),
             'document_version_id' => $this->document_version_id,
             'recorded_by' => $this->recorded_by,
-            'created_at' => $this->created_at?->toAtomString(),
+            'created_at' => $this->created_at->toAtomString(),
         ];
     }
 }

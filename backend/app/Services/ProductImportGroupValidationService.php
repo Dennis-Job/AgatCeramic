@@ -84,13 +84,15 @@ class ProductImportGroupValidationService
         }
 
         foreach ($state['members'] as $memberId => &$member) {
+            $memberValues = $member['values'];
             // Shared values are synchronized to all members by the real replacement service.
             foreach ($state['shared'] as $attributeId) {
-                unset($member['values'][$attributeId]);
+                unset($memberValues[$attributeId]);
                 if (array_key_exists($attributeId, $values)) {
-                    $member['values'][$attributeId] = $values[$attributeId];
+                    $memberValues[$attributeId] = $values[$attributeId];
                 }
             }
+            $member['values'] = $memberValues;
             if (array_diff($state['axes'], array_keys($member['values'])) !== []) {
                 throw ValidationException::withMessages([
                     'attributes' => ["У товара {$memberId} не заполнено значение одной или нескольких осей группы."],
@@ -99,7 +101,9 @@ class ProductImportGroupValidationService
         }
         unset($member);
 
-        $state['members'][$product->id]['is_active'] = $payload['is_active'];
+        $currentMember = $state['members'][$product->id];
+        $currentMember['is_active'] = $payload['is_active'];
+        $state['members'][$product->id] = $currentMember;
         $this->groups[$groupId] = $state;
     }
 }

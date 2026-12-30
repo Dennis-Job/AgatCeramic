@@ -39,7 +39,7 @@ class MigrateProductCollections extends Command
 
             return self::FAILURE;
         }
-        $categoryOptions = $this->option('enable-category');
+        $categoryOptions = $this->input->getOption('enable-category');
         if (! is_array($categoryOptions)) {
             $this->error('Передайте коды категорий через --enable-category.');
 

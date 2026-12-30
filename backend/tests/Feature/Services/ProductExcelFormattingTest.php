@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Services;
 
+use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductImport;
@@ -107,6 +108,8 @@ class ProductExcelFormattingTest extends TestCase
     public function test_export_keeps_money_dates_widths_and_multiline_row_height(): void
     {
         Product::factory()->create([
+            'category_id' => Category::factory()->create(['name' => 'Плитка'])->id,
+            'brand_id' => Brand::factory()->create(['name' => 'Agat'])->id,
             'sku' => '0000123', 'barcode' => '0012345678901', 'name' => '=SUM(1,1)',
             'description' => "Первая\nВторая\nТретья", 'price' => 0, 'old_price' => 1200.50,
             'created_at' => '2026-12-22 12:34:00', 'updated_at' => '2026-12-22 12:34:00',
