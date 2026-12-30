@@ -132,39 +132,60 @@ class ProductGroupImportService
     private function itemChanges(ProductImportItem $item): array
     {
         $payload = $item->getAttribute('payload');
-        if (! is_array($payload) || ! isset($payload['changes']) || ! is_array($payload['changes'])) {
-            return [];
+        if (! is_array($payload) || ! isset($payload['changes']) || ! is_array($payload['changes'])
+            || ! array_is_list($payload['changes']) || $payload['changes'] === []) {
+            $this->invalidPlan();
         }
 
         $changes = [];
         foreach ($payload['changes'] as $change) {
-            if (! is_array($change) || ! isset($change['action']) || ! is_string($change['action'])) {
-                continue;
-            }
-            $groupId = $change['group_id'] ?? null;
-            if ($change['action'] === 'disband' && is_int($groupId)) {
-                $changes[] = ['action' => 'disband', 'group_id' => $groupId];
-
-                continue;
-            }
-            $code = $change['code'] ?? null;
-            $name = $change['name'] ?? null;
-            $axisIds = $this->integerList($change['axis_attribute_ids'] ?? null);
-            $productIds = $this->integerList($change['product_ids'] ?? null);
-            $individualIds = $this->integerList($change['individual_attribute_ids'] ?? null);
-            if (array_key_exists('individual_attribute_ids', $change) && $individualIds === null) {
-                continue;
-            }
-            if (($change['action'] === 'create' || $change['action'] === 'update') && (is_int($groupId) || $groupId === null) && is_string($code) && is_string($name) && $axisIds !== null && $productIds !== null) {
-                $planned = ['action' => $change['action'], 'group_id' => $groupId, 'code' => $code, 'name' => $name, 'axis_attribute_ids' => $axisIds, 'product_ids' => $productIds];
-                if ($individualIds !== null) {
-                    $planned['individual_attribute_ids'] = $individualIds;
-                }
-                $changes[] = $planned;
-            }
+            $changes[] = $this->decodeChange($change);
         }
 
         return $changes;
+    }
+
+    /** @return GroupChange */
+    private function decodeChange(mixed $change): array
+    {
+        if (! is_array($change) || ! array_key_exists('group_id', $change)) {
+            $this->invalidPlan();
+        }
+        $action = $change['action'] ?? null;
+        $groupId = $change['group_id'];
+        if ($groupId !== null && (! is_int($groupId) || $groupId < 1)) {
+            $this->invalidPlan();
+        }
+        if (($action === 'create') !== ($groupId === null)) {
+            $this->invalidPlan();
+        }
+        if ($action === 'disband' && is_int($groupId)) {
+            return ['action' => 'disband', 'group_id' => $groupId];
+        }
+        $code = $change['code'] ?? null;
+        $name = $change['name'] ?? null;
+        $axisIds = $this->integerList($change['axis_attribute_ids'] ?? null);
+        $productIds = $this->integerList($change['product_ids'] ?? null);
+        $individualIds = $this->integerList($change['individual_attribute_ids'] ?? null);
+        if (($action !== 'create' && $action !== 'update') || ! is_string($code) || ! is_string($name)
+            || $axisIds === null || $productIds === null
+            || (array_key_exists('individual_attribute_ids', $change) && $individualIds === null)) {
+            $this->invalidPlan();
+        }
+        $planned = ['action' => $action, 'group_id' => $groupId, 'code' => $code, 'name' => $name,
+            'axis_attribute_ids' => $axisIds, 'product_ids' => $productIds];
+        if ($individualIds !== null) {
+            $planned['individual_attribute_ids'] = $individualIds;
+        }
+
+        return $planned;
+    }
+
+    private function invalidPlan(): never
+    {
+        throw ValidationException::withMessages([
+            'groups' => ['Сохранённый план импорта групп повреждён или несовместим. Загрузите XLSX-файл повторно.'],
+        ]);
     }
 
     /** @return list<int>|null */
@@ -175,7 +196,7 @@ class ProductGroupImportService
         }
         $ids = [];
         foreach ($value as $id) {
-            if (! is_int($id)) {
+            if (! is_int($id) || $id < 1) {
                 return null;
             }
             $ids[] = $id;

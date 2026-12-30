@@ -1189,6 +1189,14 @@ helper cells outside the recognized template columns do not become import rows o
 `processed_rows` counts handled group rows rather than the single atomic workbook job;
 when the workbook completes it equals `total_rows`, including files rejected with row errors.
 
+Перед применением worker проверяет весь сохранённый план групп. Повреждённая структура,
+неизвестное действие или неверные типы ID отклоняют план целиком: группы и их аудит
+не изменяются. В существующем lifecycle обработанная ошибка завершает операцию со
+статусом `completed`, но item имеет `failed`, `failed_rows` увеличивается на один,
+а `created_rows` и `updated_rows` остаются нулевыми. Ошибка доступна в статусе и XLSX-отчёте;
+для восстановления следует повторно загрузить книгу. Неожиданные технические исключения
+сохраняют pending item для штатного повтора задания.
+
 `POST /admin/product-image-imports` accepts a ZIP archive in multipart field `file` and requires
 `imports.manage`. The archive may be up to 500 MiB and is retained only on the private disk while
 its queue job runs. Its top-level entries must be SKU directories, for example
