@@ -47,7 +47,7 @@ abstract class ProductImportQueueTestCase extends RedisQueueTestCase
     }
 
     /**
-     * @param  list<array<string, mixed>>  $rows
+     * @param  list<array<string, mixed>|null>  $rows  Null writes an empty generic workbook row.
      * @param  list<string>  $extraHeaders
      */
     protected function upload(Category $category, array $rows, bool $template = false, bool $editing = false, array $extraHeaders = []): ProductImport
@@ -79,7 +79,7 @@ abstract class ProductImportQueueTestCase extends RedisQueueTestCase
     }
 
     /**
-     * @param  list<array<string, mixed>>  $rows
+     * @param  list<array<string, mixed>|null>  $rows
      * @param  list<string>  $extraHeaders
      */
     private function genericWorkbook(Category $category, array $rows, array $extraHeaders): string
@@ -93,6 +93,11 @@ abstract class ProductImportQueueTestCase extends RedisQueueTestCase
         try {
             $writer->addRow(Row::fromValues($headers));
             foreach ($rows as $row) {
+                if ($row === null) {
+                    $writer->addRow(Row::fromValues([]));
+
+                    continue;
+                }
                 $values = $row + [
                     'category_id' => $category->id, 'unit' => 'piece', 'price' => 25,
                     'stock_quantity' => 1, 'is_active' => false, 'is_on_sale' => false,
@@ -144,8 +149,10 @@ abstract class ProductImportQueueTestCase extends RedisQueueTestCase
         $this->assertSame($total, $terminal->metadata['processed']);
     }
 
-    /** @param list<string> $names */
-    protected function assertPrivateErrorReport(ProductImport $import, array $names): void
+    /** @param list<string> $names
+     * @param  list<int>  $rowNumbers
+     */
+    protected function assertPrivateErrorReport(ProductImport $import, array $names, array $rowNumbers = []): void
     {
         $other = $this->manager();
         $this->actingAs($other)->getJson('/api/v1/admin/product-imports/'.$import->id)->assertNotFound();
@@ -157,10 +164,17 @@ abstract class ProductImportQueueTestCase extends RedisQueueTestCase
         try {
             $reader->open($path);
             $cells = [];
+            $reportedRows = [];
             foreach ($reader->getSheetIterator() as $sheet) {
-                foreach ($sheet->getRowIterator() as $row) {
+                foreach ($sheet->getRowIterator() as $index => $row) {
                     $cells = [...$cells, ...$row->toArray()];
+                    if ($index > 1) {
+                        $reportedRows[] = $row->toArray()[0];
+                    }
                 }
+            }
+            if ($rowNumbers !== []) {
+                $this->assertSame($rowNumbers, $reportedRows);
             }
             foreach ($names as $name) {
                 $this->assertContains($name, $cells);

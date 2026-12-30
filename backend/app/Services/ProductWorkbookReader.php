@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Support\XlsxReaderCleanup;
 use Illuminate\Validation\ValidationException;
+use OpenSpout\Reader\XLSX\Options;
 use OpenSpout\Reader\XLSX\Reader;
 use OpenSpout\Reader\XLSX\RowIterator;
 use Throwable;
@@ -26,7 +27,10 @@ final class ProductWorkbookReader
     /** @return Workbook */
     public function read(string $path): array
     {
-        $reader = new Reader;
+        $options = new Options;
+        // Errors and durable queue checkpoints must refer to physical Excel rows.
+        $options->SHOULD_PRESERVE_EMPTY_ROWS = true;
+        $reader = new Reader($options);
         $rows = null;
 
         try {

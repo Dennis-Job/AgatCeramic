@@ -33,7 +33,9 @@ class ProductImportQueueRecoveryTest extends ProductImportQueueTestCase
         ");
         try {
             $import = $this->upload($category, [
+                ...($template ? [] : [null]),
                 ['name' => 'Unique conflict queue tile', 'slug' => 'unique-conflict-queue-tile', 'unit' => 'piece', 'price' => 25],
+                ...($template ? [] : [null]),
                 ['name' => 'Valid after unique conflict', 'slug' => 'valid-after-unique-conflict', 'unit' => 'piece', 'price' => 25],
             ], template: $template);
             $this->runWorker();
@@ -49,8 +51,8 @@ class ProductImportQueueRecoveryTest extends ProductImportQueueTestCase
         $this->assertSame($sku + 1, $this->skuCounter());
         $this->assertSame(1, $this->productAudits($import)->count());
         $this->assertSame($saved->id, $this->productAudits($import)->sole()->entity_id);
-        $this->importStatus($import)->assertJsonPath('data.row_errors.0.row', 2);
-        $this->assertPrivateErrorReport($import, ['Unique conflict queue tile']);
+        $this->importStatus($import)->assertJsonPath('data.row_errors.0.row', $template ? 2 : 3);
+        $this->assertPrivateErrorReport($import, ['Unique conflict queue tile'], $template ? [] : [3]);
         $this->assertDuplicateDeliveryIsHarmless($import);
     }
 
@@ -62,13 +64,16 @@ class ProductImportQueueRecoveryTest extends ProductImportQueueTestCase
         $rows = array_map(static fn (int $index): array => [
             'name' => 'Chunk queue tile '.$index, 'slug' => 'chunk-queue-tile-'.$index, 'unit' => 'piece', 'price' => 25,
         ], range(1, 101));
+        if (! $template) {
+            $rows = array_merge(...array_map(static fn (array $row): array => [null, $row], $rows));
+        }
         $import = $this->upload($category, $rows, template: $template);
         $this->runWorker(maxJobs: 1);
 
         $this->importStatus($import)->assertJsonPath('data.status', 'processing')
             ->assertJsonPath('data.total_rows', 101)->assertJsonPath('data.processed_rows', 100)
             ->assertJsonPath('data.created_rows', 100)->assertJsonPath('data.failed_rows', 0);
-        $this->assertSame(101, $import->refresh()->last_processed_row);
+        $this->assertSame($template ? 101 : 201, $import->refresh()->last_processed_row);
         $this->assertDatabaseCount('products', 100);
         $this->assertSame($sku + 100, $this->skuCounter());
         $this->assertSame(100, $this->productAudits($import)->count());
@@ -79,6 +84,7 @@ class ProductImportQueueRecoveryTest extends ProductImportQueueTestCase
             'productImportId', $import->id, [$import->path, $this->actor->email],
         );
         if (! $template) {
+            $this->assertSame(range(3, 203, 2), $import->items()->orderBy('row_number')->pluck('row_number')->all());
             $this->assertSame(100, $import->items()->where('status', 'completed')->count());
             $this->assertSame(1, $import->items()->where('status', 'pending')->count());
         }
@@ -86,7 +92,7 @@ class ProductImportQueueRecoveryTest extends ProductImportQueueTestCase
         $this->runWorker();
         $this->assertCompleted($import, created: 101);
         $this->assertSame(2, $import->refresh()->attempts);
-        $this->assertSame(102, $import->last_processed_row);
+        $this->assertSame($template ? 102 : 203, $import->last_processed_row);
         $this->assertSame(101, Product::query()->distinct()->count('sku'));
         $this->assertSame(101, $this->productAudits($import)->count());
         $this->assertSame($sku + 101, $this->skuCounter());
@@ -98,20 +104,25 @@ class ProductImportQueueRecoveryTest extends ProductImportQueueTestCase
     {
         $category = Category::factory()->create(['sku_prefix' => '7']);
         $sku = $this->skuCounter();
-        $import = $this->upload($category, array_map(static fn (int $index): array => [
+        $rows = array_map(static fn (int $index): array => [
             'name' => 'Interrupted queue tile '.$index, 'slug' => 'interrupted-queue-tile-'.$index,
             'unit' => 'piece', 'price' => 25,
-        ], range(1, 3)), template: $template);
+        ], range(1, 3));
+        if (! $template) {
+            $rows = array_merge(...array_map(static fn (array $row): array => [null, $row], $rows));
+        }
+        $import = $this->upload($category, $rows, template: $template);
         $this->interruptAtSecondCheckpoint($import);
 
         $this->importStatus($import)->assertJsonPath('data.status', 'processing')
             ->assertJsonPath('data.processed_rows', 1)->assertJsonPath('data.created_rows', 1);
-        $this->assertSame(2, $import->refresh()->last_processed_row);
+        $this->assertSame($template ? 2 : 3, $import->refresh()->last_processed_row);
         $this->assertDatabaseCount('products', 1);
         $this->assertSame(1, $this->productAudits($import)->count());
         $this->assertSame($sku + 1, $this->skuCounter());
         Storage::disk('local')->assertExists($import->path);
         if (! $template) {
+            $this->assertSame([3, 5, 7], $import->items()->orderBy('row_number')->pluck('row_number')->all());
             $this->assertSame(['completed', 'pending', 'pending'], $import->items()->orderBy('row_number')->pluck('status')->all());
         }
         $this->assertSame([], $this->readyPayloads(), 'The killed worker must not enqueue a continuation.');
@@ -126,7 +137,7 @@ class ProductImportQueueRecoveryTest extends ProductImportQueueTestCase
 
         $this->assertCompleted($import, created: 3);
         $this->assertSame(2, $import->refresh()->attempts);
-        $this->assertSame(4, $import->last_processed_row);
+        $this->assertSame($template ? 4 : 7, $import->last_processed_row);
         $this->assertDatabaseCount('products', 3);
         $this->assertSame(3, Product::query()->distinct()->count('sku'));
         $this->assertSame(3, $this->productAudits($import)->count());

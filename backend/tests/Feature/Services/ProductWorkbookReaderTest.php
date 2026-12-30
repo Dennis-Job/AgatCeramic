@@ -5,6 +5,7 @@ namespace Tests\Feature\Services;
 use App\Models\Attribute;
 use App\Services\ProductWorkbookReader;
 use App\Support\ProductWorkbookSchema;
+use DOMDocument;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use OpenSpout\Common\Entity\Row;
@@ -16,6 +17,47 @@ use ZipArchive;
 class ProductWorkbookReaderTest extends TestCase
 {
     use RefreshDatabase;
+
+    #[DataProvider('sparseLayouts')]
+    public function test_empty_and_omitted_rows_keep_physical_numbers(bool $localized, bool $omitRows): void
+    {
+        $headers = $localized ? array_values(ProductWorkbookSchema::MANAGER_HEADERS) : ProductWorkbookSchema::REQUIRED_IMPORT_HEADERS;
+        $this->withWorkbook([
+            'Товары' => [$headers, [], ['00123'], [], ['00456'], [' ', null], [], ['00789']],
+            'SEO товаров' => [['SKU', 'URL товара (slug)'], [], ['00123', 'first-tile']],
+        ], function (array $book) use ($localized): void {
+            $this->assertSame($localized, $book['localized']);
+            $this->assertSame([3, 5, 8], array_column($book['rows'], 'row'));
+            $this->assertSame(['00123', '00456', '00789'], array_column(array_column($book['rows'], 'values'), 0));
+            $this->assertSame(['00123' => ['SKU' => '00123', 'URL товара (slug)' => 'first-tile']], $book['seoProducts']);
+        }, omittedRows: $omitRows ? [2, 4, 7] : []);
+    }
+
+    public static function sparseLayouts(): iterable
+    {
+        foreach ([false, true] as $localized) {
+            foreach ([false, true] as $omitted) {
+                yield ($localized ? 'localized' : 'technical').($omitted ? ' omitted rows' : ' empty rows') => [$localized, $omitted];
+            }
+        }
+    }
+
+    #[DataProvider('sparseLayouts')]
+    public function test_headers_after_empty_rows_remain_supported_on_product_and_seo_sheets(bool $localized, bool $omitRows): void
+    {
+        $headers = $localized
+            ? [...array_values(ProductWorkbookSchema::MANAGER_HEADERS), 'Цвет']
+            : [...ProductWorkbookSchema::REQUIRED_IMPORT_HEADERS, 'attribute.color'];
+        $this->withWorkbook([
+            'Товары' => [[], [], $headers, [], ['00123'], [], ['00456']],
+            'SEO товаров' => [[], [], ['SKU', 'URL товара (slug)'], [], ['00123', 'first-tile']],
+            'SEO характеристик' => [[], ['Название', 'URL характеристики (slug)'], [], ['Цвет', 'color']],
+        ], function (array $book): void {
+            $this->assertSame([5, 7], array_column($book['rows'], 'row'));
+            $this->assertSame('attribute.color', end($book['headers']));
+            $this->assertSame(['00123' => ['SKU' => '00123', 'URL товара (slug)' => 'first-tile']], $book['seoProducts']);
+        }, omittedRows: $omitRows ? [1, 2, 4, 6] : []);
+    }
 
     public function test_technical_layout_preserves_values_padding_and_ignores_other_sheets(): void
     {
@@ -81,12 +123,14 @@ class ProductWorkbookReaderTest extends TestCase
         $manager = array_values(ProductWorkbookSchema::MANAGER_HEADERS);
         yield 'empty header' => ['sheets' => ['Товары' => [['', 'sku'], ['x']]], 'message' => 'Все заголовки XLSX должны быть непустыми текстовыми значениями.'];
         yield 'numeric header' => [['Товары' => [[42, 'sku'], ['x']]], 'Все заголовки XLSX должны быть непустыми текстовыми значениями.'];
+        yield 'whitespace before header' => [['Товары' => [[' '], $technical, ['x']]], 'Все заголовки XLSX должны быть непустыми текстовыми значениями.'];
         yield 'duplicate after trim' => [['Товары' => [['sku', ' sku '], ['x']]], 'Заголовки XLSX не должны повторяться.'];
         yield 'missing technical columns' => [['Товары' => [array_slice($technical, 1), ['x']]], 'В XLSX отсутствуют обязательные столбцы: id.'];
         yield 'missing localized columns' => [['Товары' => [array_values(array_diff($manager, ['Цена'])), ['x']]], 'В XLSX отсутствуют обязательные столбцы: Цена.'];
         yield 'no product rows' => [['Товары' => [$technical]], 'XLSX-файл не содержит товаров для импорта.'];
         yield 'no headers' => [['Товары' => []], 'XLSX-файл не содержит строки заголовков.'];
         yield 'overflow after blank row' => [['Товары' => [$technical, [' '], [...array_fill(0, count($technical), null), 'extra']]], 'Строка 3: найдены значения за пределами заголовков.'];
+        yield 'overflow after empty rows' => [['Товары' => [$technical, [], ['x'], [], [...array_fill(0, count($technical), null), 'extra']]], 'Строка 5: найдены значения за пределами заголовков.'];
         yield 'unknown localized attribute' => [['Товары' => [[...$manager, 'Неизвестная'], ['x']]], 'Столбец «Неизвестная» не найден или соответствует нескольким характеристикам. Проверьте лист SEO характеристик.'];
         yield 'duplicate SEO SKU' => [['Товары' => [$technical, ['x']], 'SEO товаров' => [['SKU'], ['00123'], ['00123']]], 'На листе SEO товаров SKU должны быть заполнены и не повторяться.'];
         yield 'empty SEO SKU' => [['Товары' => [$technical, ['x']], 'SEO товаров' => [['SKU', 'URL товара (slug)'], [null, 'tile']]], 'На листе SEO товаров SKU должны быть заполнены и не повторяться.'];
@@ -116,18 +160,23 @@ class ProductWorkbookReaderTest extends TestCase
     }
 
     #[DataProvider('rowLimits')]
-    public function test_product_and_seo_row_limits(string $sheet, bool $overflow): void
+    public function test_product_and_seo_row_limits(string $sheet, bool $overflow, bool $localized = false): void
     {
         $count = ProductWorkbookSchema::MAX_ROWS + (int) $overflow;
         $sheets = ['Товары' => [ProductWorkbookSchema::REQUIRED_IMPORT_HEADERS, ['x']]];
         if ($sheet === 'Товары') {
-            $sheets[$sheet] = [ProductWorkbookSchema::REQUIRED_IMPORT_HEADERS, ...array_fill(0, $count, ['x'])];
+            $headers = $localized ? array_values(ProductWorkbookSchema::MANAGER_HEADERS) : ProductWorkbookSchema::REQUIRED_IMPORT_HEADERS;
+            $sheets[$sheet] = [$headers, [], ...array_merge(...array_fill(0, $count, [['x'], [], [' ']]))];
         } else {
             $sheets[$sheet] = [['SKU'], ...array_map(static fn (int $index): array => ['SKU-'.$index], range(1, $count))];
         }
         $message = $overflow ? ($sheet === 'Товары' ? 'Один импорт поддерживает не более 5000 строк.' : 'На листе '.$sheet.' превышен лимит строк.') : null;
         $this->withWorkbook($sheets, function (array $book) use ($sheet): void {
             $this->assertCount(ProductWorkbookSchema::MAX_ROWS, $sheet === 'Товары' ? $book['rows'] : $book['seoProducts']);
+            if ($sheet === 'Товары') {
+                $this->assertSame(3, $book['rows'][0]['row']);
+                $this->assertSame(15000, $book['rows'][ProductWorkbookSchema::MAX_ROWS - 1]['row']);
+            }
         }, $message);
     }
 
@@ -137,6 +186,8 @@ class ProductWorkbookReaderTest extends TestCase
             yield $sheet.' limit' => [$sheet, false];
             yield $sheet.' overflow' => [$sheet, true];
         }
+        yield 'localized products limit' => ['Товары', false, true];
+        yield 'localized products overflow' => ['Товары', true, true];
     }
 
     public function test_corrupt_file_is_rejected_and_immediately_released(): void
@@ -161,7 +212,7 @@ class ProductWorkbookReaderTest extends TestCase
         $this->readAndDelete($path, null, 'Не удалось прочитать XLSX-файл. Проверьте, что файл не повреждён.');
     }
 
-    private function withWorkbook(array $sheets, ?callable $assertions = null, ?string $error = null): void
+    private function withWorkbook(array $sheets, ?callable $assertions = null, ?string $error = null, array $omittedRows = []): void
     {
         $path = tempnam(sys_get_temp_dir(), 'product-reader-');
         $writer = new Writer;
@@ -178,6 +229,22 @@ class ProductWorkbookReaderTest extends TestCase
             }
         } finally {
             $writer->close();
+        }
+        if ($omittedRows !== []) {
+            $zip = new ZipArchive;
+            $this->assertTrue($zip->open($path));
+            try {
+                $xml = new DOMDocument;
+                $this->assertTrue($xml->loadXML($zip->getFromName('xl/worksheets/sheet1.xml')));
+                foreach (iterator_to_array($xml->getElementsByTagName('row')) as $row) {
+                    if (in_array((int) $row->getAttribute('r'), $omittedRows, true)) {
+                        $row->parentNode->removeChild($row);
+                    }
+                }
+                $this->assertTrue($zip->addFromString('xl/worksheets/sheet1.xml', $xml->saveXML()));
+            } finally {
+                $zip->close();
+            }
         }
         $this->readAndDelete($path, $assertions, $error);
     }

@@ -23,12 +23,13 @@ final class ProductWorkbookSheetReader
     {
         $headers = [];
         $rows = [];
+        // Keep the first non-empty row as headers, as the default OpenSpout iterator did.
         foreach ($iterator as $index => $row) {
-            if (! is_int($index)) {
+            if (! is_int($index) || $row->isEmpty()) {
                 continue;
             }
             $values = $row->toArray();
-            if ($index === 1) {
+            if ($headers === []) {
                 $headers = $this->headers->normalize($values, false);
 
                 continue;
@@ -53,9 +54,12 @@ final class ProductWorkbookSheetReader
     {
         $headers = [];
         $rows = [];
-        foreach ($iterator as $index => $row) {
+        foreach ($iterator as $row) {
+            if ($row->isEmpty()) {
+                continue;
+            }
             $values = $row->toArray();
-            if ($index === 1) {
+            if ($headers === []) {
                 $headers = $this->headers->normalize($values, false);
 
                 continue;
