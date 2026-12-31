@@ -20,6 +20,246 @@
 
 ## Декабрь 2026
 
+### TASK-A191 — Исправленная версия Vite для Admin
+
+- **Дата завершения.** 2026-12-31.
+- **Результат.** Vite обновлён с 8.3.5 до исправленной 8.3.7 в manifest/lock,
+  включая согласованные зависимости Rolldown. Advisory `GHSA-p4f5-76q4-ffq7`
+  воспроизводился на исходном lock; production audit после обновления — ноль.
+- **Проверки.** Чистый `npm ci` на Node 24.19.0, lint/format, 515 unit,
+  проверка типов/build и полный Admin Chromium suite: 863 E2E прошли.
+  Первоначальные сбои полного suite разобраны отдельно в TASK-A196 и TASK-A197.
+- **Ревью качества.** Независимый Code Quality Guard одобрил manifest/lock
+  и минимальный patch update. Audit policy и production UI не менялись.
+- **Ограничение.** Полный audit, включающий dev-цепочки, показывает семь
+  предупреждений без critical; дальнейшая работа учтена в
+  [TASK-A199](TODO.md#task-a199--предупреждения-dev-зависимостей-admin).
+- **Файлы.** [Manifest](../frontend/admin/package.json),
+  [lock](../frontend/admin/package-lock.json), журналы задач.
+
+### TASK-A193 — Завершение ответа в сквозной проверке Admin
+
+- **Дата завершения.** 2026-12-31.
+- **Результат.** Общий PATCH helper обращений дожидается `response.arrayBuffer()`
+  до завершения команды. Сохранены `Promise<void>`, payload, CSRF, HTTP-ошибки
+  и совместимость `200` с телом / `204` без тела.
+- **Воспроизведение и проверки.** В исходном smoke headers приходили за 3,3 секунды,
+  но передача не завершалась до таймаута 45 секунд. После исправления исходный
+  full-stack smoke на свежей изолированной PostgreSQL прошёл за 3,2 секунды.
+  Новые реальные Response/ReadableStream-тесты подтверждают pending до завершения
+  тела, отклонение при ошибке потока и успешный пустой `204`: RED 2 / GREEN 5 тестов.
+  Полный Admin unit suite — 515 тестов; lint/format/build прошли.
+- **Ревью качества.** Независимый Code Quality Guard одобрил границу transport
+  и совместимость обоих ответов. API, схема, права и бизнес-правила не менялись.
+- **Файлы.** [Сервис обращений](../frontend/admin/src/features/contacts/services/contacts.ts),
+  [тесты ответов](../frontend/admin/tests/contactWorkflowApi.test.ts), журналы задач.
+
+### TASK-A194 — Стабильные измерения геометрии Client в браузерных тестах
+
+- **Дата завершения.** 2026-12-31.
+- **Результат.** Геометрия компактного баннера читается атомарно внутри browser
+  evaluate с проверкой текущего viewport. Исходные отношения, натуральные размеры
+  и precision сохранены; collection overflow ожидает то же условие после resize.
+- **Воспроизведение и проверки.** Trace подтвердил чтение title x=88 и logo x=20
+  по разные стороны 1280→320. Два целевых сценария прошли по пять повторов
+  без retries; итоговый полный Client suite — 353 E2E, 38 unit, typecheck,
+  format/build. Production UI, стили и snapshots не менялись.
+- **Ревью качества.** Независимый Code Quality Guard и дополнительная проверка
+  collection poll пройдены. Длинный тест геометрии сохраняет один сценарий
+  на семи ширинах; механическое разделение не требуется.
+- **Файлы.** [Brand E2E](../frontend/client/e2e/brand-pages.spec.ts),
+  [collection E2E](../frontend/client/e2e/collection-pages.spec.ts), журналы задач.
+
+### TASK-A195 — Завершение соединения служебного mock-сценария
+
+- **Дата завершения.** 2026-12-31.
+- **Результат.** Только служебный `/__scenario` mock API отправляет `Connection: close`;
+  обычные mock-ответы сохраняют keep-alive. Для отдельного теста доступны port 0
+  и IPC-сообщение готовности; стандартный E2E port 8015 сохранён.
+- **Проверки.** Trace связал мгновенный `socket hang up` с границей idle keep-alive;
+  это диагностический вывод, прямой захват TCP не выполнялся. Реальный HTTP Agent
+  regression до исправления получил `keep-alive` вместо `close`; после проверяет
+  два новых control-соединения и повторное использование обычного соединения.
+  Child и agent очищаются. Полный Client unit/E2E пройден в TASK-A194.
+- **Ревью качества.** Независимый Code Quality Guard одобрил узость политики,
+  изоляцию порта и cleanup. Retries, production API и бизнес-данные не менялись.
+- **Файлы.** [Mock API](../frontend/client/e2e/mock-api.mjs),
+  [lifecycle test](../frontend/client/e2e/mock-api-control.test.mjs), журналы задач.
+
+### TASK-A196 — Актуальный endpoint списка в тесте уведомлений
+
+- **Дата завершения.** 2026-12-31.
+- **Результат.** Fixture счётчика заказов перехватывает `/admin/order-summaries`,
+  соответствующий текущему `getOrders`. Фильтры, request counts и polling assertions сохранены.
+- **Проверки.** Исходный полный suite дал 0 запросов вместо 1 из-за старого route;
+  после исправления все 6 notification counter E2E прошли за 5,2 секунды.
+- **Ревью качества.** Независимый Code Quality Guard пройден без замечаний.
+  Production-код, права и UI не менялись.
+- **Файлы.** [Notification E2E](../frontend/admin/e2e/notificationCounters.spec.ts), журналы задач.
+
+### TASK-A197 — Доступные действия подтверждения при длинном описании
+
+- **Дата завершения.** 2026-12-31.
+- **Результат.** В ConfirmDialog прокручивается описание, заголовок и кнопки
+  сохраняют место в пределах панели. Cancel получает первоначальный фокус;
+  описание доступно через Tab только при фактической прокрутке. ResizeObserver
+  учитывает изменение высоты и отключается при закрытии/замене элемента.
+- **Воспроизведение и проверки.** Исходный Stores E2E подтвердил кнопки вне
+  viewport 320×400. Новый regression воспроизвёл лишнюю Tab-остановку короткого
+  сообщения; после исправления сохранён цикл Cancel → Confirm → Cancel.
+  Проверены длинный текст на пяти ширинах 320–1280 px, смена высоты, клавиатура,
+  focus trap/return, Escape, busy/error и axe. Целевой прогон — 9 E2E;
+  полный Admin — 863 E2E, 515 unit, lint/format/типы/build успешно.
+  Stores overflow assertion ожидает прежнее условие после resize без ослабления.
+- **Ревью качества и UI.** Независимые Code Quality Guard и UI Design Guard
+  одобрили итог после повторной проверки. Все пять свежих PNG просмотрены,
+  строгий прежний snapshot короткого диалога сохранён. Цвета, типографика,
+  отступы и controls не менялись. Связный E2E чуть длиннее порога 40 строк
+  разобран по ответственности; дополнительное дробление не требуется.
+- **Ограничения.** Проверен Chromium; ручной screen reader и другие браузеры
+  локально не проверялись. Визуальный итог указан в [журнале](../design-qa.md#confirmdialog--2026-12-31).
+- **Файлы.** [ConfirmDialog](../frontend/admin/src/components/shared/ConfirmDialog.vue),
+  [regression E2E](../frontend/admin/e2e/confirmDialog.spec.ts),
+  [Stores E2E](../frontend/admin/e2e/stores.spec.ts), журнал визуальных проверок и задач.
+
+### TASK-A198 — Актуальное ожидание hover активной корзины
+
+- **Дата завершения.** 2026-12-31.
+- **Результат.** UI-kit E2E ожидает у включённой корзины общий beige hover UiIconButton
+  по UI-009. Палитра и production styles сохранены; устаревшее ожидание прозрачного
+  фона заменено конкретным утверждённым цветом.
+- **Проверки.** Полный Client suite — 353 E2E, включая пять ширин, размеры controls,
+  hover, возврат фокуса и отсутствие overflow; общий итог указан в TASK-A194.
+- **Ревью качества.** Независимый Code Quality Guard сверил primitive, токен и реестр
+  UI-kit. Ослабления assertions и изменения визуального контракта нет.
+- **Файлы.** [UI-kit E2E](../frontend/client/e2e/ui-kit.spec.ts), журналы задач.
+
+### TASK-A200 — Исправленная версия ws для Client
+
+- **Дата завершения.** 2026-12-31.
+- **Результат.** Транзитивный `ws` обновлён с 8.23.1 до 8.23.4 только в трёх
+  полях lock. Диапазон `^8.22.0` в цепочке Nuxt → devtools сохранён;
+  manifest, Nuxt 4.6.4, API, UI и audit policy не менялись.
+- **Воспроизведение и проверки.** Повторный production audit исходного lock
+  дал один high и семь moderate. После patch high/critical отсутствуют,
+  неизменённый `npm audit --omit=dev --audit-level=high` проходит. Выполнены
+  чистый `npm ci` на Node 24.19.0, format, 38 unit, typecheck, свежая production
+  build и 23 E2E корзины, checkout и SSR. Оставшиеся moderate-записи учтены в
+  [TASK-A201](TODO.md#task-a201--предупреждения-glob-в-цепочках-nuxt-client).
+- **Ревью качества.** Независимый Code Quality Guard одобрил минимальный patch
+  и сверил исправленную версию с
+  [GHSA-8862-65x6-997w](https://github.com/advisories/GHSA-8862-65x6-997w) и
+  [GHSA-25qv-j4h4-x525](https://github.com/advisories/GHSA-25qv-j4h4-x525).
+  Изменений интерфейса нет; отдельный UI Design Guard не требуется.
+- **Файлы.** [Lock Client](../frontend/client/package-lock.json), журналы задач.
+
+### TASK-A202 — Исправление OpenSpout до выпуска стабильного patch
+
+- **Дата завершения.** 2026-12-31.
+- **Результат.** Только запись OpenSpout в lock закрепляет официальный backport
+  `8c00c83f67ea785308aedd449fc1bd9a1f466491` ветки 4.x. Это один commit после
+  4.33.2: исправление StyleManager и upstream-тест. Manifest, остальные пакеты,
+  stability settings, API и audit policy сохранены; aliases/исключений advisory нет.
+- **Воспроизведение и проверки.** Свежий `GHSA-2fvc-2hc6-3v92` блокировал
+  Composer audit в CI; исправленного stable на дату проверки нет. Прямой вызов
+  StyleManager на ограниченном fixture незакрытых скобок в исходной версии
+  остановлен внешним timeout 4 секунды, backport вернул корректный `false`
+  за 0,37 мс. Чистый install устанавливает exact lock SHA, Composer strict
+  validate проходит без warnings, audit не находит advisory. На PHP 8.3 прошли
+  1572 теста / 15809 assertions / 13 условных пропусков, Pint, PHPStan и architecture.
+  Пять C14N-частей шаблона полностью совпадают с 4.33.2.
+- **Ревью качества.** Независимый Code Quality/security Guard: APPROVE.
+  Проверены upstream diff, source/dist SHA, install/checks и границы импорта.
+  Существующая очередь не объявляется достаточной защитой: проверка категории
+  также читает XLSX синхронно. Изменений UI нет, UI Design Guard не требуется.
+- **Ограничение.** Временная dev-зависимость. `composer install` воспроизводит lock;
+  последующий update может передвинуть ветку и требует ревью. Возврат на stable —
+  [TASK-A203](TODO.md#task-a203--возврат-openspout-на-исправленный-стабильный-релиз).
+- **Материалы и файлы.** [Lock](../backend/composer.lock), журналы задач,
+  [официальный fix](https://github.com/openspout/openspout/commit/8c00c83f67ea785308aedd449fc1bd9a1f466491),
+  [advisory](https://github.com/openspout/openspout/security/advisories/GHSA-2fvc-2hc6-3v92).
+
+### TASK-A192 — Детерминированные данные теста маскирования аудита
+
+- **Дата завершения.** 2026-12-30.
+- **Результат.** Проверка читаемых изменений и скрытия секретов в
+  `AuditPresentationTest` использует SKU `AUDIT-PRICE-CHANGE`. Случайные цифры Faker
+  больше не пересекаются с фрагментом тестового телефона `999`. Production-код
+  и все прежние assertions сохранены.
+- **Воспроизведение.** Управляемый SKU `SKU-00999123` дал прежний failure при уже
+  замаскированной metadata. После исправления отрицательная мутация с раскрытым
+  синтетическим телефоном по-прежнему упала на неизменённом assertion.
+- **Проверки.** Docker PHP 8.3.38: 28 тестов аудита, 55 assertions; полный SQLite
+  suite — 1 572 теста, 15 809 assertions, 13 условных пропусков, пик 145 МБ
+  при тестовом `memory_limit=512M`. Целевой Pint и `git diff --check` прошли.
+- **Ревью качества.** Независимый Code Quality Guard подтвердил причину коллизии,
+  точность fixture и сохранённую чувствительность к раскрытию телефона. Замечаний нет.
+  API, схема, права, production masking и UI не менялись; новые пороги отсутствуют.
+- **Файлы.** [Тест аудита](../backend/tests/Feature/Audit/AuditPresentationTest.php),
+  журналы [IN_PROGRESS](IN_PROGRESS.md) и [DONE](DONE.md).
+
+### TASK-A190 — Точные исключения ложных находок Gitleaks
+
+- **Дата завершения.** 2026-12-30.
+- **Результат.** В [`.gitleaksignore`](../.gitleaksignore) добавлены четыре полных
+  fingerprint для текста о `debounce`, `Enter` и недопустимых диапазонах
+  в исторических версиях `CLIENT_UI_KIT.md` и пояснениях TASK-A190 (`CI.md`/`DONE.md`).
+  Каждая строка проверена в своём commit;
+  credentials в ней нет. Два fingerprint относятся к исходным строкам,
+  ещё два — к повторению той же фразы в пояснениях TASK-A190. Формулировки
+  пояснений скорректированы, чтобы не создавать новые срабатывания. История, workflow, default rules, `--all` и `--redact=100` сохранены.
+- **Проверки.** Gitleaks 8.30.1 до исправления: exit 1 и две находки; после: exit 0,
+  находок нет. В отдельном Git-fixture та же фраза на тех же path/rule/line в новом
+  коммите по-прежнему даёт exit 1 и две находки при использовании нового ignore-файла.
+  Официальный архив проверен по checksum; `git diff --check` прошёл.
+- **Ревью качества.** Независимый Code Quality Guard подтвердил точность fingerprint,
+  безопасный контекст, основной и canary-отчёты. Замечаний и новых порогов нет;
+  UI не изменён. Итоговый CI проверяется вместе с остальными блокерами PR #10.
+- **Файлы.** [Исключения](../.gitleaksignore), [правила CI](../docs/CI.md),
+  журналы [IN_PROGRESS](IN_PROGRESS.md) и [DONE](DONE.md).
+
+### TASK-A184 — Общий XML helper для шаблона цен и статусов
+
+- **Дата завершения.** 2026-12-30.
+- **Результат.** `ProductPriceStatusTemplateService` получает существующий
+  `ExcelTemplateXml` через constructor DI и использует его для ZIP lifecycle,
+  чтения/записи XML и вставки правил списков. Удалён повторный инфраструктурный код;
+  предметный список «Да/Нет» остаётся у генератора. Новых production-классов нет.
+- **Совместимость.** Сохранены три листа, заголовки, оформление, обе валидации
+  `B2:B5001`, атрибуты и порядок SpreadsheetML. Сравнение C14N исходного и нового
+  генератора на закреплённом OpenSpout 4.33.2 подтвердило идентичность пяти частей:
+  workbook, styles и трёх worksheets. API, permissions, схема БД и правила импорта
+  не менялись; миграции применены на изолированной тестовой PostgreSQL.
+- **Тесты поведения.** До рефакторинга добавлены проверки XML и cleanup после
+  ошибки OpenSpout, а также импорт фактически созданного и заполненного шаблона:
+  SKU `0000123`, цена, очистка старой цены и оба статуса. Они прошли до/после;
+  удаление dropdown или `unlink` отдельными мутациями дало ожидаемые failures.
+  Общие проверки XML включают освобождение архива при исключениях; существующие
+  тесты шаблонов, импорта и отчётов ошибок прошли в полных и целевых наборах.
+- **Проверки.** На PHP 8.3.38 с lock-зависимостями два последовательных полных
+  SQLite-прогона: по 1 572 теста, 15 809 assertions, 13 условных пропусков,
+  пик 143/145 МБ при тестовом `memory_limit=512M`. На отдельной PostgreSQL 17.9
+  в tmpfs прошли 229 целевых тестов (2 559 assertions); safety guard выполнен
+  до `migrate:fresh`. Composer validate `--strict`, audit `--locked`, полный Pint
+  `--test`, PHPStan, architecture, OpenAPI tooling (5 тестов и lint), совместимость
+  OpenAPI с `9cfa31a8`, repository hygiene и `git diff --check` прошли.
+  Дифференциальный контроль: 0 новых запрещённых зависимостей и review-сигналов.
+- **Ревью качества.** Независимый Code Quality Guard пройден без замечаний.
+  Production-класс — 53 строки, методы не длиннее 33 строк; новых превышений нет.
+  Два длинных тестовых метода разобраны: подготовка XML и проверка каждого
+  законченного сценария остаются вместе. UI не менялся, UI Design Guard не требуется.
+- **Ограничения.** Нативный vendor оказался устаревшим; локальный PHPStan не прошёл,
+  а синхронизацию `composer install` остановило ограничение PHP у `nette/schema`.
+  Это окружение вынесено в [TASK-A189](TODO.md#task-a189--согласование-нативного-php-и-vendor-с-composerlock);
+  итоговые backend-проверки выполнены в проектном контейнере с закреплёнными версиями.
+  Открытие в настольном Excel не проверялось. Исследование Windows-cleanup reader
+  остаётся в [TASK-A185](TODO.md#task-a185--проверка-cleanup-xlsx-цен-и-статусов-на-windows).
+- **Файлы.** [Сервис шаблона](../backend/app/Services/ProductPriceStatusTemplateService.php),
+  [тест структуры и cleanup](../backend/tests/Feature/Services/ProductPriceStatusTemplateServiceTest.php),
+  [тест импорта заполненного шаблона](../backend/tests/Feature/Api/ProductPriceStatusImportTest.php),
+  [архитектура](../docs/ARCHITECTURE.md), журналы [TODO](TODO.md) и [DONE](DONE.md).
+  Работа выполнена в ветке `task-a184-excel-template-xml`.
+
 ### TASK-A183 — Проверка целостности сохранённого плана импорта групп
 
 - **Дата завершения.** 2026-12-30.

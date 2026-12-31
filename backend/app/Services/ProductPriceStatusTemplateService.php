@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
+use App\Support\ExcelTemplateXml;
 use App\Support\ExcelWorkbookFormat;
-use DOMDocument;
 use OpenSpout\Writer\XLSX\Entity\SheetView;
 use OpenSpout\Writer\XLSX\Writer;
 use RuntimeException;
@@ -12,6 +12,8 @@ use ZipArchive;
 
 final class ProductPriceStatusTemplateService
 {
+    public function __construct(private readonly ExcelTemplateXml $xml) {}
+
     /** @return array{path: string, name: string} */
     public function createTemplate(): array
     {
@@ -49,44 +51,15 @@ final class ProductPriceStatusTemplateService
 
     private function addBooleanValidation(string $path): void
     {
-        $zip = new ZipArchive;
-        if ($zip->open($path) !== true) {
-            throw new RuntimeException('Не удалось открыть шаблон Excel.');
-        }
-        try {
+        $this->xml->edit($path, function (ZipArchive $zip): void {
             foreach ([2, 3] as $sheetNumber) {
-                $xml = new DOMDocument;
-                $source = $zip->getFromName("xl/worksheets/sheet{$sheetNumber}.xml");
-                if (! is_string($source) || ! $xml->loadXML($source, LIBXML_NONET) || $xml->documentElement === null) {
-                    throw new RuntimeException('Не удалось прочитать структуру шаблона Excel.');
-                }
-                $validations = $xml->createElement('dataValidations');
-                $validations->setAttribute('count', '1');
-                $validation = $xml->createElement('dataValidation');
-                foreach (['type' => 'list', 'allowBlank' => '1', 'showErrorMessage' => '1', 'showInputMessage' => '1', 'sqref' => 'B2:B5001'] as $key => $value) {
-                    $validation->setAttribute($key, $value);
-                }
-                $validation->appendChild($xml->createElement('formula1', '"Да,Нет"'));
-                $validations->appendChild($validation);
-                // SpreadsheetML requires dataValidations before trailing elements such as
-                // pageMargins and legacyDrawing. Appending it after OpenSpout's legacyDrawing
-                // makes Excel repair the workbook on open.
-                $before = null;
-                foreach ($xml->documentElement->childNodes as $child) {
-                    if (in_array($child->localName, ['hyperlinks', 'printOptions', 'pageMargins', 'pageSetup', 'headerFooter', 'rowBreaks', 'colBreaks', 'customProperties', 'cellWatches', 'ignoredErrors', 'smartTags', 'drawing', 'legacyDrawing', 'legacyDrawingHF', 'picture', 'oleObjects', 'controls', 'webPublishItems', 'tableParts', 'extLst'], true)) {
-                        $before = $child;
-                        break;
-                    }
-                }
-                $xml->documentElement->insertBefore($validations, $before);
-                $contents = $xml->saveXML();
-                if (! is_string($contents)) {
-                    throw new RuntimeException('Не удалось сохранить структуру шаблона Excel.');
-                }
-                $zip->addFromString("xl/worksheets/sheet{$sheetNumber}.xml", $contents);
+                $part = "xl/worksheets/sheet{$sheetNumber}.xml";
+                $sheet = $this->xml->readPart($zip, $part, 'Не удалось прочитать структуру шаблона Excel.');
+                $this->xml->insertDataValidations($sheet, [
+                    $this->xml->listValidation($sheet, 'B2:B5001', '"Да,Нет"'),
+                ]);
+                $this->xml->writePart($zip, $part, $sheet, 'Не удалось сохранить структуру шаблона Excel.');
             }
-        } finally {
-            $zip->close();
-        }
+        });
     }
 }

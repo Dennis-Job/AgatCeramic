@@ -50,7 +50,7 @@ async function counters(page: Page, permissions?: string[]) {
     )
   for (const [kind, path] of [
     ['contacts', 'contact-requests'],
-    ['orders', 'orders'],
+    ['orders', 'order-summaries'],
   ] as const) {
     await page.route(`**/api/v1/admin/${path}?**`, async (route) => {
       const url = new URL(route.request().url())

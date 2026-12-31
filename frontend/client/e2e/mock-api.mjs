@@ -494,7 +494,7 @@ function miniCatalogBlock(draft = false) {
 }
 let ssrRequests = null
 const heldSsrRequests = new Map()
-createServer(async (request, response) => {
+const server = createServer(async (request, response) => {
   response.setHeader('Content-Type', 'application/json; charset=utf-8')
   response.setHeader(
     'Access-Control-Allow-Origin',
@@ -553,6 +553,7 @@ createServer(async (request, response) => {
     return
   }
   if (url.pathname === '/__scenario') {
+    response.setHeader('Connection', 'close')
     scenario = url.searchParams.get('name') || 'default'
     for (const gate of heldSsrRequests.values()) gate.resolve()
     heldSsrRequests.clear()
@@ -1109,7 +1110,8 @@ createServer(async (request, response) => {
                       image_alt: 'Вход в магазин',
                       map_embeds: {
                         yandex: 'https://api-maps.yandex.ru/frame/v1/-/Example',
-                        two_gis: 'https://platform.2gis.ru/api/map-constructor/widget?data=example',
+                        two_gis:
+                          'https://platform.2gis.ru/api/map-constructor/widget?data=example',
                         google: 'https://www.google.com/maps/embed?pb=example',
                       },
                     }
@@ -1168,4 +1170,11 @@ createServer(async (request, response) => {
     })
   }
   fail(404)
-}).listen(8015, '127.0.0.1')
+})
+server.listen(
+  Number(process.env.CLIENT_TEST_API_PORT ?? 8015),
+  '127.0.0.1',
+  () => {
+    if (process.send) process.send({ port: server.address().port })
+  },
+)

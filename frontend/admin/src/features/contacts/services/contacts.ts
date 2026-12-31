@@ -69,12 +69,13 @@ export const getContactComments = (id: number, page: PageRequest) =>
   )
 
 async function patch(path: string, payload: unknown): Promise<void> {
-  await apiFetch(path, {
+  const response = await apiFetch(path, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
     errorMessage: 'Не удалось сохранить изменения.',
   })
+  await response.arrayBuffer()
 }
 
 export const assignContact = (id: number, assigneeId: number | null) =>

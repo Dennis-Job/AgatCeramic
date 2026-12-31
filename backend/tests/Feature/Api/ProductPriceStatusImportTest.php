@@ -12,6 +12,7 @@ use App\Services\ProductExportService;
 use App\Services\ProductPriceStatusImportService;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RoleSeeder;
+use DOMDocument;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Queue;
@@ -56,6 +57,54 @@ class ProductPriceStatusImportTest extends TestCase
             ->assertAccepted()->assertJsonPath('data.operation', 'price_status');
         $import = ProductImport::query()->findOrFail($response->json('data.id'));
         Queue::assertPushed(ProcessProductImport::class, fn (ProcessProductImport $job) => $job->productImportId === $import->id);
+    }
+
+    public function test_filled_template_import_preserves_leading_zero_sku_and_updates_prices_and_statuses(): void
+    {
+        Storage::fake('local');
+        $actor = $this->actor();
+        $product = Product::factory()->create(['sku' => '0000123', 'price' => 100, 'old_price' => 120, 'is_active' => true, 'is_on_sale' => false]);
+        $service = app(ProductPriceStatusImportService::class);
+        $file = $service->createTemplate();
+        try {
+            $zip = new ZipArchive;
+            $this->assertTrue($zip->open($file['path']));
+            try {
+                foreach ([['0000123', '85.25', ''], ['0000123', 'Нет'], ['0000123', 'Да']] as $index => $values) {
+                    $part = 'xl/worksheets/sheet'.($index + 1).'.xml';
+                    $document = new DOMDocument;
+                    $this->assertTrue($document->loadXML($zip->getFromName($part), LIBXML_NONET));
+                    $row = $document->createElement('row');
+                    $row->setAttribute('r', '2');
+                    foreach ($values as $column => $value) {
+                        $cell = $document->createElement('c');
+                        $cell->setAttribute('r', chr(65 + $column).'2');
+                        $cell->setAttribute('t', 'inlineStr');
+                        $text = $document->createElement('t');
+                        $text->appendChild($document->createTextNode($value));
+                        $cell->appendChild($document->createElement('is'))->appendChild($text);
+                        $row->appendChild($cell);
+                    }
+                    $document->getElementsByTagName('sheetData')->item(0)->appendChild($row);
+                    $this->assertTrue($zip->addFromString($part, $document->saveXML()));
+                }
+            } finally {
+                $zip->close();
+            }
+            $import = ProductImport::query()->create(['user_id' => $actor->id, 'original_filename' => $file['name'], 'disk' => 'local', 'path' => 'unused.xlsx', 'status' => 'processing', 'operation' => 'price_status']);
+            $service->initialize($import, $file['path']);
+            $this->assertSame(0, $import->failed_rows);
+            $this->assertSame(3, $import->total_rows);
+            $this->assertTrue($service->process($import));
+            $this->assertSame(3, $import->fresh()->updated_rows);
+            $this->assertSame('0000123', $product->refresh()->sku);
+            $this->assertSame('85.25', $product->price);
+            $this->assertNull($product->old_price);
+            $this->assertFalse($product->is_active);
+            $this->assertTrue($product->is_on_sale);
+        } finally {
+            $this->assertTrue(unlink($file['path']));
+        }
     }
 
     public function test_price_and_status_sheets_update_only_their_target_fields_and_keep_row_errors(): void

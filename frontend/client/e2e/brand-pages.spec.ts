@@ -100,17 +100,32 @@ test('the compact intro keeps a small logo at natural size below the name', asyn
       'flex-direction',
       width <= 900 ? 'column' : 'row',
     )
-    const title = (await intro.getByRole('heading').boundingBox())!
-    const mark = (await logo.boundingBox())!
-    const text = (await intro
-      .locator('.split-banner__description')
-      .boundingBox())!
-    expect(mark.width).toBe(original.width)
-    expect(mark.height).toBe(original.height)
-    expect(mark.x).toBeCloseTo(title.x, 0)
-    expect(mark.y).toBeGreaterThan(title.y + title.height)
-    if (width <= 900) expect(text.y).toBeGreaterThan(mark.y + mark.height)
-    else expect(text.x).toBeGreaterThan(title.x + title.width)
+    await expect(async () => {
+      // Separate protocol measurements can straddle layouts after a resize.
+      const { viewport, title, mark, text } = await intro.evaluate(
+        (section) => {
+          const rect = (selector: string) => {
+            const { x, y, width, height } = section
+              .querySelector(selector)!
+              .getBoundingClientRect()
+            return { x, y, width, height }
+          }
+          return {
+            viewport: window.innerWidth,
+            title: rect('h1'),
+            mark: rect('img'),
+            text: rect('.split-banner__description'),
+          }
+        },
+      )
+      expect(viewport).toBe(width)
+      expect(mark.width).toBe(original.width)
+      expect(mark.height).toBe(original.height)
+      expect(mark.x).toBeCloseTo(title.x, 0)
+      expect(mark.y).toBeGreaterThan(title.y + title.height)
+      if (width <= 900) expect(text.y).toBeGreaterThan(mark.y + mark.height)
+      else expect(text.x).toBeGreaterThan(title.x + title.width)
+    }).toPass({ timeout: 5000 })
     await intro.screenshot({
       path: testInfo.outputPath('brand-compact-' + width + '.png'),
     })

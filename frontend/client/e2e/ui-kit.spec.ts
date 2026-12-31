@@ -150,7 +150,7 @@ test('header actions follow the reference order, fit narrow screens and return s
     await search.hover()
     await expect(search).toHaveCSS('background-color', 'rgb(233, 230, 224)')
     await cart.hover()
-    await expect(cart).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await expect(cart).toHaveCSS('background-color', 'rgb(233, 230, 224)')
     await page.mouse.move(0, 0)
     await page
       .locator('.site-header')
