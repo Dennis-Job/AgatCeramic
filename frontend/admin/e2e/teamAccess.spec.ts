@@ -862,7 +862,7 @@ test('team access editors preserve keyboard close, focus and responsive accessib
   page,
 }) => {
   await mockTeamAccess(page)
-  for (const width of [320, 1280]) {
+  for (const width of [320, 640, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 900 })
     for (const [path, button, dialog] of [
       ['/employees', 'Добавить сотрудника', 'Новый сотрудник'],
@@ -878,6 +878,13 @@ test('team access editors preserve keyboard close, focus and responsive accessib
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       ).toBe(true)
+      // Opening the dialog interrupts the opener's disabled/hover color transition.
+      // Its geometry is already stable, but the full-page scan still sees its colors.
+      await opener.evaluate(async (element) => {
+        await Promise.all(
+          element.getAnimations().map((animation) => animation.finished),
+        )
+      })
       const accessibility = await new AxeBuilder({ page }).analyze()
       expect(accessibility.violations).toEqual([])
       await page.screenshot({
