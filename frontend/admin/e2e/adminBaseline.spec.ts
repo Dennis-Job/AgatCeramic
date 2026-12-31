@@ -2,6 +2,7 @@ import AxeBuilder from './approvedAccessibility'
 import { expect, test } from './fixtures'
 import { mockAdminBaseline } from './adminBaselineApi'
 import { createDeferredApiRequests } from './deferredApi'
+import { deferOrdersErrorBaseline } from './ordersErrorBaseline'
 
 const stateRoutes = [
   '/products',
@@ -108,10 +109,17 @@ for (const path of stateRoutes) {
     }) => {
       if (state === 'error')
         browserIssueGuard.allowApiError(500, /^\/api\/v1\/admin\//)
-      await mockAdminBaseline(page, false, state)
+      const ordersError =
+        path === '/orders' && state === 'error'
+          ? deferOrdersErrorBaseline(page)
+          : undefined
+      await mockAdminBaseline(page, false, state, ordersError?.requests)
       if (path === '/contacts' || path === '/orders')
         await page.clock.setFixedTime(new Date('2026-10-22T09:00:00Z'))
-      await page.goto(path, { waitUntil: 'networkidle' })
+      await page.goto(path, {
+        waitUntil: ordersError ? 'commit' : 'networkidle',
+      })
+      await ordersError?.ready()
       if (state === 'error') {
         const error =
           path === '/products'
