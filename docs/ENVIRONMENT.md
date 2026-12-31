@@ -67,6 +67,64 @@ Credentials создаются во время запуска и хранятс�
 синтетические PII остаются в PostgreSQL tmpfs. Они не попадают в репозиторий/логи и удаляются при
 cleanup. Обязательный отдельный project name защищает development containers и data volumes.
 
+## Нативный PHP CLI на macOS
+
+Для нативных команд Backend используйте PHP 8.3, как в Docker и CI.
+Поддержку версии определяет весь `composer.lock`: одного требования `php: ^8.3`
+из manifest недостаточно. Например, закреплённый `nette/schema` 1.3.6
+поддерживает PHP 8.1–8.5, поэтому PHP 8.6 отклоняется при install.
+
+Установите [Homebrew php@8.3](https://formulae.brew.sh/formula/php@8.3)
+и выберите его в текущем терминале перед запуском Composer и `vendor/bin/*`:
+
+```sh
+brew install php@8.3
+export PATH="$(brew --prefix php@8.3)/bin:$PATH"
+php --version
+composer --version
+```
+
+Обе команды должны показывать PHP 8.3. Выбор через `PATH` действует только
+в текущем терминале; повторяйте его в новой сессии. Homebrew устанавливает
+эту формулу отдельно от основного `php`; менять глобальные ссылки или запускать
+PHP-FPM для CLI-проверок не требуется. Нужен также поддерживаемый Composer
+с [официальной страницы загрузки](https://getcomposer.org/download/).
+
+Из корня репозитория синхронизируйте нативный `backend/vendor`:
+
+```sh
+cd backend
+composer check-platform-reqs --lock
+composer install --no-interaction --prefer-dist --no-progress
+composer check-platform-reqs
+composer validate --strict
+composer audit --locked
+composer install --dry-run --no-interaction --no-progress
+git diff --exit-code -- composer.json composer.lock
+```
+
+[`composer install`](https://getcomposer.org/doc/03-cli.md#install-i) использует
+точные версии и references из существующего lock-файла, включая dev-зависимости;
+последний dry-run должен сообщить, что устанавливать, обновлять или удалять нечего.
+Если проверка платформы не проходит, установите требуемый runtime или расширение:
+не обходите её через `--ignore-platform-reqs` или подмену `config.platform`.
+Для синхронизации не нужен `composer update`, manifest и lock должны остаться прежними.
+
+После install выполните нативные проверки из `backend/`:
+
+```sh
+vendor/bin/pint --test
+composer analyse
+composer architecture
+php -d memory_limit=512M vendor/bin/phpunit --no-progress
+```
+
+PHPUnit использует `phpunit.xml` с SQLite `:memory:` и проверкой безопасности
+тестового окружения; лимит памяти применяется только к этому процессу.
+Конфигурации PostgreSQL и реальной очереди проверяются отдельно по [CI](CI.md).
+Нативный `backend/vendor` и Docker volume `backend_vendor` независимы:
+host install не синхронизирует контейнерный volume. Порядок его обновления — ниже.
+
 ## Lock-aware bootstrap зависимостей Compose
 
 `backend`, `queue` и `scheduler` используют общий named volume `backend_vendor`; Admin и Client

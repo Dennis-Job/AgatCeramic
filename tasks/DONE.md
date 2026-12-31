@@ -20,6 +20,55 @@
 
 ## Декабрь 2026
 
+### TASK-A189 — Согласование нативного PHP и vendor с composer.lock
+
+- **Дата завершения.** 2026-12-31; работа выполнена на `main`, исходная версия
+  `3826d1c9`, рабочее дерево было чистым.
+- **Результат.** Установлен нативный Homebrew PHP 8.3.37 рядом с PHP 8.6.0;
+  PHP для команд проекта выбирается через `PATH` текущего терминала.
+  Глобальные ссылки, shell rc и службы PHP не менялись. Composer 2.11.4 выполнил
+  `install --no-interaction --prefer-dist --no-progress` по существующему lock:
+  один пакет установлен, 21 приведён к закреплённой версии. Порядок выбора runtime,
+  синхронизации и проверки записан в [окружении](../docs/ENVIRONMENT.md#нативный-php-cli-на-macos).
+- **Воспроизведение.** На исходном нативном окружении dry-run install отклонял
+  PHP 8.6 из-за `nette/schema` 1.3.6. Pint выдавал deprecation `spl_object_hash()`;
+  PHPStan подтвердил nullable-ошибки в `ComplianceApprovalResource` и
+  `ProductManagementService`, а также `paramOut.type` в reader цен/статусов.
+  После синхронизации эти ошибки и предупреждения отсутствуют; код приложения
+  и настройки анализатора не менялись.
+- **Совпадение зависимостей.** Все 114 пакетов нативного vendor и отдельно
+  контейнерного volume совпадают с lock по версиям, source, dist и требованиям.
+  Нативно установлены Laravel 13.50.0, Larastan 3.16.0, Pint 1.33.0,
+  PHPStan 2.4.1 и уже закреплённый OpenSpout `4.x-dev` / `8c00c83`.
+  Manifest и lock неизменны; SHA-256 lock до и после:
+  `839e335763fb5c2a37f6c0ceff1433cea4db4fd0f0ce43d2ff94a96c4fcfff0f`.
+  Повторный install dry-run сообщает `Nothing to install, update or remove`.
+  `composer update`, platform overrides и обход проверок не применялись.
+- **Нативные проверки.** `composer check-platform-reqs --lock` и проверка vendor,
+  strict validate, locked audit, Pint, PHPStan и architecture проходят.
+  Полный SQLite suite на PHP 8.3.37: 1581 тест / 15893 assertions /
+  13 условных пропусков, 23,204 секунды, пик 143 МБ при лимите только тестового
+  процесса 512 МБ. Применён исходный `phpunit.xml`, фильтров нет.
+- **Docker.** На PHP 8.3.38 проходят strict validate и два последовательных
+  полных SQLite suite: каждый 1581 тест / 15893 assertions / 13 пропусков;
+  21,202 и 21,709 секунды, пик 145 и 143 МБ. Все сервисы работают,
+  PostgreSQL и Redis healthy, `/up` отвечает `200`; backend, worker и scheduler
+  сохраняют штатные команды запуска. Нативный vendor не подменяет Docker volume.
+- **Ревью качества.** Независимый Code Quality Guard проверил инструкции,
+  Composer scripts, обе установки, lock parity, изоляцию volumes и safety guards
+  тестов. Замечаний к реализации нет; найденная старая ссылка TASK-A184 на
+  TASK-A189 перенаправлена в этот журнал; повторные hygiene и `git diff --check`
+  проходят. Итоговое решение ревьюера — APPROVE, блокирующих замечаний нет.
+  Исходники не менялись, новые превышения порогов и повторы отсутствуют;
+  UI Design Guard неприменим.
+- **Ограничения.** В новой сессии терминала нужно снова выбрать PHP 8.3 через
+  `PATH` по инструкции. PostgreSQL/Redis integration suite и удалённый CI
+  не запускались: DB/schema/query behavior, API, permissions и UI не менялись.
+  Проверки выполнялись на реальных lock-зависимостях с SQLite `:memory:`;
+  рабочая БД не использовалась. Коммит не создавался.
+- **Файлы.** [Окружение](../docs/ENVIRONMENT.md), этот журнал и
+  [TODO](TODO.md#локальное-окружение-backend).
+
 ### TASK-A188 — Память полного backend suite в локальном Docker
 
 - **Дата завершения.** 2026-12-31; работа выполнена на `main`, исходная версия
@@ -405,7 +454,7 @@
   законченного сценария остаются вместе. UI не менялся, UI Design Guard не требуется.
 - **Ограничения.** Нативный vendor оказался устаревшим; локальный PHPStan не прошёл,
   а синхронизацию `composer install` остановило ограничение PHP у `nette/schema`.
-  Это окружение вынесено в [TASK-A189](TODO.md#task-a189--согласование-нативного-php-и-vendor-с-composerlock);
+  Это окружение вынесено в [TASK-A189](#task-a189--согласование-нативного-php-и-vendor-с-composerlock);
   итоговые backend-проверки выполнены в проектном контейнере с закреплёнными версиями.
   Открытие в настольном Excel не проверялось. Исследование Windows-cleanup reader
   остаётся в [TASK-A185](IN_PROGRESS.md#task-a185--проверка-cleanup-xlsx-цен-и-статусов-на-windows).
