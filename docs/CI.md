@@ -198,6 +198,16 @@ Override ограничен родителем `@vercel/nft`; прямые за�
 [Конфигурация ESLint](../frontend/admin/eslint.config.js),
 [исключения Prettier](../frontend/admin/.prettierignore).
 
+Tailwind 4 в [точке входа стилей Admin](../frontend/admin/src/styles/index.css)
+использует `source(none)` и явные `@source` для `src/` и `index.html`.
+QA-артефакты, unit/E2E fixtures и конфигурации не являются источниками production
+utility classes. Границы не зависят от рабочего каталога или доступности корневого
+`.gitignore` в Compose `/app`. При появлении нового источника разметки вне `src/`
+его нужно добавить явно. [Регрессионный тест](../frontend/admin/tests/tailwindSources.test.ts)
+в составе unit suite собирает реальные стили Vite/Tailwind, проверяет классы из
+HTML, Vue и TypeScript и побайтовое равенство CSS до/после добавления QA-файлов.
+Синтаксис источников описан в [документации Tailwind](https://tailwindcss.com/docs/detecting-classes-in-source-files).
+
 Общие чистые [утилиты Frontend](../frontend/shared/README.md) входят в lint Admin
 и format checks обоих приложений. Общие тестовые примеры выполняются в каждом
 unit suite через его локальные адаптеры. Сборки независимы: из checkout нужны

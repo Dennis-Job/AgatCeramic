@@ -1,4 +1,4 @@
-@import 'tailwindcss';
+@import 'tailwindcss' source(none);
 @import './tokens.css';
 @import './typography.css';
 @import './reset.css';
@@ -6,6 +6,10 @@
 @import './notifications.css';
 @import './utilities.css';
 @import './cards.css';
+
+/* Production class names come only from the entry HTML and application sources. */
+@source '../../index.html';
+@source '../';
 
 @theme {
   --font-sans: var(--admin-font-sans);
