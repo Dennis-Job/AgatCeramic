@@ -231,11 +231,11 @@ test('the collection banner and products fit common viewport widths', async ({
     await expect(
       page.locator('.collection-banner').getByRole('img'),
     ).toBeVisible()
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth <= innerWidth,
-      ),
-    ).toBe(true)
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      )
+      .toBe(true)
     await page.screenshot({
       path: testInfo.outputPath(`collection-page-${width}.png`),
       fullPage: true,
