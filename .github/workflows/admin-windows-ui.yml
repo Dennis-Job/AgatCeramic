@@ -40,6 +40,8 @@ jobs:
       - run: npm run test:unit -- --maxWorkers=2
       - run: npm run build
       - run: npm exec playwright install chromium
+      - name: Check cold Vite development startup
+        run: npm run test:dev -- --repeat-each=3
       - name: Check approved colors, accessible states and platform snapshots
         run: npm exec playwright test -- approvedPalette.spec.ts adminBaseline.spec.ts --workers=2
       - name: Preserve failed Windows browser evidence

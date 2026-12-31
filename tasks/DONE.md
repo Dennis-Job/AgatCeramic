@@ -1183,7 +1183,7 @@
   пять прежних ошибок ссылок из [TASK-A170](#task-a170--восстановление-пяти-ссылок-в-исторических-отчётах).
   Полная страница Admin в дополнительной dev-пробе не проверена из-за таймаута;
   тот же сбой подтверждён с исходными utils из HEAD и вынесен в
-  [TASK-A177](TODO.md#task-a177--холодная-загрузка-admin-в-vite-dev-на-windows).
+  [TASK-A177](IN_PROGRESS.md#task-a177--холодная-загрузка-admin-в-vite-dev-на-windows).
 - **Файлы.** [Общие утилиты и контракты](../frontend/shared/README.md),
   [общие примеры](../frontend/shared/tests/formattingCases.ts), адаптеры
   [Admin phone](../frontend/admin/src/utils/phone.ts),

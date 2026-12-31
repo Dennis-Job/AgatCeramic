@@ -370,6 +370,7 @@ services:
     command: >-
       sh -c "npm ci
       && npm exec playwright install chromium
+      && npm run test:dev -- --repeat-each=3
       && npm run test:e2e"
     environment:
       CI: "true"

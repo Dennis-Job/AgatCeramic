@@ -24,7 +24,7 @@ Client в шагах `actions/setup-node` закреплён Node 24.19.0.
 Отдельный workflow [Admin Windows approved UI](../.github/workflows/admin-windows-ui.yml)
 запускается при push в `main` и pull request с изменениями в `frontend/admin/`, `frontend/shared/`
 или в самом workflow, а также вручную. Его job `Approved palette and Windows
-baselines` выполняет unit-тесты, сборку и сценарии Chromium из
+baselines` выполняет unit-тесты, сборку, три повтора холодного dev-smoke и сценарии Chromium из
 `approvedPalette.spec.ts` и `adminBaseline.spec.ts`.
 
 Production CI/CD и deployment относятся к
@@ -464,6 +464,39 @@ retention и гостевой корзины, а также полный feature
 Разбор инцидента и проверка восстановления: [DATABASE_RECOVERY_2026-09-03.md](DATABASE_RECOVERY_2026-09-03.md).
 
 ## Браузерные проверки Admin
+
+### Холодный запуск Vite dev
+
+Отдельный [dev-smoke](../frontend/admin/dev-e2e/coldStart.spec.ts) использует
+реальный Vite с конфигурацией приложения и новый временный dependency cache
+для каждого сценария. Проверяются `/login`, прямой вход в `/profile` с сессией
+и перенаправление гостя без запроса защищённого view. В браузере исполняются
+адаптеры `phone`/`formatMoney` с общими исходниками; файл вне разрешённого дерева
+проверяется безопасным временным canary и должен вернуть `403`.
+API подменён синтетической сессией; Laravel и рабочая БД не используются.
+
+```sh
+cd frontend/admin
+npm run test:dev -- --repeat-each=3
+```
+
+Проверка не подключается к уже запущенному dev-серверу и не удаляет его кеш.
+У каждого теста свой loopback port, после завершения закрываются Vite и watcher,
+удаляется только его временный каталог. Навигация ждёт `domcontentloaded`
+не более 15 секунд; видимая форма проверяется отдельно. Retries отключены.
+В `test-results/dev/` сохраняется JSON запросов, статусов и незавершённых URL;
+при сбое дополнительно сохраняются Chromium trace и screenshot. Заголовки
+и тела API-запросов в JSON не записываются.
+
+Linux `Admin checks` запускает три повтора через Compose перед production E2E;
+Windows workflow запускает ту же команду после установки Chromium. При падении
+артефакты входят в существующий browser-evidence upload. Тест проверяет текущий
+каталог: для сравнения QA-артефактов и чистого checkout его запускают в обоих
+каталогах на одной версии Node и lock-зависимостях. Успешная Linux-проверка
+сама по себе не подтверждает Windows. Исследование исходного таймаута ведётся
+в [TASK-A177](../tasks/IN_PROGRESS.md#task-a177--холодная-загрузка-admin-в-vite-dev-на-windows).
+
+### Production E2E
 
 Admin E2E в CI и локальном Compose запускает production-сборку SPA через Vite preview в одном
 поддерживаемом `admin-e2e` Docker-окружении; CI явно передаёт безопасный `.env.example`. Это
