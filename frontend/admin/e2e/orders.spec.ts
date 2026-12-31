@@ -825,8 +825,22 @@ test('legacy payment order stages remain readable and can be replaced without ch
     path: testInfo.outputPath('order-status-options.png'),
   })
   await page.getByRole('button', { name: 'Подтверждён', exact: true }).click()
+  const refreshedOrder = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'GET' &&
+      new URL(response.url()).pathname === '/api/v1/admin/orders/1',
+  )
   await saveStatus.click()
+  expect((await refreshedOrder).status()).toBe(200)
+  // The selected text is already in the draft before saving starts.
+  // Closing is enabled only after both detail and list refreshes finish.
+  await expect(
+    drawer.getByRole('button', { name: 'Закрыть заказ', exact: true }),
+  ).toBeEnabled()
   await expect(statusSelect).toContainText('Подтверждён')
+  await expect(
+    drawer.getByText('Не оплачено', { exact: true }).first(),
+  ).toBeVisible()
   expect(state.record.payment_status).toBe('not_paid')
   await statusSelect.scrollIntoViewIfNeeded()
   await page.screenshot({
