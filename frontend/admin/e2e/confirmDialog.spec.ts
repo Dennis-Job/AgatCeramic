@@ -6,13 +6,13 @@ const roleName = 'Длинное название роли для сотрудн
   .repeat(12)
   .trim()
 
-async function openConfirmation(page: Page) {
+async function openConfirmation(page: Page, name = roleName) {
   await mockAdminBaseline(page, false, 'default', undefined, {
     '/admin/roles': {
       data: [
         {
           id: 7,
-          name: roleName,
+          name,
           slug: 'confirmation-fixture',
           is_system: false,
           users_count: 0,
@@ -23,7 +23,7 @@ async function openConfirmation(page: Page) {
   })
   await page.goto('/roles')
   const opener = page.getByRole('button', {
-    name: `Удалить роль ${roleName}`,
+    name: `Удалить роль ${name}`,
     exact: true,
   })
   await opener.click()
@@ -45,6 +45,7 @@ for (const width of [320, 640, 768, 1024, 1280]) {
     await expect(cancel).toBeInViewport({ ratio: 1 })
     await expect(confirm).toBeInViewport({ ratio: 1 })
     await expect(cancel).toBeFocused()
+    await expect(description).toHaveAttribute('tabindex', '0')
     await cancel.press('Shift+Tab')
     await expect(description).toBeFocused()
     await description.press('End')
@@ -66,11 +67,35 @@ for (const width of [320, 640, 768, 1024, 1280]) {
       (await new AxeBuilder({ page }).include('[role="dialog"]').analyze())
         .violations,
     ).toEqual([])
+    if (width === 320) {
+      await page.setViewportSize({ width, height: 1600 })
+      await expect(description).toHaveAttribute('tabindex', '-1')
+      await page.setViewportSize({ width, height: 400 })
+      await expect(description).toHaveAttribute('tabindex', '0')
+    }
     await page.keyboard.press('Escape')
     await expect(dialog).toBeHidden()
     await expect(opener).toBeFocused()
   })
 }
+
+test('a short confirmation retains the two-action keyboard cycle', async ({
+  page,
+}) => {
+  const { opener, dialog } = await openConfirmation(page, 'Короткая роль')
+  const description = dialog.locator('#confirm-dialog-description')
+  const cancel = dialog.getByRole('button', { name: 'Отмена', exact: true })
+  const confirm = dialog.getByRole('button', { name: 'Удалить', exact: true })
+  await expect(description).toHaveAttribute('tabindex', '-1')
+  await expect(cancel).toBeFocused()
+  await cancel.press('Tab')
+  await expect(confirm).toBeFocused()
+  await confirm.press('Tab')
+  await expect(cancel).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(opener).toBeFocused()
+})
 
 test('confirmation keeps busy actions locked and recovers after an error', async ({
   page,
