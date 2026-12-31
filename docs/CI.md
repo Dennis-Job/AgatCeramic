@@ -52,6 +52,52 @@ cd backend
 php vendor/bin/phpunit --no-progress tests/Unit/Services/ProductWorkbookReaderCleanupTest.php tests/Unit/Services/ProductPriceStatusWorkbookReaderCleanupTest.php
 ```
 
+## Полный SQLite suite Backend в локальном Docker
+
+После запуска backend с установленными lock-зависимостями выполните из корня
+репозитория два раза последовательно:
+
+```sh
+docker compose exec -T backend php -d memory_limit=512M vendor/bin/phpunit --no-progress
+docker compose exec -T backend php -d memory_limit=512M vendor/bin/phpunit --no-progress
+```
+
+Команда запускает оба набора `Unit` и `Feature` из
+[`phpunit.xml`](../backend/phpunit.xml) без фильтров. Конфигурация принудительно
+выбирает SQLite `:memory:` и тестовые cache, session, mail и queue drivers;
+[`TestCase`](../backend/tests/TestCase.php) отклоняет cached config и доступ
+к рабочей БД. Проверки PostgreSQL и реальной очереди запускаются отдельно.
+
+Лимит 512 МБ установлен только для запускаемого тестового PHP-процесса через
+[`php -d`](https://www.php.net/manual/en/features.commandline.options.php).
+Стандартных 128 МБ локального образа недостаточно для полного suite.
+Не переносите этот лимит в общий `php.ini`, Dockerfile, Compose или настройки
+HTTP/worker. Регрессии, явно ограничивающие собственные дочерние процессы
+128 МБ, сохраняют это ограничение.
+
+Проверьте код завершения команды и итоговый вывод PHPUnit: число тестов,
+assertions, условных пропусков и строку `Memory` с пиком памяти тестового процесса.
+`--no-progress` убирает только индикатор прогресса; ошибки и итог сохраняются.
+[Параметры PHPUnit 12.5](https://docs.phpunit.de/en/12.5/textui.html).
+При росте потребления сначала повторите измерение и установите причину.
+
+В [CI workflow](../.github/workflows/ci.yml) job `Backend checks` использует
+PHP 8.3 и два последовательных `composer test`; явного `memory_limit` в этом
+job нет. Composer очищает config cache и запускает `artisan test` с тем же
+SQLite suite ([запуск тестов Laravel 13](https://laravel.com/docs/13.x/testing#running-tests)).
+Локальная команда вызывает PHPUnit напрямую, чтобы задать
+фиксированный лимит конкретному PHP-процессу; обязательные CI-проверки
+и их конфигурация сохраняются.
+
+После прогонов обычный CLI должен по-прежнему показывать 128 МБ во всех трёх
+PHP-сервисах:
+
+```sh
+docker compose exec -T backend php -r 'echo ini_get("memory_limit"), PHP_EOL;'
+docker compose exec -T queue php -r 'echo ini_get("memory_limit"), PHP_EOL;'
+docker compose exec -T scheduler php -r 'echo ini_get("memory_limit"), PHP_EOL;'
+```
+
 ## Client
 
 `Client checks` после сборки запускает production SSR (`127.0.0.1:3015`) и
