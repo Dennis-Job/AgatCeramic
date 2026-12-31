@@ -100,6 +100,19 @@ npm run build
 
 ## Проверки Admin и визуальные эталоны
 
+Полный audit инструментария Admin запускается из `frontend/admin` командой
+`npm audit`; обязательный CI audit production-зависимостей сохраняет команду
+`npm audit --omit=dev --audit-level=high`. При исправлении dev-цепочек обновлять
+только затронутые пакеты в пределах совместимых диапазонов, затем проверять
+чистый `npm ci`, оба audit и `npm run test:ci` в проектном Node.js 24.19.0.
+Сравнивать lock с исходным: production-зависимости не должны меняться в рамках
+обновления только тестового инструментария.
+
+С `js-beautify` 2.1.0 цепочка Vue Test Utils использует `glob` 15 и `editorconfig` 4
+через upstream-диапазоны. Прежние overrides из TASK-A107 больше не нужны;
+исправленные транзитивные версии закреплены в
+[lock-файле Admin](../frontend/admin/package-lock.json).
+
 В `frontend/admin` команда `npm run format:check` запускает `prettier . ../shared --check`.
 Она охватывает поддерживаемые Prettier файлы в каталоге Admin, включая `src/`,
 тесты и корневые конфигурации вроде `tsconfig.json`. ESLint и Prettier исключают

@@ -33,7 +33,7 @@
   и минимальный patch update. Audit policy и production UI не менялись.
 - **Ограничение.** Полный audit, включающий dev-цепочки, показывает семь
   предупреждений без critical; дальнейшая работа учтена в
-  [TASK-A199](TODO.md#task-a199--предупреждения-dev-зависимостей-admin).
+  [TASK-A199](#task-a199--предупреждения-dev-зависимостей-admin).
 - **Файлы.** [Manifest](../frontend/admin/package.json),
   [lock](../frontend/admin/package-lock.json), журналы задач.
 
@@ -133,6 +133,51 @@
 - **Ревью качества.** Независимый Code Quality Guard сверил primitive, токен и реестр
   UI-kit. Ослабления assertions и изменения визуального контракта нет.
 - **Файлы.** [UI-kit E2E](../frontend/client/e2e/ui-kit.spec.ts), журналы задач.
+
+### TASK-A199 — Предупреждения dev-зависимостей Admin
+
+- **Дата завершения.** 2026-12-31.
+- **Результат.** Целевое совместимое обновление dev-цепочек устранило семь
+  предупреждений audit (одно high и шесть moderate). В lock закреплены
+  `js-beautify` 2.1.0, `glob` 15.0.20, `minimatch` 11.0.31,
+  `@isaacs/nonrecursive-glob-match` 1.1.14, `parse5` 8.1.1,
+  `postcss-selector-parser` 7.2.1 и `semver` 7.8.6 с необходимыми зависимостями.
+  Старые overrides удалены: upstream-диапазоны `js-beautify` теперь поддерживают
+  `glob` 15 и `editorconfig` 4. Production entries, корневые диапазоны зависимостей
+  и audit policy сохранены; API, UI, права, миграции и обработка данных не менялись.
+- **Проверки.** Node.js 24.19.0 / npm 11.17.0, чистый `npm ci`, полный
+  `npm audit` и production audit — ноль. ESLint, Prettier, 515 unit-тестов
+  в 78 файлах, types/build, repository hygiene и `git diff --check` прошли.
+  Все 133 файла production build до/после совпали по SHA-256; `.editorconfig`
+  в пути с пробелами даёт одинаковый результат на старом и новом `js-beautify`.
+- **E2E и ограничения.** Полный Linux Chromium suite — 859/863, четыре падения.
+  На исходном lock с тем же проверенным bundle 120 целевых повторов дали
+  105 pass / 15 fail: прежние сбои контраста каталога, ожидания поля заказа
+  после сохранения и контраста редактора команды воспроизведены без изменения
+  тестов. Снимок ошибок заказов прошёл 30 обычных исходных повторов; задержка
+  одного mock-ответа на 50 мс только во временной fixture вызвала перестановку
+  уведомлений и 3/3 падения снимка (2306 пикселей против 2166 в полном suite).
+  Диагностическая fixture восстановлена; assertions, эталоны, retries и палитра
+  не менялись. Оставшиеся проверки учтены в
+  [TASK-A204](TODO.md#task-a204--стабильный-снимок-ошибок-списка-заказов),
+  [TASK-A205](TODO.md#task-a205--проверка-контраста-раскрытой-общей-характеристики),
+  [TASK-A206](TODO.md#task-a206--ожидание-карточки-заказа-после-сохранения-статуса)
+  и [TASK-A207](TODO.md#task-a207--проверка-контраста-кнопок-редактора-команды).
+  Различие CSS чистого Git-архива вынесено в исследование
+  [TASK-A208](TODO.md#task-a208--изоляция-сканирования-css-от-локальных-qa-артефактов).
+  Зелёный CI остаётся обязательным перед слиянием; Windows и другие браузеры
+  в этой задаче не запускались.
+- **Ревью качества.** Независимый Code Quality Guard — APPROVE. Проверены весь
+  граф и диапазоны, совместимость Node, все 14 изменённых dev entries и сохранность
+  202 production entries, контрольные суммы build и результаты проверок.
+  Порогов сложности нет: исходный код приложения не менялся. UI Design Guard
+  не требуется, поскольку изменения интерфейса отсутствуют и bundle совпадает.
+- **Материалы и файлы.** [Manifest](../frontend/admin/package.json),
+  [lock](../frontend/admin/package-lock.json),
+  [порядок проверок](../docs/CI.md#проверки-admin-и-визуальные-эталоны), журналы задач;
+  [релиз js-beautify](https://github.com/beautifier/js-beautify/releases/tag/v2.1.0),
+  [parse5 advisory](https://github.com/advisories/GHSA-wp8c-jm64-5g84),
+  [glob advisory](https://github.com/advisories/GHSA-w4g8-mp59-hhc3).
 
 ### TASK-A200 — Исправленная версия ws для Client
 
