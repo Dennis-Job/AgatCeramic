@@ -532,6 +532,16 @@ axe блокируют serious/critical нарушения на маршрута
 `commit`, чтобы не ожидать `networkidle` при удерживаемых запросах. Это условие
 готовности fixture; приложение продолжает выполнять запросы параллельно.
 
+Проверка общей характеристики в `catalog.spec.ts` перед axe scan ждёт
+`Animation.finished` у переходов поля «Рисунок». После раскрытия меню поле
+остаётся под указателем, пока фокус уже находится в вынесенном меню. Видимость
+меню и [стабильная геометрия Playwright](https://playwright.dev/docs/actionability#stable)
+не означают завершения перехода цвета. Ожидание
+[Web Animations](https://www.w3.org/TR/web-animations-1/#dom-animation-finished)
+сохраняет hover, клавиатурный фокус, анимацию и область сканирования; axe проверяет
+конечную палитру с прежними точечными исключениями. Промежуточные оттенки не
+добавляются в `approvedContrastPairs`.
+
 Локальный Compose runner запускается отдельной командой `docker compose --profile test run --rm admin-e2e`.
 Он выполняет чистый `npm ci`, устанавливает Chromium в отдельный volume и запускает production E2E;
 dev-сервис `admin` и его `node_modules` не используются и не изменяются.

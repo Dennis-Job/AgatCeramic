@@ -975,9 +975,11 @@ for (const width of [320, 640, 768, 1024, 1280]) {
         { exact: true },
       ),
     ).toHaveValue('Матовая')
-    await dialog
-      .getByRole('button', { name: 'Рисунок, общая для группы', exact: true })
-      .click()
+    const sharedSelect = dialog.getByRole('button', {
+      name: 'Рисунок, общая для группы',
+      exact: true,
+    })
+    await sharedSelect.click()
     const floatingOption = page.getByRole('button', {
       name: 'Камень',
       exact: true,
@@ -1001,6 +1003,13 @@ for (const width of [320, 640, 768, 1024, 1280]) {
       ),
     ).toBe(true)
 
+    // The trigger remains hovered while focus moves to the floating option.
+    // Scan its final approved colors rather than an intermediate transition color.
+    await sharedSelect.evaluate(async (element) => {
+      await Promise.all(
+        element.getAnimations().map((animation) => animation.finished),
+      )
+    })
     const dialogA11y = await new AxeBuilder({ page })
       .include('[role="dialog"]')
       .include('[data-floating-select-menu]')
