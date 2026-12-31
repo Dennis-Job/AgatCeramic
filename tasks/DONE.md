@@ -190,13 +190,55 @@
   неизменённый `npm audit --omit=dev --audit-level=high` проходит. Выполнены
   чистый `npm ci` на Node 24.19.0, format, 38 unit, typecheck, свежая production
   build и 23 E2E корзины, checkout и SSR. Оставшиеся moderate-записи учтены в
-  [TASK-A201](TODO.md#task-a201--предупреждения-glob-в-цепочках-nuxt-client).
+  [TASK-A201](#task-a201--предупреждения-glob-в-цепочках-nuxt-client).
 - **Ревью качества.** Независимый Code Quality Guard одобрил минимальный patch
   и сверил исправленную версию с
   [GHSA-8862-65x6-997w](https://github.com/advisories/GHSA-8862-65x6-997w) и
   [GHSA-25qv-j4h4-x525](https://github.com/advisories/GHSA-25qv-j4h4-x525).
   Изменений интерфейса нет; отдельный UI Design Guard не требуется.
 - **Файлы.** [Lock Client](../frontend/client/package-lock.json), журналы задач.
+
+### TASK-A201 — Предупреждения glob в цепочках Nuxt Client
+
+- **Дата завершения.** 2026-12-31.
+- **Результат.** Scoped override только в цепочке `@vercel/nft` закрепляет
+  `glob` 15.0.20 вместо 14.0.6. Последний опубликованный родитель 1.11.23
+  всё ещё требует `glob ^14.0.7`, поэтому обычное обновление родителя
+  не закрывает новые ignore advisories. В lock обновлены два пакета:
+  `glob` и `path-scurry` 3.0.0 → 4.1.8; два ненужных узла удалены,
+  остальные записи, включая все 87 optional, сохранены. Nuxt 4.6.4,
+  Nitro 2.13.6, nft 1.11.12, остальные overrides и audit policy прежние.
+- **Воспроизведение и проверки.** Исходный production audit — семь moderate;
+  после исправления полный и production audit — ноль. Node 24.19.0 /
+  npm 11.17.0: чистый `npm ci`, `npm ls --all --omit=optional`, форматирование,
+  Nuxt typecheck, все 38 unit и SSR build прошли. Реальный `nodeFileTrace`
+  до/после сохраняет hidden/nested assets, исключение вложенного `node_modules`,
+  динамический `require` и пути с пробелами. Все 75 клиентских JS/CSS исходной
+  и новой сборок совпали по SHA-256. Repository hygiene и `git diff --check` прошли.
+- **E2E и ограничения.** Полный production Chromium suite — 350/353, три падения.
+  На чистом исходном `f267baaf` со старым manifest/lock те же три сценария
+  дали четыре pass и пять fail в девяти повторах: для меню брендов повторился
+  axe contrast check, для большой цены — проверка overflow. Для цветов
+  воспроизведены соседние сбои checked/outline-width; дополнительные десять
+  исходных повторов дали восемь pass и два unchecked. Конкретная ветвь
+  `outline-style: none` вместо `solid` из полного suite отдельно не повторилась;
+  одинаковый клиентский bundle и прежняя нестабильность сценария подтверждены.
+  Проблемы учтены в [TASK-A209](TODO.md#task-a209--проверка-контраста-раскрытого-меню-брендов-client),
+  [TASK-A210](TODO.md#task-a210--состояния-выбора-цвета-при-смене-ширины-client)
+  и [TASK-A211](TODO.md#task-a211--переполнение-карточки-с-большой-точной-ценой-client).
+  Assertions, retries и утверждённые стили не менялись; зелёный CI остаётся
+  обязательным перед слиянием. Проверки выполнены на macOS с синтетическим API;
+  реальный Laravel, Windows/Linux и другие браузеры не запускались.
+  npm предупреждает о непокрытых allowScripts для esbuild/fsevents, как и
+  на исходном lock; дополнительных разрешений не добавляли, build проходит.
+- **Ревью качества.** Независимый Code Quality Guard одобрил диапазоны, integrity,
+  engines, сохранение платформенных записей и используемого Promise API glob,
+  реальную трассировку и разбор E2E; блокирующих замечаний нет. Пороги сложности
+  к manifest/lock неприменимы. UI Design Guard не требуется: исходники интерфейса,
+  стили и компоненты не менялись. API, миграции, права и обработка данных прежние.
+- **Файлы и сопровождение.** [Manifest](../frontend/client/package.json),
+  [lock](../frontend/client/package-lock.json), [условие снятия override](../docs/CI.md#аудит-зависимостей-client),
+  журналы задач. Локальные логи и smoke сохранены в `.tmp/task-a201/`.
 
 ### TASK-A202 — Исправление OpenSpout до выпуска стабильного patch
 

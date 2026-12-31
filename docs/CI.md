@@ -93,6 +93,18 @@ npm run build
 в npm `@mapbox/node-pre-gyp` с поддержкой `tar` 8. При снятии повторите проверки Client и
 проверьте распаковку обычного `.tar.gz` через `node-pre-gyp`.
 
+В той же цепочке `@vercel/nft` временно закреплён `glob` 15.0.20:
+upstream-диапазон `glob` 14 не включает исправления обхода ignore-правил
+[GHSA-ph72-6qx5-m2gq](https://github.com/advisories/GHSA-ph72-6qx5-m2gq) и
+[GHSA-w4g8-mp59-hhc3](https://github.com/advisories/GHSA-w4g8-mp59-hhc3).
+Override ограничен родителем `@vercel/nft`; прямые зависимости Nuxt и Nitro
+не меняются. Снимите его, когда диапазон установленного `@vercel/nft` позволит
+получить исправленный `glob` без переопределения. При добавлении и снятии
+проверяются clean install, `npm ls`, audit, типы, SSR build и Client E2E,
+а также трассировка assets и динамического `require` через `nodeFileTrace`:
+вложенные и скрытые assets включены, вложенный `node_modules` исключён,
+пути с пробелами обрабатываются корректно.
+
 Состояние audit для конкретной ревизии фиксируется в её CI run или датированном
 отчёте. [Запуск TASK-A056](https://github.com/Dennis-Job/AgatCeramic/actions/runs/36686153839),
 [запуск TASK-C004](https://github.com/Dennis-Job/AgatCeramic/actions/runs/36827398873),
