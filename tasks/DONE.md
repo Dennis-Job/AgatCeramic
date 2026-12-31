@@ -134,6 +134,25 @@
   UI-kit. Ослабления assertions и изменения визуального контракта нет.
 - **Файлы.** [UI-kit E2E](../frontend/client/e2e/ui-kit.spec.ts), журналы задач.
 
+### TASK-A200 — Исправленная версия ws для Client
+
+- **Дата завершения.** 2026-12-31.
+- **Результат.** Транзитивный `ws` обновлён с 8.23.1 до 8.23.4 только в трёх
+  полях lock. Диапазон `^8.22.0` в цепочке Nuxt → devtools сохранён;
+  manifest, Nuxt 4.6.4, API, UI и audit policy не менялись.
+- **Воспроизведение и проверки.** Повторный production audit исходного lock
+  дал один high и семь moderate. После patch high/critical отсутствуют,
+  неизменённый `npm audit --omit=dev --audit-level=high` проходит. Выполнены
+  чистый `npm ci` на Node 24.19.0, format, 38 unit, typecheck, свежая production
+  build и 23 E2E корзины, checkout и SSR. Оставшиеся moderate-записи учтены в
+  [TASK-A201](TODO.md#task-a201--предупреждения-glob-в-цепочках-nuxt-client).
+- **Ревью качества.** Независимый Code Quality Guard одобрил минимальный patch
+  и сверил исправленную версию с
+  [GHSA-8862-65x6-997w](https://github.com/advisories/GHSA-8862-65x6-997w) и
+  [GHSA-25qv-j4h4-x525](https://github.com/advisories/GHSA-25qv-j4h4-x525).
+  Изменений интерфейса нет; отдельный UI Design Guard не требуется.
+- **Файлы.** [Lock Client](../frontend/client/package-lock.json), журналы задач.
+
 ### TASK-A192 — Детерминированные данные теста маскирования аудита
 
 - **Дата завершения.** 2026-12-30.
