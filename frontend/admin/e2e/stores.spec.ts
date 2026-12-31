@@ -205,9 +205,9 @@ test('editor saves a store with photo and map embeds, sets its hours, publishes 
   await expect(closeNotice).toBeHidden()
   for (const width of [320, 640, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 800 })
-    expect(
-      await page.evaluate(() => document.documentElement.scrollWidth),
-    ).toBeLessThanOrEqual(width)
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+      .toBeLessThanOrEqual(width)
   }
 
   await page

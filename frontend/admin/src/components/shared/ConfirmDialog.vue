@@ -29,24 +29,29 @@ const emit = defineEmits<{ close: []; confirm: [] }>()
     labelledby="confirm-dialog-title"
     describedby="confirm-dialog-description"
     :close-disabled="busy"
-    panel-class="w-full max-w-md rounded-xl bg-white p-6 shadow-xl"
+    panel-class="flex w-full max-w-md flex-col overflow-hidden rounded-xl bg-white p-6 shadow-xl"
     @close="emit('close')"
   >
-    <h2 id="confirm-dialog-title" class="text-lg font-bold text-gray-500">
+    <h2
+      id="confirm-dialog-title"
+      class="shrink-0 text-lg font-bold text-gray-500"
+    >
       {{ title }}
     </h2>
     <p
       id="confirm-dialog-description"
-      class="mt-3 text-sm leading-6 text-gray-500"
+      class="admin-focus-inset mt-3 min-h-0 overflow-y-auto text-sm leading-6 text-gray-500"
+      tabindex="0"
     >
       {{ description }}
     </p>
     <UiNotification v-if="error">{{ error }}</UiNotification>
-    <div class="mt-6 flex flex-wrap justify-end gap-3">
+    <div class="mt-6 flex shrink-0 flex-wrap justify-end gap-3">
       <UiButton
         type="button"
         variant="surface"
         :disabled="busy"
+        :data-autofocus="busy ? undefined : ''"
         @click="emit('close')"
         >Отмена</UiButton
       >
