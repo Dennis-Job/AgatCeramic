@@ -153,6 +153,32 @@
   Изменений интерфейса нет; отдельный UI Design Guard не требуется.
 - **Файлы.** [Lock Client](../frontend/client/package-lock.json), журналы задач.
 
+### TASK-A202 — Исправление OpenSpout до выпуска стабильного patch
+
+- **Дата завершения.** 2026-12-31.
+- **Результат.** Только запись OpenSpout в lock закрепляет официальный backport
+  `8c00c83f67ea785308aedd449fc1bd9a1f466491` ветки 4.x. Это один commit после
+  4.33.2: исправление StyleManager и upstream-тест. Manifest, остальные пакеты,
+  stability settings, API и audit policy сохранены; aliases/исключений advisory нет.
+- **Воспроизведение и проверки.** Свежий `GHSA-2fvc-2hc6-3v92` блокировал
+  Composer audit в CI; исправленного stable на дату проверки нет. Прямой вызов
+  StyleManager на ограниченном fixture незакрытых скобок в исходной версии
+  остановлен внешним timeout 4 секунды, backport вернул корректный `false`
+  за 0,37 мс. Чистый install устанавливает exact lock SHA, Composer strict
+  validate проходит без warnings, audit не находит advisory. На PHP 8.3 прошли
+  1572 теста / 15809 assertions / 13 условных пропусков, Pint, PHPStan и architecture.
+  Пять C14N-частей шаблона полностью совпадают с 4.33.2.
+- **Ревью качества.** Независимый Code Quality/security Guard: APPROVE.
+  Проверены upstream diff, source/dist SHA, install/checks и границы импорта.
+  Существующая очередь не объявляется достаточной защитой: проверка категории
+  также читает XLSX синхронно. Изменений UI нет, UI Design Guard не требуется.
+- **Ограничение.** Временная dev-зависимость. `composer install` воспроизводит lock;
+  последующий update может передвинуть ветку и требует ревью. Возврат на stable —
+  [TASK-A203](TODO.md#task-a203--возврат-openspout-на-исправленный-стабильный-релиз).
+- **Материалы и файлы.** [Lock](../backend/composer.lock), журналы задач,
+  [официальный fix](https://github.com/openspout/openspout/commit/8c00c83f67ea785308aedd449fc1bd9a1f466491),
+  [advisory](https://github.com/openspout/openspout/security/advisories/GHSA-2fvc-2hc6-3v92).
+
 ### TASK-A192 — Детерминированные данные теста маскирования аудита
 
 - **Дата завершения.** 2026-12-30.
