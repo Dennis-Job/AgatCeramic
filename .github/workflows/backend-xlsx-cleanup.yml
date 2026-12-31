@@ -1,0 +1,64 @@
+name: Backend XLSX cleanup
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/app/Services/ProductPriceStatusWorkbookReader.php"
+      - "backend/app/Services/ProductWorkbookReader.php"
+      - "backend/app/Support/XlsxReaderCleanup.php"
+      - "backend/composer.json"
+      - "backend/composer.lock"
+      - "backend/tests/Unit/Services/*WorkbookReaderCleanupTest.php"
+      - "backend/tests/Support/price_status_reader_cleanup.php"
+      - ".github/workflows/backend-xlsx-cleanup.yml"
+  pull_request:
+    paths:
+      - "backend/app/Services/ProductPriceStatusWorkbookReader.php"
+      - "backend/app/Services/ProductWorkbookReader.php"
+      - "backend/app/Support/XlsxReaderCleanup.php"
+      - "backend/composer.json"
+      - "backend/composer.lock"
+      - "backend/tests/Unit/Services/*WorkbookReaderCleanupTest.php"
+      - "backend/tests/Support/price_status_reader_cleanup.php"
+      - ".github/workflows/backend-xlsx-cleanup.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xlsx-cleanup-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  xlsx-cleanup:
+    name: XLSX cleanup (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      APP_ENV: testing
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: mbstring, dom, fileinfo, xml, xmlreader, zip
+          coverage: none
+          tools: composer:2.11.4
+
+      - name: Install locked dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Check immediate source release and private cache cleanup without GC
+        run: >-
+          php vendor/bin/phpunit --no-progress
+          tests/Unit/Services/ProductWorkbookReaderCleanupTest.php
+          tests/Unit/Services/ProductPriceStatusWorkbookReaderCleanupTest.php

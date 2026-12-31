@@ -2,10 +2,14 @@
 
 namespace App\Services;
 
+use App\Support\XlsxReaderCleanup;
 use DateTimeInterface;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Validation\ValidationException;
 use OpenSpout\Reader\XLSX\Options as ReaderOptions;
 use OpenSpout\Reader\XLSX\Reader;
+use OpenSpout\Reader\XLSX\RowIterator;
+use RuntimeException;
 use Throwable;
 
 final class ProductPriceStatusWorkbookReader
@@ -19,61 +23,89 @@ final class ProductPriceStatusWorkbookReader
         'Распродажа' => ['SKU *', 'Распродажа *'],
     ];
 
+    public function __construct(
+        private readonly XlsxReaderCleanup $cleanup,
+        private readonly Filesystem $files,
+    ) {}
+
     /** @return list<array{sheet: string, row: int, sku: string, updates: array<string, mixed>, values: list<mixed>}> */
     public function read(string $path): array
     {
-        $options = new ReaderOptions;
-        $options->SHOULD_PRESERVE_EMPTY_ROWS = true;
-        $reader = new Reader($options);
-        $entries = [];
-        $seenSheets = [];
-        try {
-            $reader->open($path);
-            foreach ($reader->getSheetIterator() as $sheet) {
-                $name = $sheet->getName();
-                if (! array_key_exists($name, self::HEADERS)) {
-                    continue;
-                }
-                $seenSheets[$name] = true;
-                foreach ($sheet->getRowIterator() as $rowNumber => $row) {
-                    $values = array_map(fn ($value) => $value instanceof DateTimeInterface ? $value->format('Y-m-d') : $value, $row->toArray());
-                    if ($rowNumber === 1) {
-                        if ($values !== self::HEADERS[$name]) {
-                            throw ValidationException::withMessages(['file' => ["Лист «{$name}»: не изменяйте заголовки шаблона."]]);
-                        }
+        $temporaryDirectory = sys_get_temp_dir().'/agat-price-status-'.bin2hex(random_bytes(16));
+        $reader = null;
+        $rows = null;
 
-                        continue;
-                    }
-                    if (collect($values)->every(fn (mixed $value): bool => $value === null || trim($this->stringValue($value)) === '')) {
-                        continue;
-                    }
-                    if (! is_int($rowNumber) || $rowNumber > self::MAX_ROWS_PER_SHEET + 1) {
-                        throw ValidationException::withMessages(['file' => ["Лист «{$name}» поддерживает максимум ".self::MAX_ROWS_PER_SHEET.' строк.']]);
-                    }
-                    $sku = trim($this->stringValue($values[0] ?? ''));
-                    $updates = match ($name) {
-                        'Цены' => ['price' => $values[1] ?? null, 'old_price' => $this->nullable($values[2] ?? null)],
-                        'Активность' => ['is_active' => $values[1] ?? null],
-                        default => ['is_on_sale' => $values[1] ?? null],
-                    };
-                    $entries[] = ['sheet' => $name, 'row' => $rowNumber, 'sku' => $sku, 'updates' => $updates, 'values' => $values];
-                }
+        try {
+            if (! $this->files->makeDirectory($temporaryDirectory, 0700)) {
+                throw new RuntimeException('Не удалось создать временный каталог чтения XLSX.');
             }
-            if (count($seenSheets) !== 3) {
-                throw ValidationException::withMessages(['file' => ['Файл должен содержать листы «Цены», «Активность» и «Распродажа» из шаблона.']]);
-            }
-            if ($entries === []) {
-                throw ValidationException::withMessages(['file' => ['Заполните хотя бы одну строку на любом листе.']]);
-            }
+            $options = new ReaderOptions;
+            $options->SHOULD_PRESERVE_EMPTY_ROWS = true;
+            $options->setTempFolder($temporaryDirectory);
+            $reader = new Reader($options);
+            $reader->open($path);
+
+            return $this->readSheets($reader, $rows);
         } catch (ValidationException $exception) {
             throw $exception;
         } catch (Throwable) {
             throw ValidationException::withMessages(['file' => ['Не удалось прочитать XLSX-файл. Проверьте, что он не повреждён.']]);
         } finally {
             try {
-                $reader->close();
-            } catch (Throwable) {
+                $this->cleanup->close($reader, $rows);
+            } finally {
+                // OpenSpout skips cache cleanup if open() fails before initialization completes.
+                unset($rows, $reader);
+                $this->files->deleteDirectory($temporaryDirectory);
             }
+        }
+    }
+
+    /**
+     * @param-out RowIterator $rows
+     *
+     * @return list<array{sheet: string, row: int, sku: string, updates: array<string, mixed>, values: list<mixed>}>
+     */
+    private function readSheets(Reader $reader, ?RowIterator &$rows): array
+    {
+        $entries = [];
+        $seenSheets = [];
+        foreach ($reader->getSheetIterator() as $sheet) {
+            $name = $sheet->getName();
+            if (! array_key_exists($name, self::HEADERS)) {
+                continue;
+            }
+            $seenSheets[$name] = true;
+            $rows = $sheet->getRowIterator();
+            foreach ($rows as $rowNumber => $row) {
+                $values = array_map(fn ($value) => $value instanceof DateTimeInterface ? $value->format('Y-m-d') : $value, $row->toArray());
+                if ($rowNumber === 1) {
+                    if ($values !== self::HEADERS[$name]) {
+                        throw ValidationException::withMessages(['file' => ["Лист «{$name}»: не изменяйте заголовки шаблона."]]);
+                    }
+
+                    continue;
+                }
+                if (collect($values)->every(fn (mixed $value): bool => $value === null || trim($this->stringValue($value)) === '')) {
+                    continue;
+                }
+                if (! is_int($rowNumber) || $rowNumber > self::MAX_ROWS_PER_SHEET + 1) {
+                    throw ValidationException::withMessages(['file' => ["Лист «{$name}» поддерживает максимум ".self::MAX_ROWS_PER_SHEET.' строк.']]);
+                }
+                $sku = trim($this->stringValue($values[0] ?? ''));
+                $updates = match ($name) {
+                    'Цены' => ['price' => $values[1] ?? null, 'old_price' => $this->nullable($values[2] ?? null)],
+                    'Активность' => ['is_active' => $values[1] ?? null],
+                    default => ['is_on_sale' => $values[1] ?? null],
+                };
+                $entries[] = ['sheet' => $name, 'row' => $rowNumber, 'sku' => $sku, 'updates' => $updates, 'values' => $values];
+            }
+        }
+        if (count($seenSheets) !== 3) {
+            throw ValidationException::withMessages(['file' => ['Файл должен содержать листы «Цены», «Активность» и «Распродажа» из шаблона.']]);
+        }
+        if ($entries === []) {
+            throw ValidationException::withMessages(['file' => ['Заполните хотя бы одну строку на любом листе.']]);
         }
 
         return $entries;

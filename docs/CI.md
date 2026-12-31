@@ -33,6 +33,25 @@ Production CI/CD и deployment относятся к
 `Admin checks` на Linux и отдельный Windows workflow сохраняют browser
 `test-results/` при падении на семь дней. [История исправлений PR #5](CI_PR5_REPAIR_2026-10-19.md).
 
+### XLSX cleanup на Windows и Linux
+
+Workflow [Backend XLSX cleanup](../.github/workflows/backend-xlsx-cleanup.yml) запускает
+изолированные регрессии общего reader и reader цен/статусов на PHP 8.3 с
+lock-зависимостями в Ubuntu 24.04 и Windows Server 2025. Запуск происходит при
+изменении readers, cleanup, зависимостей и самих тестов; доступен также ручной запуск.
+Проверяются успешное чтение, ранний отказ, частичный `open()`, немедленное
+переименование/удаление исходника и очистка собственного кеша с сохранением чужого.
+GC в дочернем процессе отключён, память ограничена 128 МБ для включения дискового
+кеша. На Linux дополнительно проверяется отсутствие дескрипторов исходника в `/proc`.
+Проверка не обращается к PostgreSQL и не заменяет backend feature/integration suite.
+
+Локальный запуск на каждой поддерживаемой ОС:
+
+```bash
+cd backend
+php vendor/bin/phpunit --no-progress tests/Unit/Services/ProductWorkbookReaderCleanupTest.php tests/Unit/Services/ProductPriceStatusWorkbookReaderCleanupTest.php
+```
+
 ## Client
 
 `Client checks` после сборки запускает production SSR (`127.0.0.1:3015`) и

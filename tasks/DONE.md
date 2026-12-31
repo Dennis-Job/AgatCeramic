@@ -261,7 +261,7 @@
   также читает XLSX синхронно. Изменений UI нет, UI Design Guard не требуется.
 - **Ограничение.** Временная dev-зависимость. `composer install` воспроизводит lock;
   последующий update может передвинуть ветку и требует ревью. Возврат на stable —
-  [TASK-A203](TODO.md#task-a203--возврат-openspout-на-исправленный-стабильный-релиз).
+  [TASK-A203](IN_PROGRESS.md#task-a203--возврат-openspout-на-исправленный-стабильный-релиз).
 - **Материалы и файлы.** [Lock](../backend/composer.lock), журналы задач,
   [официальный fix](https://github.com/openspout/openspout/commit/8c00c83f67ea785308aedd449fc1bd9a1f466491),
   [advisory](https://github.com/openspout/openspout/security/advisories/GHSA-2fvc-2hc6-3v92).
@@ -340,7 +340,7 @@
   Это окружение вынесено в [TASK-A189](TODO.md#task-a189--согласование-нативного-php-и-vendor-с-composerlock);
   итоговые backend-проверки выполнены в проектном контейнере с закреплёнными версиями.
   Открытие в настольном Excel не проверялось. Исследование Windows-cleanup reader
-  остаётся в [TASK-A185](TODO.md#task-a185--проверка-cleanup-xlsx-цен-и-статусов-на-windows).
+  остаётся в [TASK-A185](IN_PROGRESS.md#task-a185--проверка-cleanup-xlsx-цен-и-статусов-на-windows).
 - **Файлы.** [Сервис шаблона](../backend/app/Services/ProductPriceStatusTemplateService.php),
   [тест структуры и cleanup](../backend/tests/Feature/Services/ProductPriceStatusTemplateServiceTest.php),
   [тест импорта заполненного шаблона](../backend/tests/Feature/Api/ProductPriceStatusImportTest.php),
