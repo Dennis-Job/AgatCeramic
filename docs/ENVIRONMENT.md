@@ -108,6 +108,38 @@ docker compose up --build --force-recreate
 Удалять все Compose volumes через `docker compose down --volumes` для такого recovery нельзя:
 вместе с dependency caches эта команда удалит локальные PostgreSQL и Redis data volumes.
 
+### Обновление локальных PHP-контейнеров
+
+Чтобы применить текущий backend Dockerfile к уже работающему окружению, выполните
+из корня репозитория:
+
+```sh
+docker compose build backend queue scheduler
+docker compose up -d --no-deps --wait --wait-timeout 60 --timeout 120 backend queue scheduler
+```
+
+Перед запуском проверьте, что PostgreSQL и Redis работают (`docker compose ps`).
+`--no-deps` ограничивает операцию тремя PHP-сервисами. Compose пересоздаёт их при
+изменении образа или конфигурации с сохранением подключённых volumes; срок
+корректного завершения процессов — 120 секунд.
+[Поведение `docker compose up`](https://docs.docker.com/reference/cli/docker/compose/up/).
+Bootstrap синхронизирует общий `backend_vendor` по существующему lock-файлу.
+
+В каждом из сервисов `backend`, `queue`, `scheduler` проверьте версию Composer,
+strict validate и locked audit (замените `backend` именем сервиса):
+
+```sh
+docker compose exec -T backend composer --version
+docker compose exec -T backend composer validate --strict
+docker compose exec -T backend composer audit --locked
+```
+
+Версия должна совпадать с закреплённой в Dockerfile. После запуска проверьте
+`GET http://localhost:8000/up` (при другом `BACKEND_PORT` замените порт) и процессы
+через `docker compose top backend queue scheduler`: worker должен исполнять
+`queue:work`, scheduler — `schedule:work`. `--wait` без healthcheck подтверждает
+только запуск контейнера, поэтому HTTP-проверка выполняется отдельно.
+
 ## Ответственность файлов
 
 | Файл                    | Назначение                                                  |
